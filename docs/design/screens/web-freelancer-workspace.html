@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FW-05 Service workspace (deliver) · Masar mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--dan:#A3231B;--bd:#E4DFD7;--bs:#8C857C}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.75}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:var(--cv);color:var(--tx);font-size:16px}[hidden]{display:none!important}
+.shell{display:grid;grid-template-columns:264px 1fr;min-height:100vh}.side{background:var(--sf);border-inline-end:1px solid var(--bd);padding:20px 12px}
+.logo{font-weight:700;font-size:20px;color:var(--pri);padding:0 12px 20px;display:flex;gap:10px;align-items:center}.logo i{width:28px;height:28px;border-radius:8px;background:var(--pri)}
+.nav a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;color:var(--t2);text-decoration:none;font-weight:500;margin-bottom:2px}.nav a.on{background:var(--sel);color:var(--pri)}.nav .n{margin-inline-start:auto;font-size:12px;background:var(--sb);border-radius:999px;padding:0 8px}
+.top{height:64px;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;padding:0 32px}.grow{flex:1}
+.ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--t2);position:relative}.dot{position:absolute;top:2px;inset-inline-end:0;background:var(--dan);color:#fff;font-size:11px;border-radius:999px;padding:0 5px;line-height:16px}
+main{padding:32px 40px 120px;max-width:1280px}h1{font-size:28px;margin:0;line-height:1.4}h2{font-size:20px;margin:0 0 12px;line-height:1.4}h3{font-size:18px;margin:0 0 8px;line-height:1.4}p{margin:0}
+.t2{color:var(--t2)}.sm{font-size:14px}.xs{font-size:12px;color:var(--t3)}.b{font-weight:600}.crumb{font-size:14px;color:var(--t2);margin-bottom:8px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:24px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.col{display:flex;flex-direction:column;gap:16px}
+.g2{display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--bs);background:#fff;color:var(--tx);font:inherit;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}.btn.t{border-color:transparent;background:none;color:var(--pri)}.btn.lg{height:48px;padding:0 20px}.btn.w{width:100%}.btn:disabled{opacity:.4;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;line-height:1}.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.info{color:#1D4E89;background:#E6EFF9}.revision{color:#8A3A12;background:#FBEADF}.progress{color:#1F5F5B;background:#E2F0EE}.client{color:#5B3A8C;background:#EFE8F8}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.i{width:20px;height:20px;flex:none}html[dir=rtl] .fl{transform:scaleX(-1)}.bk{transform:scaleX(-1)}html[dir=rtl] .bk{transform:none}
+.dock{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}.dock button.on{background:#fff;color:#1C1A17}
+.next{border-inline-start:3px solid var(--acc);background:#FDF3EE;padding:16px 20px;border-radius:8px}
+.tl{list-style:none;margin:0;padding:0;border-inline-start:2px solid var(--bd);margin-inline-start:6px}
+.tl li{position:relative;padding-inline-start:20px;padding-bottom:16px;font-size:14px}.tl li::before{content:"";position:absolute;inset-inline-start:-8px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--c,#8C857C);border:3px solid var(--sf)}
+/* page */
+.tabs{display:flex;gap:28px;border-bottom:1px solid var(--bd);margin:20px 0 24px}.tabs a{padding:12px 0;color:var(--t2);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px}.tabs a.on{color:var(--pri);border-color:var(--pri)}
+.drop{border:1.5px dashed var(--bs);border-radius:12px;padding:24px;text-align:center;color:var(--t2);background:var(--cv)}
+.file{display:flex;gap:12px;align-items:center;border:1px solid var(--bd);border-radius:12px;padding:12px 16px;background:#fff}.file+.file{margin-top:8px}
+.th{width:48px;height:48px;border-radius:8px;flex:none;background:linear-gradient(135deg,#D9D3CA,#9CCFC8)}.fi{width:48px;height:48px;border-radius:8px;background:var(--sb);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--t2);flex:none}
+.st{font-size:13px;display:flex;gap:6px;align-items:center}.st.ok{color:#1E6B3A}.st.scan{color:#1D4E89}
+.bar{height:4px;border-radius:2px;background:var(--sb);overflow:hidden;margin-top:6px;max-width:280px}.bar i{display:block;height:100%;background:var(--pri)}.bar.ind i{width:40%;background:#3A72B8}
+.f{min-height:44px;border:1px solid var(--bs);border-radius:8px;background:#fff;padding:8px 14px;width:100%}
+.meter{display:flex;gap:4px;margin-top:6px}.meter i{width:36px;height:6px;border-radius:3px;background:var(--bd)}.meter i.on{background:var(--acc)}
+.scrim{position:fixed;inset:0;background:rgba(28,26,23,.48);display:grid;place-items:center;z-index:5}
+.dlg{background:#fff;border-radius:16px;box-shadow:0 12px 24px rgba(28,26,23,.12),0 4px 8px rgba(28,26,23,.08);width:520px;padding:24px}
+.warnline{background:#FCF1DC;color:#7A4A05;border-radius:8px;padding:10px 14px;font-size:14px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+<symbol id="brief" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+<symbol id="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+<symbol id="link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+<symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+</defs></svg>
+
+<div class="shell">
+<aside class="side">
+  <div class="logo"><i></i><span data-en="Masar">مسار</span></div>
+  <nav class="nav">
+    <a href="#"><svg class="i"><use href="#home"/></svg><span data-en="Home">الرئيسية</span></a>
+    <a href="#"><svg class="i"><use href="#inbox"/></svg><span data-en="Offers">العروض</span><span class="n">2</span></a>
+    <a href="#" class="on"><svg class="i"><use href="#brief"/></svg><span data-en="My work">أعمالي</span></a>
+    <a href="#"><svg class="i"><use href="#msg"/></svg><span data-en="Messages">الرسائل</span></a>
+    <a href="#"><svg class="i"><use href="#bell"/></svg><span data-en="Notifications">الإشعارات</span></a>
+    <a href="#"><svg class="i"><use href="#user"/></svg><span data-en="Account">الحساب</span></a>
+  </nav>
+</aside>
+<div>
+  <header class="top"><div class="grow"></div>
+    <span class="ico"><svg class="i"><use href="#bell"/></svg></span><span class="ico"><svg class="i"><use href="#msg"/></svg><span class="dot">1</span></span>
+    <span style="width:36px;height:36px;border-radius:50%;background:var(--sel);color:var(--pri);display:grid;place-items:center;font-weight:600" data-en="S">س</span>
+  </header>
+  <main>
+    <div class="crumb"><span data-en="My work">أعمالي</span> › <span data-en="Interior design · Family villa – Al Malqa">التصميم الداخلي · فيلا العائلة – الملقا</span></div>
+    <div class="row between">
+      <div class="row"><h1 data-en="Interior design">التصميم الداخلي</h1><span class="badge revision" data-en="Revision">قيد التعديل</span><span class="ltr sm t2">PRJ-2026-000123-S01</span></div>
+      <button class="btn"><svg class="i"><use href="#q"/></svg><span data-en="Ask the client">اسأل العميل</span></button>
+    </div>
+    <div class="next" style="margin:20px 0 0">
+      <p class="b" data-en="The client requested changes · round 1 of 3 · 5 Dec 2026">طلب العميل تعديلات · الجولة 1 من 3 · 5 ديسمبر 2026</p>
+      <p class="t2" style="margin-top:4px" data-en="“Please make the majlis feature wall a lighter tone and move the TV unit to the opposite wall.”">«يرجى جعل الجدار الرئيسي في المجلس بدرجة أفتح ونقل وحدة التلفاز إلى الجدار المقابل.»</p>
+    </div>
+    <nav class="tabs"><a href="#" class="on" data-en="Current delivery">التسليم الحالي</a><a href="#" data-en="Project brief">ملخص المشروع</a><a href="#" data-en="Previous deliveries (1)">التسليمات السابقة (1)</a><a href="#" data-en="History">السجل</a></nav>
+
+    <div class="g2">
+      <section class="card col">
+        <div class="row between"><h2 style="margin:0" data-en="Delivery 2 (draft)">التسليم 2 (مسودة)</h2><span class="xs" data-en="Only you can see draft items until you deliver">لا يرى أحد عناصر المسودة حتى تسلّمي</span></div>
+        <div class="drop"><svg class="i" style="width:28px;height:28px"><use href="#up"/></svg><p class="b" data-en="Drag files here or browse">اسحبي الملفات هنا أو تصفّحي</p><p class="xs" data-en="JPG, PNG, HEIC, WEBP, PDF, DWG, DXF, SKP, Office, ZIP, MP4 · up to 100 MB each. Larger files: add a link.">JPG, PNG, HEIC, WEBP, PDF, DWG, DXF, SKP, Office, ZIP, MP4 · حتى 100 ميجابايت للملف. للملفات الأكبر: أضيفي رابطًا.</p></div>
+        <div>
+          <div class="file"><span class="th"></span><div class="grow"><p class="ltr sm b">majlis-render-v2.jpg</p><p class="st ok"><svg class="i" style="width:16px;height:16px"><use href="#check"/></svg><span data-en="Ready · 4.2 MB">جاهز · 4.2 ميجابايت</span></p></div><button class="btn t" data-en="Preview">معاينة</button><button class="btn t" data-en="Remove">حذف</button></div>
+          <div class="file"><span class="fi">PDF</span><div class="grow"><p class="ltr sm b">ground-floor-plan-v2.pdf</p>
+            <p class="st scan" data-st="rev"><svg class="i" style="width:16px;height:16px"><use href="#shield"/></svg><span data-en="Checking the file for safety…">جارٍ فحص الملف أمنيًا…</span></p><div class="bar ind" data-st="rev"><i></i></div>
+            <p class="st ok" data-st="ready dlg"><svg class="i" style="width:16px;height:16px"><use href="#check"/></svg><span data-en="Ready · 2.4 MB">جاهز · 2.4 ميجابايت</span></p></div>
+            <button class="btn t" data-st="ready dlg" data-en="Remove">حذف</button></div>
+          <div class="file"><span class="fi">DWG</span><div class="grow"><p class="ltr sm b">lighting-layout.dwg</p>
+            <p class="st" data-st="rev"><span data-en="Uploading… 45%">جارٍ الرفع… 45%</span></p><div class="bar" data-st="rev"><i style="width:45%"></i></div>
+            <p class="st ok" data-st="ready dlg"><svg class="i" style="width:16px;height:16px"><use href="#check"/></svg><span data-en="Ready · 1.1 MB">جاهز · 1.1 ميجابايت</span></p></div>
+            <button class="btn t" aria-label="Cancel upload" data-st="rev"><svg class="i"><use href="#x"/></svg></button><button class="btn t" data-st="ready dlg" data-en="Remove">حذف</button></div>
+          <div class="file"><span class="fi"><svg class="i"><use href="#link"/></svg></span><div class="grow"><p class="sm b" data-en="3D tour – entrance options">جولة ثلاثية الأبعاد – خيارات المدخل</p><p class="xs ltr">https://viewer.example.com/t/8KQ2</p></div><button class="btn t" data-en="Remove">حذف</button></div>
+          <button class="btn t" style="margin-top:8px;padding:0"><svg class="i"><use href="#link"/></svg><span data-en="Add a link">إضافة رابط</span></button>
+        </div>
+        <div><span class="sm b" data-en="Delivery note (optional)">ملاحظة التسليم (اختياري)</span>
+          <div class="f" style="margin-top:6px" data-en="I made the feature wall lighter, moved the TV unit and added hidden lighting. The 3D tour shows both entrance options.">جعلت الجدار الرئيسي أفتح، ونقلت وحدة التلفاز، وأضفت إضاءة مخفية. الجولة ثلاثية الأبعاد تعرض خيارَي المدخل.</div></div>
+        <div class="row between" style="border-top:1px solid var(--bd);padding-top:16px">
+          <span class="sm t2" data-st="rev" data-en="Wait until all files are checked">انتظري حتى يكتمل فحص الملفات</span>
+          <span class="sm t2" data-st="ready dlg" data-en="4 items ready to deliver">4 عناصر جاهزة للتسليم</span>
+          <button class="btn p lg" data-st="rev" disabled data-en="Deliver round 2">تسليم الجولة 2</button>
+          <button class="btn p lg" data-st="ready dlg" onclick="show('dlg')" data-en="Deliver round 2">تسليم الجولة 2</button>
+        </div>
+      </section>
+      <aside class="col">
+        <div class="card"><h3 data-en="Project">المشروع</h3>
+          <p class="sm" data-en="Villa · 420 m² · 2 floors">فيلا · 420 م² · طابقان</p>
+          <p class="sm t2" data-en="Riyadh · Al Malqa · Street 12, building 7">الرياض · الملقا · شارع 12، مبنى 7</p>
+          <p class="sm t2" data-en="Client: Abdullah">العميل: عبدالله</p>
+          <a href="#" class="btn t" style="padding:0;margin-top:8px" data-en="Open project chat">فتح محادثة المشروع</a></div>
+        <div class="card"><h3 data-en="Revisions">التعديلات</h3><p class="sm" data-en="1 of 3 used">استُخدمت 1 من 3</p><div class="meter"><i class="on"></i><i></i><i></i></div></div>
+        <div class="card"><h3 data-en="Recent history">آخر الأحداث</h3>
+          <ol class="tl">
+            <li style="--c:#8A3A12"><span class="b" data-en="Revision requested">طُلب تعديل</span><br><span class="xs" data-en="Abdullah · Client · 5 Dec">عبدالله · عميل · 5 ديسمبر</span></li>
+            <li style="--c:#1D4E89"><span class="b" data-en="You delivered round 1">سلّمتِ الجولة 1</span><br><span class="xs" data-en="2 Dec">2 ديسمبر</span></li>
+            <li style="--c:#1F5F5B"><span class="b" data-en="You accepted the offer">قبلتِ العرض</span><br><span class="xs" data-en="22 Nov">22 نوفمبر</span></li>
+          </ol></div>
+        <p class="xs" data-en="No ratings are shown to freelancers (Phase 1).">لا تُعرض التقييمات للمستقلين (المرحلة 1).</p>
+      </aside>
+    </div>
+  </main>
+</div>
+</div>
+
+<div class="scrim" data-st="dlg"><div class="dlg col" role="dialog" aria-labelledby="dt">
+  <div class="row between"><h2 id="dt" style="margin:0" data-en="Deliver round 2?">تسليم الجولة 2؟</h2><button class="btn t" aria-label="Close" onclick="show('ready')"><svg class="i"><use href="#x"/></svg></button></div>
+  <p class="t2" data-en="3 files and 1 link will be sent to the client for review.">سيُرسل 3 ملفات ورابط واحد إلى العميل للمراجعة.</p>
+  <div class="warnline" data-en="You can't remove files after delivery.">لا يمكن حذف الملفات بعد التسليم.</div>
+  <div class="row" style="justify-content:flex-end"><button class="btn t" onclick="show('ready')" data-en="Cancel">إلغاء</button><button class="btn p" data-en="Deliver">تسليم</button></div>
+</div></div>
+
+<div class="dock"><span data-en="Mockup · state:">نموذج · الحالة:</span>
+  <button data-show="rev" onclick="show('rev')" data-en="Uploading / scanning">جارٍ الرفع والفحص</button>
+  <button data-show="ready" onclick="show('ready')" data-en="Ready to deliver">جاهز للتسليم</button>
+  <button data-show="dlg" onclick="show('dlg')" data-en="Deliver dialog">نافذة التسليم</button>
+  <button id="lang" onclick="toggleLang()">English</button></div>
+<script>
+function show(id){document.querySelectorAll('[data-st]').forEach(function(e){e.hidden=e.dataset.st.split(' ').indexOf(id)<0});document.querySelectorAll('[data-show]').forEach(function(b){b.classList.toggle('on',b.dataset.show===id)})}
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+var q=new URLSearchParams(location.search);setLang(q.get('lang')=='en'?'en':'ar');var b0=document.querySelector('[data-show]');if(b0)show(q.get('state')||b0.dataset.show);
+</script>
+</body>
+</html>

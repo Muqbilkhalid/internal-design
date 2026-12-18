@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM-05 Project page · Masar mobile mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--dan:#A3231B;--bd:#E4DFD7;--bs:#8C857C}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:#D9D4CB;color:var(--tx);font-size:15px;display:flex;justify-content:center;padding:24px 0 80px}[hidden]{display:none!important}
+.phone{width:390px;height:844px;background:var(--cv);border-radius:44px;border:10px solid #1C1A17;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.sbar{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:600;flex:none}
+.app{height:56px;display:flex;align-items:center;gap:8px;padding:0 8px;flex:none}.app h1{font-size:18px;margin:0;flex:1;line-height:1.3}
+.ib{width:48px;height:48px;display:grid;place-items:center}
+.scroll{flex:1;overflow:auto;padding:0 16px 24px}
+h2{font-size:17px;margin:0;line-height:1.4}p{margin:0}.t2{color:var(--t2)}.sm{font-size:14px}.xs{font-size:12px;color:var(--t3)}.b{font-weight:600}
+.row{display:flex;gap:12px;align-items:center}.between{justify-content:space-between}.grow{flex:1}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:12px}
+.seg{display:flex;gap:8px;overflow:auto;padding:12px 0}.seg span{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--bs);display:inline-flex;align-items:center;font-size:14px;white-space:nowrap}.seg .on{background:var(--pri);border-color:var(--pri);color:#fff}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap}.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ok{color:#1B5E3A;background:#E3F3EA}.info{color:#1D4E89;background:#E6EFF9}.warning{color:#7A4A05;background:#FCF1DC}.mute{color:#5C564E;background:var(--sb)}
+.next{border-inline-start:4px solid var(--acc);background:#FBEADF;border-radius:8px;padding:10px 12px;font-size:14px;margin:10px 0}
+.btn{display:flex;align-items:center;justify-content:center;height:48px;border-radius:8px;background:var(--pri);color:#fff;font-weight:600;width:100%;border:0;font:inherit;font-weight:600}
+.btn.o{background:#fff;color:var(--pri);border:1px solid var(--bs)}
+.ban{padding:12px 14px;border-radius:8px;font-size:14px;background:#E6EFF9;color:#1D4E89;margin-bottom:12px}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.i{width:24px;height:24px;flex:none}html[dir=rtl] .bk{transform:scaleX(-1)}
+.skel{background:linear-gradient(90deg,var(--sb),#fff,var(--sb));border-radius:8px}
+.sheet{position:absolute;inset:0;background:rgba(28,26,23,.48);display:flex;align-items:flex-end}.sheet>div{background:#fff;border-radius:16px 16px 0 0;padding:20px 16px 24px;width:100%;display:flex;flex-direction:column;gap:8px}
+.sheet .it{height:48px;display:flex;align-items:center;font-size:16px}
+.dock{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;white-space:nowrap}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}.dock button.on{background:#fff;color:#1C1A17}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="more" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></symbol>
+</defs></svg>
+
+<div class="phone">
+ <div class="sbar"><span class="ltr">9:41</span><span>●●●</span></div>
+ <div class="app"><span class="ib"><svg class="i bk"><use href="#back"/></svg></span><h1 data-en="Family villa – Malqa">فيلا العائلة – الملقا</h1><span class="ib" onclick="show('menu')"><svg class="i"><use href="#more"/></svg></span></div>
+
+ <!-- ok / menu -->
+ <div class="scroll" data-st="ok menu">
+  <div class="row"><span class="badge ok" data-en="Active">نشط</span><span class="xs ltr">PRJ-2026-000123</span></div>
+  <p class="sm t2" style="margin-top:4px" data-en="Riyadh · Villa · 420 m²">الرياض · فيلا · 420 م²</p>
+  <div class="seg"><span class="on" data-en="Services">الخدمات</span><span data-en="Details">التفاصيل</span><span data-en="References">المراجع</span><span data-en="Messages (2)">الرسائل (2)</span></div>
+  <div class="ban" data-en="2 implementers are waiting for your approval.">منفّذان بانتظار موافقتك.</div>
+  <div class="card"><div class="row between"><h2 data-en="Interior design">التصميم الداخلي</h2><span class="badge warning" data-en="Delivered">تم التسليم</span></div>
+   <p class="sm t2" style="margin-top:4px" data-en="Sara Al-Qahtani · Revisions 1 of 3">سارة القحطاني · التعديلات 1 من 3</p>
+   <div class="next" data-en="Your turn: review the delivery">دورك: راجع التسليم</div>
+   <button class="btn" data-en="Review delivery">راجع التسليم</button></div>
+  <div class="card"><div class="row between"><h2 data-en="Integrated implementation">تنفيذ متكامل</h2><span class="badge mute" data-en="Waiting for design">بانتظار التصميم</span></div>
+   <p class="sm t2" style="margin-top:4px" data-en="Starts after you accept the design.">يبدأ بعد قبولك التصميم.</p></div>
+  <div class="card"><div class="row between"><h2 data-en="3D renders">تصاميم ثلاثية الأبعاد</h2><span class="badge info" data-en="Submitted">قيد الإسناد</span></div>
+   <p class="sm t2" style="margin-top:4px" data-en="We offered your service to a freelancer.">عرضنا خدمتك على مستقل.</p></div>
+ </div>
+
+ <!-- loading -->
+ <div class="scroll" data-st="loading" hidden><div class="skel" style="height:24px;width:50%;margin:12px 0"></div><div class="skel" style="height:36px;margin-bottom:12px"></div><div class="skel" style="height:150px;margin-bottom:12px"></div><div class="skel" style="height:90px"></div></div>
+
+ <!-- error -->
+ <div class="scroll" data-st="error" hidden style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px">
+  <h2 data-en="Something went wrong">حدث خطأ ما</h2><p class="sm t2" data-en="We couldn't load this project.">تعذّر تحميل هذا المشروع.</p><button class="btn" data-en="Try again">إعادة المحاولة</button></div>
+
+ <!-- sheet -->
+ <div class="sheet" data-st="menu" hidden><div>
+  <div class="it" data-en="Add service">إضافة خدمة</div><div class="it" data-en="Edit details">تعديل التفاصيل</div><div class="it" style="color:var(--dan)" data-en="Cancel project">إلغاء المشروع</div>
+  <button class="btn o" onclick="show('ok')" data-en="Close">إغلاق</button></div></div>
+</div>
+
+<div class="dock"><span data-en="Mockup · state:">نموذج · الحالة:</span>
+ <button data-show="ok" onclick="show('ok')" data-en="Project">المشروع</button>
+ <button data-show="menu" onclick="show('menu')" data-en="Menu ⋯">القائمة ⋯</button>
+ <button data-show="loading" onclick="show('loading')" data-en="Loading">تحميل</button>
+ <button data-show="error" onclick="show('error')" data-en="Error">خطأ</button>
+ <button id="lang" onclick="toggleLang()">English</button></div>
+<script>
+function show(id){document.querySelectorAll('[data-st]').forEach(function(e){e.hidden=e.dataset.st.split(' ').indexOf(id)<0});document.querySelectorAll('[data-show]').forEach(function(b){b.classList.toggle('on',b.dataset.show===id)})}
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+var q=new URLSearchParams(location.search);setLang(q.get('lang')=='en'?'en':'ar');show(q.get('state')||'ok');
+</script>
+</body></html>

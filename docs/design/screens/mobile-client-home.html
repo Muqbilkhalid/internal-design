@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM-02 Home · Masar mobile mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--dan:#A3231B;--bd:#E4DFD7;--bs:#8C857C}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:#D9D4CB;color:var(--tx);font-size:15px;display:flex;justify-content:center;padding:24px 0 80px}[hidden]{display:none!important}
+.phone{width:390px;height:844px;background:var(--cv);border-radius:44px;border:10px solid #1C1A17;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.sbar{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:600;flex:none}
+.scroll{flex:1;overflow:auto;padding:0 16px 88px}
+h1{font-size:22px;margin:0;line-height:1.4}h2{font-size:17px;margin:0;line-height:1.4}p{margin:0}.t2{color:var(--t2)}.sm{font-size:14px}.xs{font-size:12px;color:var(--t3)}.b{font-weight:600}
+.row{display:flex;gap:12px;align-items:center}.between{justify-content:space-between}.grow{flex:1}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:16px}
+.act{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--bd);min-height:56px}.act:first-of-type{border-top:0}
+.pip{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap}.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ok{color:#1B5E3A;background:#E3F3EA}.info{color:#1D4E89;background:#E6EFF9}.warning{color:#7A4A05;background:#FCF1DC}
+.cover{height:96px;border-radius:8px;background:linear-gradient(135deg,#C9BFAF,#E9DFD0 45%,#9CCFC8);margin-bottom:12px}
+.fab{position:absolute;inset-inline-end:16px;bottom:88px;height:56px;padding:0 20px;border-radius:16px;background:var(--pri);color:#fff;display:flex;gap:8px;align-items:center;font-weight:600;box-shadow:0 6px 12px rgba(28,26,23,.2)}
+.tabs{position:absolute;bottom:0;inset-inline:0;height:72px;background:var(--sf);border-top:1px solid var(--bd);display:flex}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--t2);text-decoration:none;min-height:48px}.tabs a.on{color:var(--pri);font-weight:600}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.i{width:24px;height:24px;flex:none}html[dir=rtl] .fl{transform:scaleX(-1)}
+.skel{background:linear-gradient(90deg,var(--sb),#fff,var(--sb));border-radius:8px}
+.ban{padding:12px 14px;border-radius:8px;font-size:14px;background:#FCF1DC;color:#7A4A05}
+.btn{display:flex;align-items:center;justify-content:center;height:48px;border-radius:8px;background:var(--pri);color:#fff;font-weight:600;width:100%;border:0;font:inherit}
+.dock{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;white-space:nowrap}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}.dock button.on{background:#fff;color:#1C1A17}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+<symbol id="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
+
+<div class="phone">
+ <div class="sbar"><span class="ltr">9:41</span><span>●●●</span></div>
+
+ <!-- ok -->
+ <div class="scroll" data-st="ok">
+  <div class="row between" style="padding:8px 0 16px"><div><h1 data-en="Hello Abdullah">مرحبًا عبدالله</h1><p class="sm t2" data-en="3 things need your action">3 أمور تحتاج إجراءك</p></div><svg class="i"><use href="#bell"/></svg></div>
+  <div class="card" style="border-color:var(--acc)"><h2 style="margin-bottom:4px" data-en="Needs your action (3)">يحتاج إجراءك (3)</h2>
+   <div class="act"><span class="pip"></span><div class="grow"><div class="b" data-en="Review the delivery">راجع التسليم</div><div class="xs" data-en="Family villa · Design">فيلا العائلة · التصميم</div></div><svg class="i fl"><use href="#chev"/></svg></div>
+   <div class="act"><span class="pip"></span><div class="grow"><div class="b" data-en="Approve the implementer">وافق على المنفّذ</div><div class="xs" data-en="Rawda apartment · Implementation">شقة الروضة · التنفيذ</div></div><svg class="i fl"><use href="#chev"/></svg></div>
+   <div class="act"><span class="pip" style="background:#C98A12"></span><div class="grow"><div class="b" data-en="Rate Sara Al-Qahtani">قيّم سارة القحطاني</div><div class="xs" data-en="Majlis design · Completed">تصميم المجلس · مكتمل</div></div><svg class="i fl"><use href="#chev"/></svg></div>
+  </div>
+  <div class="row between" style="margin:24px 0 12px"><h2 data-en="My active projects">مشاريعي النشطة</h2><span class="sm b" style="color:var(--pri)" data-en="All">الكل</span></div>
+  <div class="card"><div class="cover"></div><div class="row between"><h2 data-en="Family villa – Malqa">فيلا العائلة – الملقا</h2><span class="badge ok" data-en="Active">نشط</span></div>
+   <p class="xs ltr" style="margin:4px 0 8px">PRJ-2026-000123</p><p class="sm t2" data-en="3 services · 1 waiting for you">3 خدمات · واحدة بانتظارك</p></div>
+  <div class="card" style="margin-top:12px"><div class="row between"><h2 data-en="Rawda apartment">شقة الروضة</h2><span class="badge info" data-en="Active">نشط</span></div><p class="sm t2" style="margin-top:6px" data-en="2 services · in progress">خدمتان · قيد التنفيذ</p></div>
+  <div class="fab"><svg class="i"><use href="#plus"/></svg><span data-en="New project">مشروع جديد</span></div>
+ </div>
+
+ <!-- empty -->
+ <div class="scroll" data-st="empty" hidden style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px">
+  <div style="width:120px;height:120px;border-radius:50%;background:var(--sel)"></div>
+  <h2 data-en="No projects yet">لا توجد مشاريع بعد</h2><p class="sm t2" data-en="Describe your property and we'll match you with a professional.">صف عقارك وسنربطك بمختص مناسب.</p>
+  <button class="btn" data-en="Create project">إنشاء مشروع</button>
+ </div>
+
+ <!-- loading -->
+ <div class="scroll" data-st="loading" hidden>
+  <div class="skel" style="height:28px;width:55%;margin:12px 0"></div><div class="skel" style="height:150px;margin-bottom:12px"></div><div class="skel" style="height:200px"></div>
+ </div>
+
+ <!-- error -->
+ <div class="scroll" data-st="error" hidden style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px">
+  <h2 data-en="Something went wrong">حدث خطأ ما</h2><p class="sm t2" data-en="We couldn't load your projects.">تعذّر تحميل مشاريعك.</p><button class="btn" data-en="Try again">إعادة المحاولة</button>
+ </div>
+
+ <!-- offline -->
+ <div class="scroll" data-st="offline" hidden>
+  <div class="ban" style="margin:8px 0 12px" data-en="You're offline. Showing saved data; actions are disabled.">أنت غير متصل. تُعرض بيانات محفوظة والإجراءات معطّلة.</div>
+  <div class="card"><h2 data-en="Family villa – Malqa">فيلا العائلة – الملقا</h2><p class="sm t2" data-en="3 services">3 خدمات</p></div>
+ </div>
+
+ <nav class="tabs">
+  <a href="#" class="on"><svg class="i"><use href="#home"/></svg><span data-en="Home">الرئيسية</span></a>
+  <a href="#"><svg class="i"><use href="#folder"/></svg><span data-en="Projects">المشاريع</span></a>
+  <a href="#"><svg class="i"><use href="#msg"/></svg><span data-en="Messages">الرسائل</span></a>
+  <a href="#"><svg class="i"><use href="#bell"/></svg><span data-en="Notifications">الإشعارات</span></a>
+  <a href="#"><svg class="i"><use href="#user"/></svg><span data-en="Account">الحساب</span></a>
+ </nav>
+</div>
+
+<div class="dock"><span data-en="Mockup · state:">نموذج · الحالة:</span>
+ <button data-show="ok" onclick="show('ok')" data-en="Home">الرئيسية</button>
+ <button data-show="empty" onclick="show('empty')" data-en="Empty">فارغ</button>
+ <button data-show="loading" onclick="show('loading')" data-en="Loading">تحميل</button>
+ <button data-show="error" onclick="show('error')" data-en="Error">خطأ</button>
+ <button data-show="offline" onclick="show('offline')" data-en="Offline">دون اتصال</button>
+ <button id="lang" onclick="toggleLang()">English</button></div>
+<script>
+function show(id){document.querySelectorAll('[data-st]').forEach(function(e){var on=e.dataset.st.split(' ').indexOf(id)>=0;e.hidden=!on;if(on&&e.style.display==='none')e.style.display=''});document.querySelectorAll('[data-show]').forEach(function(b){b.classList.toggle('on',b.dataset.show===id)});var f=document.querySelector('.fab');if(f)f.hidden=id!=='ok'}
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+var q=new URLSearchParams(location.search);setLang(q.get('lang')=='en'?'en':'ar');show(q.get('state')||'ok');
+</script>
+</body></html>

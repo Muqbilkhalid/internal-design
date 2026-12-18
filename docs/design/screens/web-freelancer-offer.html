@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FW-03 Offer detail · Masar mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--dan:#A3231B;--bd:#E4DFD7;--bs:#8C857C}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.75}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:var(--cv);color:var(--tx);font-size:16px}[hidden]{display:none!important}
+.shell{display:grid;grid-template-columns:264px 1fr;min-height:100vh}.side{background:var(--sf);border-inline-end:1px solid var(--bd);padding:20px 12px}
+.logo{font-weight:700;font-size:20px;color:var(--pri);padding:0 12px 20px;display:flex;gap:10px;align-items:center}.logo i{width:28px;height:28px;border-radius:8px;background:var(--pri)}
+.nav a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;color:var(--t2);text-decoration:none;font-weight:500;margin-bottom:2px}.nav a.on{background:var(--sel);color:var(--pri)}.nav .n{margin-inline-start:auto;font-size:12px;background:var(--sb);border-radius:999px;padding:0 8px}
+.top{height:64px;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;padding:0 32px}.grow{flex:1}
+.ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--t2);position:relative}.dot{position:absolute;top:2px;inset-inline-end:0;background:var(--dan);color:#fff;font-size:11px;border-radius:999px;padding:0 5px;line-height:16px}
+main{padding:32px 40px 120px;max-width:1280px}h1{font-size:28px;margin:0;line-height:1.4}h2{font-size:20px;margin:0 0 12px;line-height:1.4}h3{font-size:18px;margin:0 0 8px;line-height:1.4}p{margin:0}
+.t2{color:var(--t2)}.sm{font-size:14px}.xs{font-size:12px;color:var(--t3)}.b{font-weight:600}.crumb{font-size:14px;color:var(--t2);margin-bottom:8px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:24px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.col{display:flex;flex-direction:column;gap:16px}
+.g2{display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--bs);background:#fff;color:var(--tx);font:inherit;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}.btn.d{background:var(--dan);border-color:var(--dan);color:#fff}.btn.do{color:var(--dan);border-color:var(--dan)}.btn.t{border-color:transparent;background:none;color:var(--pri)}.btn.lg{height:48px;padding:0 20px}.btn.w{width:100%}.btn:disabled{opacity:.4;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;line-height:1}.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.neutral{color:#4A453F;background:#EFECE7}.info{color:#1D4E89;background:#E6EFF9}.warning{color:#7A4A05;background:#FCF1DC}.client{color:#5B3A8C;background:#EFE8F8}.success{color:#1E6B3A;background:#E3F3E8}
+.tag{font-size:12px;padding:2px 8px;border-radius:4px;background:var(--sb);color:var(--t2);font-weight:500}.tag.ho{background:#FBEADF;color:#8A3A12}
+.ban{padding:12px 16px;border-radius:8px;display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.i{width:20px;height:20px;flex:none}html[dir=rtl] .fl{transform:scaleX(-1)}.bk{transform:scaleX(-1)}html[dir=rtl] .bk{transform:none}
+.dock{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}.dock button.on{background:#fff;color:#1C1A17}
+.q{border-inline-start:3px solid var(--bd);padding-inline-start:12px;color:var(--t2)}
+/* page */
+.kv{display:grid;grid-template-columns:160px 1fr;gap:10px 16px;font-size:15px}.kv dt{color:var(--t2)}.kv dd{margin:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--bd);border-radius:999px;padding:2px 12px;font-size:14px;background:#fff}
+.refs{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.refs i{aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#D9D3CA,#9CCFC8)}
+.lock{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--t3);margin-top:4px}
+.scrim{position:fixed;inset:0;background:rgba(28,26,23,.48);display:grid;place-items:center;z-index:5}
+.dlg{background:#fff;border-radius:16px;box-shadow:0 12px 24px rgba(28,26,23,.12),0 4px 8px rgba(28,26,23,.08);width:520px;padding:24px}
+.ta{border:2px solid var(--pri);border-radius:8px;padding:12px 14px;min-height:120px;font-size:15px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+<symbol id="brief" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+<symbol id="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</defs></svg>
+
+<div class="shell">
+<aside class="side">
+  <div class="logo"><i></i><span data-en="Masar">مسار</span></div>
+  <nav class="nav">
+    <a href="#"><svg class="i"><use href="#home"/></svg><span data-en="Home">الرئيسية</span></a>
+    <a href="#" class="on"><svg class="i"><use href="#inbox"/></svg><span data-en="Offers">العروض</span><span class="n">2</span></a>
+    <a href="#"><svg class="i"><use href="#brief"/></svg><span data-en="My work">أعمالي</span></a>
+    <a href="#"><svg class="i"><use href="#msg"/></svg><span data-en="Messages">الرسائل</span></a>
+    <a href="#"><svg class="i"><use href="#bell"/></svg><span data-en="Notifications">الإشعارات</span></a>
+    <a href="#"><svg class="i"><use href="#user"/></svg><span data-en="Account">الحساب</span></a>
+  </nav>
+</aside>
+<div>
+  <header class="top"><div class="grow"></div>
+    <span class="ico"><svg class="i"><use href="#bell"/></svg><span class="dot">1</span></span>
+    <span class="ico"><svg class="i"><use href="#msg"/></svg></span>
+    <span style="width:36px;height:36px;border-radius:50%;background:var(--sel);color:var(--pri);display:grid;place-items:center;font-weight:600" data-en="S">س</span>
+  </header>
+  <main>
+    <div class="crumb"><span data-en="Offers">العروض</span> › <span data-en="Full fit-out">تنفيذ متكامل</span></div>
+    <div class="row between">
+      <div class="row"><h1 data-en="Full fit-out">تنفيذ متكامل</h1>
+        <span class="badge warning" data-st="offer decline" data-en="Pending acceptance">بانتظار القبول</span>
+        <span class="badge client" data-st="waiting" data-en="Pending client approval">بانتظار موافقة العميل</span>
+        <span class="tag ho" data-en="Hand-over">استكمال</span></div>
+      <span class="ltr sm t2">PRJ-2026-000087-S02</span>
+    </div>
+    <div class="ban info" style="margin:20px 0 24px" data-st="offer decline"><svg class="i"><use href="#info"/></svg><span data-en="Hand-over offer: you designed this project and the client accepted your final design. If you accept, the client will be asked to approve you as the implementer before work starts.">عرض استكمال: أنتِ من صمّم هذا المشروع وقد قبل العميل التصميم النهائي. إذا قبلتِ فسيُطلب من العميل الموافقة عليكِ كمنفّذة قبل بدء العمل.</span></div>
+    <div class="ban client" style="margin:20px 0 24px" data-st="waiting"><svg class="i"><use href="#clock"/></svg><span data-en="You accepted. Waiting for the client to approve you as the implementer. We'll notify you.">قبلتِ العرض. بانتظار موافقة العميل عليكِ كمنفّذة، وسنُعلمك.</span></div>
+
+    <div class="g2">
+      <section class="col">
+        <div class="card"><h2 data-en="Project summary">ملخص المشروع</h2>
+          <dl class="kv">
+            <dt data-en="Property">العقار</dt><dd data-en="Apartment · 160 m² · 1 floor">شقة · 160 م² · طابق واحد</dd>
+            <dt data-en="Location">الموقع</dt><dd><span data-en="Jeddah · Al Rawdah">جدة · حي الروضة</span><div class="lock"><svg class="i" style="width:16px;height:16px"><use href="#lock"/></svg><span data-en="The full address is shown after the client approves you.">يظهر العنوان التفصيلي بعد موافقة العميل عليكِ.</span></div></dd>
+            <dt data-en="Spaces">المساحات</dt><dd data-en="Living room ×1 · Bedroom ×3 · Kitchen ×1 · Bathroom ×2">صالة ×1 · غرفة نوم ×3 · مطبخ ×1 · دورة مياه ×2</dd>
+            <dt data-en="Styles">الأنماط</dt><dd><div class="chips"><span class="chip" data-en="Modern">عصري</span><span class="chip" data-en="Hejazi">حجازي</span></div></dd>
+            <dt data-en="Budget">الميزانية</dt><dd data-en="SAR 120,000 – 150,000">120,000 – 150,000 ر.س</dd>
+            <dt data-en="Expected by">الإنجاز المتوقع</dt><dd data-en="30 Apr 2027">30 أبريل 2027</dd>
+            <dt data-en="Client">العميل</dt><dd data-en="Abdullah (contact through the project chat only)">عبدالله (التواصل عبر محادثة المشروع فقط)</dd>
+          </dl></div>
+        <div class="card"><h3 data-en="Requirements">المتطلبات</h3>
+          <p class="t2" data-en="Full renovation of the apartment based on the approved design: new gypsum ceilings, flooring, painting and lighting. We live nearby, so site visits are easy on weekdays.">تجديد كامل للشقة حسب التصميم المعتمد: أسقف جبسية جديدة، أرضيات، دهانات وإضاءة. نسكن بالقرب، فالزيارات الميدانية سهلة أيام الأسبوع.</p>
+          <h3 style="margin-top:16px" data-en="Client's note on this service">ملاحظة العميل على هذه الخدمة</h3>
+          <p class="q" data-en="“Please finish the bedrooms first, the family moves in during spring.”">«يرجى إنهاء غرف النوم أولًا، فالعائلة ستنتقل في الربيع.»</p></div>
+        <div class="card"><div class="row between"><h3 data-en="Linked design">التصميم المرتبط</h3><span class="badge success" data-en="Completed">مكتملة</span></div>
+          <p class="sm t2" data-en="Interior design · final delivery accepted on 12 Dec 2026 · 7 files · 1 link">التصميم الداخلي · قُبل التسليم النهائي في 12 ديسمبر 2026 · 7 ملفات · رابط واحد</p>
+          <a href="#" class="btn t" style="padding:0;margin-top:8px"><span data-en="Open final delivery">فتح التسليم النهائي</span><svg class="i fl"><use href="#chev"/></svg></a></div>
+        <div class="card"><h3 data-en="References (5)">المراجع (5)</h3><div class="refs"><i></i><i style="background:linear-gradient(135deg,#B9C9C2,#EDE6DA)"></i><i></i><i style="background:linear-gradient(135deg,#E9DFD0,#B4A48F)"></i><i></i></div></div>
+      </section>
+      <aside class="card col" style="position:sticky;top:24px">
+        <div data-st="offer decline" class="col">
+          <h3 data-en="Do you accept this offer?">هل تقبلين هذا العرض؟</h3>
+          <button class="btn p lg w" data-en="Accept offer">قبول العرض</button>
+          <button class="btn lg w do" onclick="show('decline')" data-en="Decline">اعتذار</button>
+          <p class="xs row" style="gap:6px"><svg class="i" style="width:16px;height:16px"><use href="#clock"/></svg><span data-en="Offered 3 hours ago by the system after the design was completed">عُرض قبل 3 ساعات تلقائيًا بعد اكتمال التصميم</span></p>
+        </div>
+        <div data-st="waiting" class="col">
+          <h3 data-en="Next step">الخطوة التالية</h3>
+          <p class="sm t2" data-en="The client approves or declines. If they decline, the platform team will choose another implementer.">يوافق العميل أو يرفض. في حال الرفض سيختار فريق المنصة منفّذًا آخر.</p>
+          <p class="xs" data-en="No actions available (allowedActions is empty).">لا توجد إجراءات متاحة (allowedActions فارغة).</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</div>
+
+<div class="scrim" data-st="decline"><div class="dlg col" role="dialog" aria-labelledby="dt">
+  <div class="row between"><h2 id="dt" style="margin:0" data-en="Decline this offer?">الاعتذار عن هذا العرض؟</h2><button class="btn t" aria-label="Close" onclick="show('offer')"><svg class="i"><use href="#x"/></svg></button></div>
+  <div><span class="sm b" data-en="Reason for declining *">سبب الاعتذار *</span>
+    <div class="ta" style="margin-top:6px" data-en="I'm fully booked on another site until February and can't start the fit-out on time.">لدي التزام بموقع آخر حتى فبراير ولا أستطيع بدء التنفيذ في الوقت المطلوب.</div>
+    <div class="row between xs" style="margin-top:4px"><span data-en="Only the platform team sees your reason.">يطّلع فريق المنصة فقط على السبب.</span><span class="ltr">86 / 1000</span></div></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn t" onclick="show('offer')" data-en="Cancel">إلغاء</button><button class="btn d" data-en="Decline">اعتذار</button></div>
+</div></div>
+
+<div class="dock"><span data-en="Mockup · state:">نموذج · الحالة:</span>
+  <button data-show="offer" onclick="show('offer')" data-en="Hand-over offer">عرض استكمال</button>
+  <button data-show="decline" onclick="show('decline')" data-en="Decline dialog">نافذة الاعتذار</button>
+  <button data-show="waiting" onclick="show('waiting')" data-en="Accepted: waiting for client">مقبول: بانتظار العميل</button>
+  <button id="lang" onclick="toggleLang()">English</button></div>
+<script>
+function show(id){document.querySelectorAll('[data-st]').forEach(function(e){e.hidden=e.dataset.st.split(' ').indexOf(id)<0});document.querySelectorAll('[data-show]').forEach(function(b){b.classList.toggle('on',b.dataset.show===id)})}
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+var q=new URLSearchParams(location.search);setLang(q.get('lang')=='en'?'en':'ar');var b0=document.querySelector('[data-show]');if(b0)show(q.get('state')||b0.dataset.show);
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AW-01 Admin dashboard · Masar mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--dan:#A3231B;--bd:#E4DFD7;--bs:#8C857C}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.75}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:var(--cv);color:var(--tx);font-size:16px}[hidden]{display:none!important}
+.shell{display:grid;grid-template-columns:264px 1fr;min-height:100vh}.side{background:var(--sf);border-inline-end:1px solid var(--bd);padding:20px 12px}
+.logo{font-weight:700;font-size:20px;color:var(--pri);padding:0 12px 20px;display:flex;gap:10px;align-items:center}.logo i{width:28px;height:28px;border-radius:8px;background:var(--pri)}
+.nav a{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:8px;color:var(--t2);text-decoration:none;font-weight:500;margin-bottom:2px;font-size:15px}.nav a.on{background:var(--sel);color:var(--pri)}.nav .n{margin-inline-start:auto;font-size:12px;background:var(--sb);border-radius:999px;padding:0 8px}
+.nav .sec{font-size:12px;color:var(--t3);padding:14px 12px 4px}
+.top{height:64px;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;padding:0 32px}.grow{flex:1}
+.search{height:40px;width:420px;border:1px solid var(--bs);border-radius:8px;padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--t3);font-size:14px}
+.ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--t2);position:relative}.dot{position:absolute;top:2px;inset-inline-end:0;background:var(--dan);color:#fff;font-size:11px;border-radius:999px;padding:0 5px;line-height:16px}
+main{padding:32px 40px 120px}h1{font-size:28px;margin:0;line-height:1.4}h2{font-size:18px;margin:0;line-height:1.4}p{margin:0}
+.t2{color:var(--t2)}.sm{font-size:14px}.xs{font-size:12px;color:var(--t3)}.b{font-weight:600}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:20px 24px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--bs);background:#fff;color:var(--tx);font:inherit;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap;text-decoration:none}.btn.t{border-color:transparent;background:none;color:var(--pri)}.btn.sm{height:32px;padding:0 12px;font-size:14px}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;line-height:1}.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.neutral{color:#4A453F;background:#EFECE7}.info{color:#1D4E89;background:#E6EFF9}.warning{color:#7A4A05;background:#FCF1DC}.client{color:#5B3A8C;background:#EFE8F8}.progress{color:#1F5F5B;background:#E2F0EE}.revision{color:#8A3A12;background:#FBEADF}.paused{color:#3F4A5A;background:#E8ECF1}.success{color:#1E6B3A;background:#E3F3E8}.danger{color:#A3231B;background:#FBE7E5}
+.tag{font-size:12px;padding:2px 8px;border-radius:4px;background:var(--sb);color:var(--t2);font-weight:500}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.av{width:36px;height:36px;border-radius:50%;background:var(--sel);color:var(--pri);display:inline-grid;place-items:center;font-weight:600;flex:none;font-size:14px}
+.i{width:20px;height:20px;flex:none}html[dir=rtl] .fl{transform:scaleX(-1)}
+.dock{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}.dock button.on{background:#fff;color:#1C1A17}
+/* page */
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin:24px 0}
+.tile{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:16px 20px;text-decoration:none;color:inherit;border-top:3px solid var(--c,var(--bd))}
+.tile .v{font-size:32px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+.g{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;margin-bottom:24px}
+.bars{list-style:none;margin:16px 0 0;padding:0}.bars li{display:grid;grid-template-columns:190px 1fr 40px;gap:12px;align-items:center;padding:5px 0;font-size:14px}
+.bars .tr{height:12px;background:var(--sb);border-radius:6px;overflow:hidden}.bars .tr i{display:block;height:100%;border-radius:6px}
+.bars .n{text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}th{background:var(--sb);text-align:start;font-weight:500;padding:10px 14px;color:var(--t2);white-space:nowrap}td{padding:11px 14px;border-top:1px solid var(--bd)}
+.num{text-align:end;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--bd);margin:12px 0 0}.tabs a{padding:10px 0;color:var(--t2);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px;font-size:15px}.tabs a.on{color:var(--pri);border-color:var(--pri)}
+.stars{color:#B7791F}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+<symbol id="list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></symbol>
+<symbol id="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+<symbol id="book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+<symbol id="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+</defs></svg>
+
+<div class="shell">
+<aside class="side">
+  <div class="logo"><i></i><span data-en="Masar · Admin">مسار · الإدارة</span></div>
+  <nav class="nav">
+    <a href="#" class="on"><svg class="i"><use href="#grid"/></svg><span data-en="Dashboard">لوحة المتابعة</span></a>
+    <a href="#"><svg class="i"><use href="#list"/></svg><span data-en="Assignment queue">قائمة الإسناد</span><span class="n">7</span></a>
+    <a href="#"><svg class="i"><use href="#folder"/></svg><span data-en="Projects">المشاريع</span></a>
+    <a href="#"><svg class="i"><use href="#layers"/></svg><span data-en="Services">الخدمات</span></a>
+    <a href="#"><svg class="i"><use href="#msg"/></svg><span data-en="Messages">الرسائل</span><span class="n">4</span></a>
+    <div class="sec" data-en="People">الأشخاص</div>
+    <a href="#"><svg class="i"><use href="#users"/></svg><span data-en="Freelancers">المستقلون</span></a>
+    <a href="#"><svg class="i"><use href="#user"/></svg><span data-en="Clients">العملاء</span></a>
+    <a href="#"><svg class="i"><use href="#shield"/></svg><span data-en="Admins">المشرفون</span></a>
+    <div class="sec" data-en="Quality">الجودة</div>
+    <a href="#"><svg class="i"><use href="#star"/></svg><span data-en="Ratings">التقييمات</span></a>
+    <div class="sec" data-en="Settings">الإعدادات</div>
+    <a href="#"><svg class="i"><use href="#book"/></svg><span data-en="Service catalog">كتالوج الخدمات</span></a>
+    <a href="#"><svg class="i"><use href="#sliders"/></svg><span data-en="Lookups">القوائم</span></a>
+    <a href="#"><svg class="i"><use href="#audit"/></svg><span data-en="Audit log">سجل التدقيق</span></a>
+  </nav>
+</aside>
+<div>
+  <header class="top">
+    <div class="search"><svg class="i"><use href="#search"/></svg><span data-en="Search references, clients, freelancers…">ابحث بالمرجع أو اسم العميل أو المستقل…</span></div>
+    <div class="grow"></div>
+    <span class="ico"><svg class="i"><use href="#bell"/></svg><span class="dot">5</span></span>
+    <span class="ico"><svg class="i"><use href="#msg"/></svg><span class="dot">4</span></span>
+    <span class="av" data-en="R">ر</span>
+  </header>
+  <main>
+    <div class="row between"><div><h1 data-en="Good morning, Reem">صباح الخير، ريم</h1><p class="t2 sm" data-en="Platform overview · Thursday 17 Dec 2026">نظرة عامة على المنصة · الخميس 17 ديسمبر 2026</p></div>
+      <button class="btn t"><svg class="i"><use href="#refresh"/></svg><span data-en="Updated 10:42 AM">آخر تحديث 10:42 ص</span></button></div>
+
+    <div class="tiles">
+      <a href="#" class="tile" style="--c:#3A72B8"><p class="sm t2" data-en="Waiting for assignment">بانتظار الإسناد</p><p class="v">7</p><p class="xs" data-en="Oldest: 2 days">الأقدم: يومان</p></a>
+      <a href="#" class="tile" style="--c:#B7791F"><p class="sm t2" data-en="Offers pending > 48 h">عروض معلّقة > 48 ساعة</p><p class="v">2</p><p class="xs" data-en="Reminders sent">أُرسلت تذكيرات</p></a>
+      <a href="#" class="tile" style="--c:#7A57B0"><p class="sm t2" data-en="Clients inactive > 3 days">عملاء غير متجاوبين > 3 أيام</p><p class="v">4</p><p class="xs" data-en="Delivered / question / approval">تسليم / سؤال / موافقة</p></a>
+      <a href="#" class="tile" style="--c:#64748B"><p class="sm t2" data-en="On hold">متوقفة مؤقتًا</p><p class="v">1</p><p class="xs" data-en="Since 9 Dec">منذ 9 ديسمبر</p></a>
+      <a href="#" class="tile" style="--c:#C8693E"><p class="sm t2" data-en="Revision limit reached">بلغت حد التعديلات</p><p class="v">1</p><p class="xs" data-en="Client asked for more rounds">طلب العميل جولات إضافية</p></a>
+    </div>
+
+    <div class="g">
+      <section class="card"><div class="row between"><h2 data-en="Services by status">الخدمات حسب الحالة</h2><span class="xs" data-en="56 open · 212 completed">56 مفتوحة · 212 مكتملة</span></div>
+        <ul class="bars">
+          <li><span class="badge neutral" data-en="Waiting for design">بانتظار التصميم</span><span class="tr"><i style="width:28%;background:#8C857C"></i></span><span class="n">5</span></li>
+          <li><span class="badge info" data-en="Submitted">مُقدَّمة</span><span class="tr"><i style="width:39%;background:#3A72B8"></i></span><span class="n">7</span></li>
+          <li><span class="badge warning" data-en="Pending acceptance">بانتظار القبول</span><span class="tr"><i style="width:22%;background:#B7791F"></i></span><span class="n">4</span></li>
+          <li><span class="badge client" data-en="Pending client approval">بانتظار موافقة العميل</span><span class="tr"><i style="width:11%;background:#7A57B0"></i></span><span class="n">2</span></li>
+          <li><span class="badge progress" data-en="In progress">قيد التنفيذ</span><span class="tr"><i style="width:100%;background:#3E8A83"></i></span><span class="n">18</span></li>
+          <li><span class="badge client" data-en="Awaiting client">بانتظار رد العميل</span><span class="tr"><i style="width:17%;background:#7A57B0"></i></span><span class="n">3</span></li>
+          <li><span class="badge info" data-en="Delivered">تم التسليم</span><span class="tr"><i style="width:44%;background:#3A72B8"></i></span><span class="n">8</span></li>
+          <li><span class="badge revision" data-en="Revision">قيد التعديل</span><span class="tr"><i style="width:33%;background:#C8693E"></i></span><span class="n">6</span></li>
+          <li><span class="badge paused" data-en="On hold">متوقفة مؤقتًا</span><span class="tr"><i style="width:6%;background:#64748B"></i></span><span class="n">1</span></li>
+        </ul></section>
+      <section class="card"><div class="row between"><h2 data-en="Assignment queue · oldest 4">قائمة الإسناد · أقدم 4</h2><a href="#" class="btn t sm"><span data-en="View all">عرض الكل</span><svg class="i fl"><use href="#chev"/></svg></a></div>
+        <table style="margin-top:12px"><tbody>
+          <tr><td class="ltr">…000123-S03</td><td data-en="Flooring">الأرضيات</td><td data-en="Riyadh">الرياض</td><td class="num" data-en="2 days">يومان</td></tr>
+          <tr><td class="ltr">…000087-S03</td><td data-en="Kitchen supply">توريد المطبخ</td><td data-en="Jeddah">جدة</td><td class="num" data-en="1 day">يوم</td></tr>
+          <tr><td class="ltr">…000131-S01</td><td data-en="Interior design">التصميم الداخلي</td><td data-en="Riyadh">الرياض</td><td class="num" data-en="9 h">9 س</td></tr>
+          <tr><td class="ltr">…000132-S02</td><td data-en="Full fit-out">تنفيذ متكامل</td><td data-en="Dammam">الدمام</td><td class="num" data-en="6 h">6 س</td></tr>
+        </tbody></table></section>
+    </div>
+
+    <section class="card" style="margin-bottom:24px"><h2 data-en="Needs attention">تحتاج انتباهًا</h2>
+      <nav class="tabs"><a href="#" class="on" data-en="Offers > 48 h (2)">عروض > 48 ساعة (2)</a><a href="#" data-en="Clients inactive (4)">عملاء غير متجاوبين (4)</a><a href="#" data-en="Revision limit (1)">حد التعديلات (1)</a></nav>
+      <table><thead><tr><th data-en="Reference">المرجع</th><th data-en="Service">الخدمة</th><th data-en="Offered to">معروضة على</th><th class="num" data-en="Pending for">معلّقة منذ</th><th></th></tr></thead><tbody>
+        <tr><td class="ltr">PRJ-2026-000118-S01</td><td data-en="Kitchen design">تصميم المطبخ</td><td data-en="Fahad Al-Harbi">فهد الحربي</td><td class="num" data-en="3 days">3 أيام</td><td><a href="#" class="btn sm" data-en="Reassign">إعادة إسناد</a></td></tr>
+        <tr><td class="ltr">PRJ-2026-000121-S02</td><td data-en="Gypsum and ceiling works">أعمال الجبس والأسقف</td><td data-en="Noura Al-Otaibi">نورة العتيبي</td><td class="num" data-en="2 days">يومان</td><td><a href="#" class="btn sm" data-en="Reassign">إعادة إسناد</a></td></tr>
+      </tbody></table></section>
+
+    <section class="card"><div class="row between"><h2 data-en="Workload and rating per freelancer">عبء العمل والتقييم لكل مستقل</h2><span class="xs" data-en="Ratings are visible to admins only">التقييمات ظاهرة للمشرفين فقط</span></div>
+      <table style="margin-top:12px"><thead><tr><th data-en="Freelancer">المستقل</th><th data-en="Work roles">الأدوار</th><th class="num" data-en="Active">نشطة</th><th class="num" data-en="Pending offers">عروض معلّقة</th><th class="num" data-en="Declines (30 days)">اعتذارات (30 يومًا)</th><th class="num" data-en="Avg rating">متوسط التقييم</th></tr></thead><tbody>
+        <tr><td data-en="Sara Al-Qahtani">سارة القحطاني</td><td data-en="Designer · Implementer">مصممة · منفّذة</td><td class="num">3</td><td class="num">1</td><td class="num">0</td><td class="num"><span class="stars">★</span> <span class="ltr">4.8 (21)</span></td></tr>
+        <tr><td data-en="Fahad Al-Harbi">فهد الحربي</td><td data-en="Implementer">منفّذ</td><td class="num">2</td><td class="num">1</td><td class="num">2</td><td class="num"><span class="stars">★</span> <span class="ltr">4.1 (14)</span></td></tr>
+        <tr><td data-en="Noura Al-Otaibi">نورة العتيبي</td><td data-en="Implementer">منفّذة</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num"><span class="stars">★</span> <span class="ltr">4.6 (9)</span></td></tr>
+        <tr><td data-en="Majed Al-Shehri">ماجد الشهري</td><td data-en="Designer · Implementer">مصمم · منفّذ</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num"><span class="stars">★</span> <span class="ltr">4.4 (5)</span></td></tr>
+      </tbody></table></section>
+  </main>
+</div>
+</div>
+
+<div class="dock"><span data-en="Mockup">نموذج</span>
+  <button id="lang" onclick="toggleLang()">English</button></div>
+<script>
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+setLang(new URLSearchParams(location.search).get('lang')=='en'?'en':'ar');
+</script>
+</body>
+</html>

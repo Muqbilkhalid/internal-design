@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AW-02 / AW-05 Assignment queue and assign dialog · Masar mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--dan:#A3231B;--bd:#E4DFD7;--bs:#8C857C}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.75}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:var(--cv);color:var(--tx);font-size:16px}[hidden]{display:none!important}
+.shell{display:grid;grid-template-columns:264px 1fr;min-height:100vh}.side{background:var(--sf);border-inline-end:1px solid var(--bd);padding:20px 12px}
+.logo{font-weight:700;font-size:20px;color:var(--pri);padding:0 12px 20px;display:flex;gap:10px;align-items:center}.logo i{width:28px;height:28px;border-radius:8px;background:var(--pri)}
+.nav a{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:8px;color:var(--t2);text-decoration:none;font-weight:500;margin-bottom:2px;font-size:15px}.nav a.on{background:var(--sel);color:var(--pri)}.nav .n{margin-inline-start:auto;font-size:12px;background:var(--sb);border-radius:999px;padding:0 8px}.nav a.on .n{background:var(--pri);color:#fff}
+.nav .sec{font-size:12px;color:var(--t3);padding:14px 12px 4px}
+.top{height:64px;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;padding:0 32px}.grow{flex:1}
+.search{height:40px;width:420px;border:1px solid var(--bs);border-radius:8px;padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--t3);font-size:14px}
+.ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--t2);position:relative}.dot{position:absolute;top:2px;inset-inline-end:0;background:var(--dan);color:#fff;font-size:11px;border-radius:999px;padding:0 5px;line-height:16px}
+main{padding:32px 40px 120px}h1{font-size:28px;margin:0;line-height:1.4}h2{font-size:20px;margin:0;line-height:1.4}p{margin:0}
+.t2{color:var(--t2)}.sm{font-size:14px}.xs{font-size:12px;color:var(--t3)}.b{font-weight:600}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.col{display:flex;flex-direction:column;gap:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--bs);background:#fff;color:var(--tx);font:inherit;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}.btn.t{border-color:transparent;background:none;color:var(--pri)}.btn.sm{height:32px;padding:0 12px;font-size:14px}.btn.lg{height:48px;padding:0 20px}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;line-height:1}
+.info{color:#1D4E89;background:#E6EFF9}.warning{color:#7A4A05;background:#FCF1DC}.revision{color:#8A3A12;background:#FBEADF}.neutral{color:#4A453F;background:#EFECE7}
+.tag{font-size:12px;padding:2px 8px;border-radius:4px;background:var(--sb);color:var(--t2);font-weight:500;white-space:nowrap}
+.ban{padding:12px 16px;border-radius:8px;display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.av{width:36px;height:36px;border-radius:50%;background:var(--sel);color:var(--pri);display:inline-grid;place-items:center;font-weight:600;flex:none;font-size:14px}
+.i{width:20px;height:20px;flex:none}html[dir=rtl] .fl{transform:scaleX(-1)}.bk{transform:scaleX(-1)}html[dir=rtl] .bk{transform:none}
+.dock{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}.dock button.on{background:#fff;color:#1C1A17}
+/* page */
+.chip{height:36px;border:1px solid var(--bs);border-radius:999px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;font-size:14px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}th{background:var(--sb);text-align:start;font-weight:500;padding:10px 16px;color:var(--t2);white-space:nowrap}td{padding:12px 16px;border-top:1px solid var(--bd);vertical-align:middle}
+tr.hl td{background:#F6FBFA}.num{text-align:end;font-variant-numeric:tabular-nums}
+.pag{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid var(--bd);font-size:14px;color:var(--t2)}
+.scrim{position:fixed;inset:0;background:rgba(28,26,23,.48);display:grid;place-items:center;z-index:5}
+.dlg{background:#fff;border-radius:16px;box-shadow:0 12px 24px rgba(28,26,23,.12),0 4px 8px rgba(28,26,23,.08);width:960px;max-height:88vh;overflow:auto;padding:24px}
+.rad{width:20px;height:20px;border-radius:50%;border:2px solid var(--bs);display:inline-block;flex:none}.rad.on{border:6px solid var(--pri)}
+.f{height:40px;border:1px solid var(--bs);border-radius:8px;padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--t3);font-size:14px;width:280px}
+.stars{color:#B7791F}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+<symbol id="list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></symbol>
+<symbol id="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+<symbol id="book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+<symbol id="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+<symbol id="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21 12-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.6 8.6a2 2 0 0 1-2.8-2.8L15 9.5"/></symbol>
+<symbol id="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</defs></svg>
+
+<div class="shell">
+<aside class="side">
+  <div class="logo"><i></i><span data-en="Masar · Admin">مسار · الإدارة</span></div>
+  <nav class="nav">
+    <a href="#"><svg class="i"><use href="#grid"/></svg><span data-en="Dashboard">لوحة المتابعة</span></a>
+    <a href="#" class="on"><svg class="i"><use href="#list"/></svg><span data-en="Assignment queue">قائمة الإسناد</span><span class="n">7</span></a>
+    <a href="#"><svg class="i"><use href="#folder"/></svg><span data-en="Projects">المشاريع</span></a>
+    <a href="#"><svg class="i"><use href="#layers"/></svg><span data-en="Services">الخدمات</span></a>
+    <a href="#"><svg class="i"><use href="#msg"/></svg><span data-en="Messages">الرسائل</span><span class="n">4</span></a>
+    <div class="sec" data-en="People">الأشخاص</div>
+    <a href="#"><svg class="i"><use href="#users"/></svg><span data-en="Freelancers">المستقلون</span></a>
+    <a href="#"><svg class="i"><use href="#user"/></svg><span data-en="Clients">العملاء</span></a>
+    <a href="#"><svg class="i"><use href="#shield"/></svg><span data-en="Admins">المشرفون</span></a>
+    <div class="sec" data-en="Quality">الجودة</div>
+    <a href="#"><svg class="i"><use href="#star"/></svg><span data-en="Ratings">التقييمات</span></a>
+    <div class="sec" data-en="Settings">الإعدادات</div>
+    <a href="#"><svg class="i"><use href="#book"/></svg><span data-en="Service catalog">كتالوج الخدمات</span></a>
+    <a href="#"><svg class="i"><use href="#sliders"/></svg><span data-en="Lookups">القوائم</span></a>
+    <a href="#"><svg class="i"><use href="#audit"/></svg><span data-en="Audit log">سجل التدقيق</span></a>
+  </nav>
+</aside>
+<div>
+  <header class="top">
+    <div class="search"><svg class="i"><use href="#search"/></svg><span data-en="Search references, clients, freelancers…">ابحث بالمرجع أو اسم العميل أو المستقل…</span><span class="grow"></span><span class="tag ltr">/</span></div>
+    <div class="grow"></div>
+    <span class="ico"><svg class="i"><use href="#bell"/></svg><span class="dot">5</span></span>
+    <span class="ico"><svg class="i"><use href="#msg"/></svg><span class="dot">4</span></span>
+    <span class="av" data-en="R">ر</span>
+  </header>
+  <main>
+    <div class="row between" style="margin-bottom:20px">
+      <div><h1 data-en="Assignment queue">قائمة الإسناد</h1><p class="t2 sm" data-en="Services waiting for a freelancer, oldest first.">خدمات بانتظار مستقل، الأقدم أولًا.</p></div>
+    </div>
+    <div class="row" style="margin-bottom:16px">
+      <span class="chip"><svg class="i" style="width:16px;height:16px"><use href="#search"/></svg><span data-en="Search">بحث</span></span>
+      <span class="chip"><span data-en="Type: all">النوع: الكل</span><svg class="i" style="width:16px;height:16px"><use href="#down"/></svg></span>
+      <span class="chip"><span data-en="City: all">المدينة: الكل</span><svg class="i" style="width:16px;height:16px"><use href="#down"/></svg></span>
+      <span class="chip"><span data-en="Service: all">الخدمة: الكل</span><svg class="i" style="width:16px;height:16px"><use href="#down"/></svg></span>
+      <span class="chip"><span data-en="Returned after a decline">أُعيدت بعد اعتذار</span></span>
+      <span class="grow"></span><span class="sm t2" data-en="7 services">7 خدمات</span>
+    </div>
+    <div class="card" style="overflow:hidden">
+      <table>
+        <thead><tr><th data-en="Reference">المرجع</th><th data-en="Service">الخدمة</th><th data-en="Project · client">المشروع · العميل</th><th data-en="City">المدينة</th><th class="num" data-en="Waiting">بالانتظار</th><th data-en="Notes">ملاحظات</th><th></th></tr></thead>
+        <tbody>
+          <tr class="hl"><td class="ltr">PRJ-2026-000123-S03</td><td><b data-en="Flooring">الأرضيات</b><br><span class="tag" data-en="Implementation">تنفيذ</span></td><td><span data-en="Family villa – Al Malqa">فيلا العائلة – الملقا</span><br><span class="xs" data-en="Abdullah Al-Saud">عبدالله آل سعود</span></td><td data-en="Riyadh">الرياض</td><td class="num" data-en="2 days">يومان</td><td><span class="badge warning" data-en="Declined ×1">اعتذار ×1</span></td><td><button class="btn p sm" onclick="show('assign')" data-en="Assign">إسناد</button></td></tr>
+          <tr><td class="ltr">PRJ-2026-000087-S03</td><td><b data-en="Kitchen supply and installation">توريد وتركيب المطبخ</b><br><span class="tag" data-en="Implementation">تنفيذ</span></td><td><span data-en="Al Rawdah apartment">شقة الروضة</span><br><span class="xs" data-en="Abdullah">عبدالله</span></td><td data-en="Jeddah">جدة</td><td class="num" data-en="1 day">يوم</td><td><span class="badge revision" data-en="Hand-over declined by client">رفض العميل الاستكمال</span></td><td><button class="btn p sm" data-en="Assign">إسناد</button></td></tr>
+          <tr><td class="ltr">PRJ-2026-000131-S01</td><td><b data-en="Interior design">التصميم الداخلي</b><br><span class="tag" data-en="Design">تصميم</span></td><td><span data-en="Olaya office">مكتب العليا</span><br><span class="xs" data-en="Lama Al-Dosari">لمى الدوسري</span></td><td data-en="Riyadh">الرياض</td><td class="num" data-en="9 h">9 س</td><td></td><td><button class="btn p sm" data-en="Assign">إسناد</button></td></tr>
+          <tr><td class="ltr">PRJ-2026-000132-S02</td><td><b data-en="Full fit-out">تنفيذ متكامل</b><br><span class="tag" data-en="Implementation">تنفيذ</span></td><td><span data-en="Al Shati villa">فيلا الشاطئ</span><br><span class="xs" data-en="Turki Al-Ghamdi">تركي الغامدي</span></td><td data-en="Dammam">الدمام</td><td class="num" data-en="6 h">6 س</td><td><span class="badge info"><svg class="i" style="width:14px;height:14px"><use href="#clip"/></svg><span data-en="Client attached own design">أرفق العميل تصميمه</span></span></td><td><button class="btn p sm" data-en="Assign">إسناد</button></td></tr>
+          <tr><td class="ltr">PRJ-2026-000102-S02</td><td><b data-en="Painting and wall finishes">الدهانات وتشطيب الجدران</b><br><span class="tag" data-en="Implementation">تنفيذ</span></td><td><span data-en="Al Nakheel duplex">دوبلكس النخيل</span><br><span class="xs" data-en="Hessa Al-Qahtani">حصة القحطاني</span></td><td data-en="Riyadh">الرياض</td><td class="num" data-en="3 h">3 س</td><td><span class="badge neutral" data-en="Released after design">أُطلقت بعد التصميم</span></td><td><button class="btn p sm" data-en="Assign">إسناد</button></td></tr>
+          <tr><td class="ltr">PRJ-2026-000133-S01</td><td><b data-en="3D visualization / renders">تصاميم ثلاثية الأبعاد</b><br><span class="tag" data-en="Design">تصميم</span></td><td><span data-en="Al Hamra café">مقهى الحمراء</span><br><span class="xs" data-en="Faisal Al-Mutairi">فيصل المطيري</span></td><td data-en="Jeddah">جدة</td><td class="num" data-en="1 h">ساعة</td><td></td><td><button class="btn p sm" data-en="Assign">إسناد</button></td></tr>
+        </tbody>
+      </table>
+      <div class="pag"><span data-en="1–6 of 7">1–6 من 7</span><span class="row" style="gap:4px"><button class="btn t sm" aria-label="Previous"><svg class="i bk"><use href="#chev"/></svg></button><button class="btn t sm" aria-label="Next"><svg class="i fl"><use href="#chev"/></svg></button></span></div>
+    </div>
+  </main>
+</div>
+</div>
+
+<!-- ===== AW-05 assign dialog ===== -->
+<div class="scrim" data-st="assign"><div class="dlg col" role="dialog" aria-labelledby="dt">
+  <div class="row between" style="align-items:flex-start">
+    <div><h2 id="dt" data-en="Assign Flooring">إسناد «الأرضيات»</h2>
+      <p class="sm t2"><span class="ltr">PRJ-2026-000123-S03</span> · <span data-en="Family villa – Al Malqa · Riyadh · Implementation">فيلا العائلة – الملقا · الرياض · تنفيذ</span></p></div>
+    <button class="btn t" aria-label="Close" onclick="show('queue')"><svg class="i"><use href="#x"/></svg></button></div>
+  <div class="row"><div class="f"><svg class="i"><use href="#search"/></svg><span data-en="Search by name">ابحث بالاسم</span></div>
+    <span class="chip"><span data-en="City: all">المدينة: الكل</span><svg class="i" style="width:16px;height:16px"><use href="#down"/></svg></span>
+    <span class="chip"><span data-en="Sort: lowest workload">الترتيب: الأقل عبئًا</span><svg class="i" style="width:16px;height:16px"><use href="#down"/></svg></span>
+    <span class="grow"></span><span class="xs" data-en="Eligible only: active, Implementer, enabled for Flooring">المؤهلون فقط: نشط، منفّذ، مفعَّل لخدمة الأرضيات</span></div>
+  <div class="card" style="overflow:hidden">
+    <table>
+      <thead><tr><th></th><th data-en="Freelancer">المستقل</th><th data-en="Work roles">الأدوار</th><th data-en="Cities">المدن</th><th class="num" data-en="Active work">أعمال نشطة</th><th class="num" data-en="Avg rating">متوسط التقييم</th><th data-en="On this project">في هذا المشروع</th></tr></thead>
+      <tbody>
+        <tr><td><span class="rad"></span></td><td><div class="row" style="gap:8px"><span class="av" data-en="N">ن</span><b data-en="Noura Al-Otaibi">نورة العتيبي</b></div></td><td data-en="Implementer">منفّذة</td><td data-en="Riyadh">الرياض</td><td class="num">1</td><td class="num"><span class="stars">★</span> <span class="ltr">4.6 (9)</span></td><td>—</td></tr>
+        <tr class="hl"><td><span class="rad on"></span></td><td><div class="row" style="gap:8px"><span class="av" data-en="M">م</span><b data-en="Majed Al-Shehri">ماجد الشهري</b></div></td><td data-en="Designer · Implementer">مصمم · منفّذ</td><td><span data-en="Jeddah, Makkah">جدة، مكة</span> <span class="badge warning"><svg class="i" style="width:14px;height:14px"><use href="#alert"/></svg><span data-en="Outside city">خارج المدينة</span></span></td><td class="num">1</td><td class="num"><span class="stars">★</span> <span class="ltr">4.4 (5)</span></td><td>—</td></tr>
+        <tr><td><span class="rad"></span></td><td><div class="row" style="gap:8px"><span class="av" data-en="S">س</span><b data-en="Sara Al-Qahtani">سارة القحطاني</b></div></td><td data-en="Designer · Implementer">مصممة · منفّذة</td><td data-en="Riyadh, Al Kharj">الرياض، الخرج</td><td class="num">3</td><td class="num"><span class="stars">★</span> <span class="ltr">4.8 (21)</span></td><td><span class="tag" data-en="Designer on this project">مصممة هذا المشروع</span></td></tr>
+        <tr><td><span class="rad"></span></td><td><div class="row" style="gap:8px"><span class="av" data-en="F">ف</span><b data-en="Fahad Al-Harbi">فهد الحربي</b></div></td><td data-en="Implementer">منفّذ</td><td data-en="Riyadh">الرياض</td><td class="num">2</td><td class="num"><span class="stars">★</span> <span class="ltr">4.1 (14)</span></td><td><span class="badge warning" title="Busy schedule until January" data-en="Declined once">اعتذر مرة</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="ban warning"><svg class="i"><use href="#alert"/></svg><span data-en="Majed Al-Shehri doesn't cover Riyadh. You can still assign him; the city is only a warning.">ماجد الشهري لا يغطي مدينة الرياض. يمكنك الإسناد إليه، فالمدينة تنبيه فقط.</span></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn t" onclick="show('queue')" data-en="Cancel">إلغاء</button><button class="btn p lg" data-en="Assign to Majed Al-Shehri">إسناد إلى ماجد الشهري</button></div>
+</div></div>
+
+<div class="dock"><span data-en="Mockup · state:">نموذج · الحالة:</span>
+  <button data-show="queue" onclick="show('queue')" data-en="Queue">القائمة</button>
+  <button data-show="assign" onclick="show('assign')" data-en="Assign dialog (city warning)">نافذة الإسناد (تنبيه المدينة)</button>
+  <button id="lang" onclick="toggleLang()">English</button></div>
+<script>
+function show(id){document.querySelectorAll('[data-st]').forEach(function(e){e.hidden=e.dataset.st.split(' ').indexOf(id)<0});document.querySelectorAll('[data-show]').forEach(function(b){b.classList.toggle('on',b.dataset.show===id)})}
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+var q=new URLSearchParams(location.search);setLang(q.get('lang')=='en'?'en':'ar');var b0=document.querySelector('[data-show]');if(b0)show(q.get('state')||b0.dataset.show);
+</script>
+</body>
+</html>

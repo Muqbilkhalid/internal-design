@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CW-04 / CW-09 Project and service page · Masar mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--dan:#A3231B;--bd:#E4DFD7;--bs:#8C857C}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.75}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:var(--cv);color:var(--tx);font-size:16px}[hidden]{display:none!important}
+.shell{display:grid;grid-template-columns:264px 1fr;min-height:100vh}.side{background:var(--sf);border-inline-end:1px solid var(--bd);padding:20px 12px}
+.logo{font-weight:700;font-size:20px;color:var(--pri);padding:0 12px 20px;display:flex;gap:10px;align-items:center}.logo i{width:28px;height:28px;border-radius:8px;background:var(--pri)}
+.nav a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;color:var(--t2);text-decoration:none;font-weight:500;margin-bottom:2px}.nav a.on{background:var(--sel);color:var(--pri)}.nav .n{margin-inline-start:auto;font-size:12px;background:var(--sb);border-radius:999px;padding:0 8px}
+.top{height:64px;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;padding:0 32px}.grow{flex:1}
+.ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--t2);position:relative}.dot{position:absolute;top:2px;inset-inline-end:0;background:var(--dan);color:#fff;font-size:11px;border-radius:999px;padding:0 5px;line-height:16px}
+main{padding:32px 40px 120px;max-width:1280px}h1{font-size:28px;margin:0;line-height:1.4}h2{font-size:20px;margin:0 0 12px;line-height:1.4}h3{font-size:18px;margin:0 0 8px;line-height:1.4}p{margin:0}
+.t2{color:var(--t2)}.sm{font-size:14px}.xs{font-size:12px;color:var(--t3)}.b{font-weight:600}.crumb{font-size:14px;color:var(--t2);margin-bottom:8px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:24px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.col{display:flex;flex-direction:column;gap:16px}
+.g2{display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--bs);background:#fff;color:var(--tx);font:inherit;font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}.btn.d{background:var(--dan);border-color:var(--dan);color:#fff}.btn.do{color:var(--dan);border-color:var(--dan)}.btn.t{border-color:transparent;background:none;color:var(--pri)}.btn.lg{height:48px;padding:0 20px}.btn.w{width:100%}.btn:disabled{opacity:.4;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;line-height:1}.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.neutral{color:#4A453F;background:#EFECE7}.info{color:#1D4E89;background:#E6EFF9}.warning{color:#7A4A05;background:#FCF1DC}.client{color:#5B3A8C;background:#EFE8F8}.progress{color:#1F5F5B;background:#E2F0EE}.revision{color:#8A3A12;background:#FBEADF}.paused{color:#3F4A5A;background:#E8ECF1}.success{color:#1E6B3A;background:#E3F3E8}.danger{color:#A3231B;background:#FBE7E5}
+.tag{font-size:12px;padding:2px 8px;border-radius:4px;background:var(--sb);color:var(--t2);font-weight:500}
+.ban{padding:12px 16px;border-radius:8px;display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.av{width:40px;height:40px;border-radius:50%;background:var(--sel);color:var(--pri);display:inline-grid;place-items:center;font-weight:600;flex:none}
+.i{width:20px;height:20px;flex:none}html[dir=rtl] .fl{transform:scaleX(-1)}.bk{transform:scaleX(-1)}html[dir=rtl] .bk{transform:none}
+.dock{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}.dock button.on{background:#fff;color:#1C1A17}
+.next{border-inline-start:3px solid var(--acc);background:#FDF3EE;padding:16px 20px;border-radius:8px}
+.tl{list-style:none;margin:0;padding:0;border-inline-start:2px solid var(--bd);margin-inline-start:6px}
+.tl li{position:relative;padding-inline-start:24px;padding-bottom:22px}.tl li::before{content:"";position:absolute;inset-inline-start:-8px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--c,#8C857C);border:3px solid var(--sf)}
+.q{border-inline-start:3px solid var(--bd);padding-inline-start:12px;color:var(--t2);font-size:14px;margin-top:6px}
+/* page */
+.tabs{display:flex;gap:28px;border-bottom:1px solid var(--bd);margin:20px 0 24px}.tabs a{padding:12px 0;color:var(--t2);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px}.tabs a.on{color:var(--pri);border-color:var(--pri)}
+.svc+.svc{margin-top:16px}.meter{display:flex;gap:4px;margin-top:6px}.meter i{width:36px;height:6px;border-radius:3px;background:var(--bd)}.meter i.on{background:var(--acc)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px}.kv dt{color:var(--t2)}.kv dd{margin:0}
+.round{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#fff}.round+.round{margin-top:8px}
+.th{width:48px;height:48px;border-radius:8px;flex:none;background:linear-gradient(135deg,#D9D3CA,#9CCFC8)}
+.new{font-size:12px;font-weight:600;color:#fff;background:var(--acc);border-radius:999px;padding:0 8px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+<symbol id="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
+<symbol id="link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+</defs></svg>
+
+<div class="shell">
+<aside class="side">
+  <div class="logo"><i></i><span data-en="Masar">مسار</span></div>
+  <nav class="nav">
+    <a href="#"><svg class="i"><use href="#home"/></svg><span data-en="Home">الرئيسية</span></a>
+    <a href="#" class="on"><svg class="i"><use href="#folder"/></svg><span data-en="Projects">المشاريع</span></a>
+    <a href="#"><svg class="i"><use href="#msg"/></svg><span data-en="Messages">الرسائل</span><span class="n">2</span></a>
+    <a href="#"><svg class="i"><use href="#bell"/></svg><span data-en="Notifications">الإشعارات</span></a>
+    <a href="#"><svg class="i"><use href="#user"/></svg><span data-en="Account">الحساب</span></a>
+  </nav>
+</aside>
+<div>
+  <header class="top"><div class="grow"></div>
+    <span class="ico"><svg class="i"><use href="#bell"/></svg><span class="dot">3</span></span>
+    <span class="ico"><svg class="i"><use href="#msg"/></svg><span class="dot">2</span></span>
+    <span class="av" style="width:36px;height:36px" data-en="A">ع</span>
+  </header>
+  <main>
+  <!-- ================= PROJECT PAGE (CW-04) ================= -->
+  <div data-st="proj">
+    <div class="crumb"><span data-en="Projects">المشاريع</span> › <span data-en="Family villa – Al Malqa">فيلا العائلة – الملقا</span></div>
+    <div class="row between">
+      <div class="col" style="gap:4px">
+        <div class="row"><h1 data-en="Family villa – Al Malqa">فيلا العائلة – الملقا</h1><span class="badge progress" data-en="Active">نشط</span></div>
+        <p class="sm t2"><span class="ltr">PRJ-2026-000123</span> · <span data-en="Riyadh · Villa · 420 m² · 2 floors">الرياض · فيلا · 420 م² · طابقان</span></p>
+      </div>
+      <button class="btn"><svg class="i"><use href="#plus"/></svg><span data-en="Add service">إضافة خدمة</span></button>
+    </div>
+    <nav class="tabs"><a href="#" class="on" data-en="Overview">نظرة عامة</a><a href="#" data-en="Details">التفاصيل</a><a href="#" data-en="References">المراجع</a><a href="#" data-en="Messages (2)">الرسائل (2)</a></nav>
+    <div class="g2">
+      <section>
+        <article class="card svc">
+          <div class="row between"><div class="row"><h3 style="margin:0" data-en="Interior design">التصميم الداخلي</h3><span class="tag" data-en="Design">تصميم</span></div><span class="badge info" data-en="Delivered">تم التسليم</span></div>
+          <div class="row sm t2" style="margin:10px 0 14px"><span class="av" style="width:32px;height:32px;font-size:13px" data-en="S">س</span><span data-en="Sara Al-Qahtani">سارة القحطاني</span><span>·</span><span data-en="Revisions 1 of 3">التعديلات 1 من 3</span></div>
+          <div class="next row between"><div><p class="b" data-en="Your turn: review delivery 2">دورك: راجع التسليم الثاني</p><p class="sm t2" data-en="Sara delivered 6 files and 1 link on 15 Dec.">سلّمت سارة 6 ملفات ورابطًا في 15 ديسمبر.</p></div>
+            <button class="btn p" onclick="show('svc')"><span data-en="Review delivery">راجع التسليم</span><svg class="i fl"><use href="#chev"/></svg></button></div>
+        </article>
+        <article class="card svc">
+          <div class="row between"><div class="row"><h3 style="margin:0" data-en="Full fit-out">تنفيذ متكامل</h3><span class="tag" data-en="Implementation">تنفيذ</span></div><span class="badge neutral" data-en="Waiting for design">بانتظار التصميم</span></div>
+          <p class="sm t2" style="margin-top:10px" data-en="Linked to Interior design. It starts after you accept the final design.">مرتبطة بـ «التصميم الداخلي». تبدأ بعد قبولك التصميم النهائي.</p>
+        </article>
+        <article class="card svc">
+          <div class="row between"><div class="row"><h3 style="margin:0" data-en="Flooring">الأرضيات</h3><span class="tag" data-en="Implementation">تنفيذ</span></div><span class="badge warning" data-en="Pending acceptance">بانتظار القبول</span></div>
+          <p class="sm t2" style="margin-top:10px" data-en="We offered your service to a freelancer. You'll see their name once they accept.">عرضنا خدمتك على مستقل. سيظهر اسمه بعد قبوله.</p>
+        </article>
+      </section>
+      <aside class="col">
+        <div class="card"><h3 data-en="Key details">تفاصيل أساسية</h3>
+          <dl class="kv"><dt data-en="Budget">الميزانية</dt><dd data-en="SAR 250,000 – 400,000">250,000 – 400,000 ر.س</dd>
+          <dt data-en="Expected by">الإنجاز المتوقع</dt><dd data-en="30 Jun 2027">30 يونيو 2027</dd>
+          <dt data-en="Styles">الأنماط</dt><dd data-en="Modern, Najdi">عصري، نجدي</dd>
+          <dt data-en="Submitted">أُرسل في</dt><dd data-en="20 Nov 2026">20 نوفمبر 2026</dd></dl></div>
+        <div class="card"><div class="row between"><h3 style="margin:0" data-en="Messages">الرسائل</h3><span class="badge client" data-en="2 new">2 جديدة</span></div>
+          <p class="sm" style="margin-top:12px"><b data-en="Sara · Designer:">سارة · مصممة:</b> <span data-en="I added hidden lighting in the majlis ceiling…">أضفت إضاءة مخفية في سقف المجلس…</span></p>
+          <button class="btn w" style="margin-top:12px" data-en="Open chat">فتح المحادثة</button></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ================= SERVICE PAGE (CW-09) ================= -->
+  <div data-st="svc">
+    <div class="crumb"><span data-en="Projects">المشاريع</span> › <span data-en="Family villa – Al Malqa">فيلا العائلة – الملقا</span> › <span data-en="Interior design">التصميم الداخلي</span></div>
+    <div class="row between">
+      <div class="col" style="gap:4px"><div class="row"><h1 data-en="Interior design">التصميم الداخلي</h1><span class="badge info" data-en="Delivered">تم التسليم</span></div>
+        <p class="sm t2"><span class="ltr">PRJ-2026-000123-S01</span> · <span data-en="Design service">خدمة تصميم</span></p></div>
+    </div>
+    <div class="next row between" style="margin:20px 0 24px">
+      <div><p class="b" data-en="Your turn: review the second delivery">دورك: راجع التسليم الثاني</p><p class="sm t2" data-en="Accept it as the final design or request changes (2 revision rounds left).">اقبله كتصميم نهائي أو اطلب تعديلات (تبقّت جولتا تعديل).</p></div>
+      <button class="btn p lg"><span data-en="Review delivery">راجع التسليم</span><svg class="i fl"><use href="#chev"/></svg></button>
+    </div>
+    <div class="g2">
+      <section class="col">
+        <div class="card"><h2 data-en="Deliveries">التسليمات</h2>
+          <div class="round"><span class="th"></span><div class="grow"><p class="b"><span data-en="Delivery 2">التسليم 2</span> <span class="new" data-en="New">جديد</span></p><p class="sm t2" data-en="15 Dec 2026 · 6 files · 1 link">15 ديسمبر 2026 · 6 ملفات · رابط واحد</p></div><svg class="i fl"><use href="#chev"/></svg></div>
+          <div class="round"><span class="th" style="filter:grayscale(.6)"></span><div class="grow"><p class="b" data-en="Delivery 1">التسليم 1</p><p class="sm t2" data-en="2 Dec 2026 · 4 files · changes requested">2 ديسمبر 2026 · 4 ملفات · طُلبت تعديلات</p></div><svg class="i fl"><use href="#chev"/></svg></div>
+        </div>
+        <div class="card"><h2 data-en="Questions and replies">أسئلة وردود</h2>
+          <p class="sm"><b data-en="Sara asked (25 Nov):">سألت سارة (25 نوفمبر):</b> <span data-en="Do you prefer marble or porcelain for the entrance floor?">هل تفضّل الرخام أم البورسلان لأرضية المدخل؟</span></p>
+          <div class="q" data-en="You replied: Marble, light beige if possible.">ردّك: رخام، بلون بيج فاتح إن أمكن.</div>
+        </div>
+        <div class="card"><div class="row between"><h2 data-en="History">السجل</h2><span class="xs" data-en="Newest first">الأحدث أولًا</span></div>
+          <ol class="tl">
+            <li style="--c:#1D4E89"><div class="row"><span class="badge info" data-en="Delivered">تم التسليم</span><span class="xs"><span data-en="Revision">قيد التعديل</span> <span class="fl" style="display:inline-block">→</span> <span data-en="Delivered">تم التسليم</span></span></div>
+              <p class="sm t2" style="margin-top:4px"><span data-en="Sara Al-Qahtani · Freelancer · 15 Dec 2026, 3:45 PM">سارة القحطاني · مستقل · 15 ديسمبر 2026، 3:45 م</span> · <a href="#" style="color:var(--pri)" data-en="Delivery 2">التسليم 2</a></p></li>
+            <li style="--c:#8A3A12"><div class="row"><span class="badge revision" data-en="Revision">قيد التعديل</span><span class="xs" data-en="Round 1 of 3">الجولة 1 من 3</span></div>
+              <p class="sm t2" style="margin-top:4px" data-en="You · Client · 5 Dec 2026, 9:10 PM">أنت · عميل · 5 ديسمبر 2026، 9:10 م</p>
+              <div class="q" data-en="“Please make the majlis feature wall a lighter tone and move the TV unit to the opposite wall.”">«يرجى جعل الجدار الرئيسي في المجلس بدرجة أفتح ونقل وحدة التلفاز إلى الجدار المقابل.»</div></li>
+            <li style="--c:#1D4E89"><div class="row"><span class="badge info" data-en="Delivered">تم التسليم</span></div>
+              <p class="sm t2" style="margin-top:4px" data-en="Sara Al-Qahtani · Freelancer · 2 Dec 2026, 1:20 PM · Delivery 1">سارة القحطاني · مستقل · 2 ديسمبر 2026، 1:20 م · التسليم 1</p></li>
+            <li style="--c:#1F5F5B"><div class="row"><span class="badge progress" data-en="In progress">قيد التنفيذ</span><span class="xs" data-en="after your reply">بعد ردّك</span></div>
+              <p class="sm t2" style="margin-top:4px" data-en="You · Client · 26 Nov 2026, 8:05 AM">أنت · عميل · 26 نوفمبر 2026، 8:05 ص</p></li>
+            <li style="--c:#5B3A8C"><div class="row"><span class="badge client" data-en="Awaiting client">بانتظار رد العميل</span></div>
+              <p class="sm t2" style="margin-top:4px" data-en="Sara Al-Qahtani · Freelancer · 25 Nov 2026, 4:30 PM">سارة القحطاني · مستقل · 25 نوفمبر 2026، 4:30 م</p></li>
+            <li style="--c:#1F5F5B"><div class="row"><span class="badge progress" data-en="In progress">قيد التنفيذ</span><span class="xs" data-en="Sara Al-Qahtani joined">انضمت سارة القحطاني</span></div>
+              <p class="sm t2" style="margin-top:4px" data-en="Sara Al-Qahtani · Freelancer · 22 Nov 2026, 10:00 AM">سارة القحطاني · مستقل · 22 نوفمبر 2026، 10:00 ص</p></li>
+          </ol>
+          <button class="btn t" data-en="Show all events (9)">عرض كل الأحداث (9)</button>
+        </div>
+      </section>
+      <aside class="col">
+        <div class="card"><h3 data-en="Freelancer">المستقل</h3>
+          <div class="row"><span class="av" data-en="S">س</span><div><p class="b" data-en="Sara Al-Qahtani">سارة القحطاني</p><p class="sm t2" data-en="Designer">مصممة</p></div></div>
+          <button class="btn w" style="margin-top:14px" data-en="Message in project chat">مراسلة في محادثة المشروع</button></div>
+        <div class="card"><h3 data-en="Revisions">التعديلات</h3>
+          <p class="sm"><span data-en="1 of 3 used">استُخدمت 1 من 3</span></p><div class="meter"><i class="on"></i><i></i><i></i></div></div>
+        <div class="card"><h3 data-en="Your note on this service">ملاحظتك على الخدمة</h3><p class="sm t2" data-en="Please focus on the majlis and the entrance.">نرغب بالتركيز على المجلس والمدخل.</p></div>
+        <div class="card"><h3 data-en="Linked services">خدمات مرتبطة</h3>
+          <div class="row between sm"><span data-en="Full fit-out">تنفيذ متكامل</span><span class="badge neutral" data-en="Waiting for design">بانتظار التصميم</span></div>
+          <p class="xs" style="margin-top:8px" data-en="It is released when you accept the final design.">تبدأ عند قبولك التصميم النهائي.</p></div>
+        <p class="xs" data-en="Buttons come from allowedActions: accept-delivery, request-revision. No cancel: work has started.">الأزرار من allowedActions: ‏accept-delivery و request-revision. لا يظهر الإلغاء لأن العمل بدأ.</p>
+      </aside>
+    </div>
+  </div>
+  </main>
+</div>
+</div>
+
+<div class="dock"><span data-en="Mockup · state:">نموذج · الحالة:</span>
+  <button data-show="proj" onclick="show('proj')" data-en="Project page">صفحة المشروع</button>
+  <button data-show="svc" onclick="show('svc')" data-en="Service page + timeline">صفحة الخدمة والسجل</button>
+  <button id="lang" onclick="toggleLang()">English</button></div>
+<script>
+function show(id){document.querySelectorAll('[data-st]').forEach(function(e){e.hidden=e.dataset.st.split(' ').indexOf(id)<0});document.querySelectorAll('[data-show]').forEach(function(b){b.classList.toggle('on',b.dataset.show===id)});scrollTo(0,0)}
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+var q=new URLSearchParams(location.search);setLang(q.get('lang')=='en'?'en':'ar');var b0=document.querySelector('[data-show]');if(b0)show(q.get('state')||b0.dataset.show);
+</script>
+</body>
+</html>

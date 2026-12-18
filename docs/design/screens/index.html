@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masar · Screens index</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--tx:#1C1A17;--t2:#5C564E;--pri:#1F5F5B;--bd:#E4DFD7}
+*{box-sizing:border-box}body{margin:0;background:var(--cv);color:var(--tx);font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7;padding:32px;max-width:1100px;margin-inline:auto}
+html[lang=en] body{line-height:1.5}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:32px 0 12px}p{margin:0;color:var(--t2)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.c{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:16px}.c b{display:block}.c .id{font-size:13px;color:var(--t2);direction:ltr;unicode-bidi:isolate;display:inline-block}
+.c .l{display:flex;gap:12px;margin-top:8px;font-size:14px;flex-wrap:wrap}a{color:var(--pri);font-weight:600}
+button{position:fixed;top:16px;inset-inline-end:16px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #8C857C;background:#fff;font:inherit;cursor:pointer}
+</style></head>
+<body>
+<button id="lang" onclick="toggleLang()">English</button>
+<h1 data-en="Masar · Screens and wireframes">مسار · الشاشات والتخطيطات</h1>
+<p data-en="Phase 1 · M5 · t3. Each mockup has an Arabic/English toggle and state buttons (empty, loading, error…). Open with ?lang=en or ?state=… to deep-link.">المرحلة 1 · M5 · t3. لكل نموذج زر تبديل عربي/إنجليزي وأزرار للحالات (فارغ، تحميل، خطأ…). افتح مع ‎?lang=en‎ أو ‎?state=…‎ للرابط المباشر.</p>
+
+<h2 data-en="Web mockups: client">نماذج الويب: العميل</h2><div class="g">
+<div class="c"><b data-en="Project wizard">معالج المشروع</b><span class="id">CW-03</span><div class="l"><a href="web-client-wizard.html">AR</a><a href="web-client-wizard.html?lang=en">EN</a></div></div>
+<div class="c"><b data-en="Project and service page">صفحة المشروع والخدمة</b><span class="id">CW-04 · CW-09</span><div class="l"><a href="web-client-project.html">AR</a><a href="web-client-project.html?lang=en">EN</a></div></div>
+<div class="c"><b data-en="Review delivery">مراجعة التسليم</b><span class="id">CW-10 · DLG-02</span><div class="l"><a href="web-client-delivery-review.html">AR</a><a href="web-client-delivery-review.html?lang=en">EN</a></div></div>
+<div class="c"><b data-en="Approve implementers">الموافقة على المنفّذين</b><span class="id">CW-11 · DLG-04</span><div class="l"><a href="web-client-handover.html">AR</a><a href="web-client-handover.html?lang=en">EN</a></div></div></div>
+
+<h2 data-en="Web mockups: freelancer">نماذج الويب: المستقل</h2><div class="g">
+<div class="c"><b data-en="Offer detail">تفاصيل العرض</b><span class="id">FW-03 · DLG-07</span><div class="l"><a href="web-freelancer-offer.html">AR</a><a href="web-freelancer-offer.html?lang=en">EN</a></div></div>
+<div class="c"><b data-en="Service workspace">مساحة عمل الخدمة</b><span class="id">FW-05 · DLG-08/09</span><div class="l"><a href="web-freelancer-workspace.html">AR</a><a href="web-freelancer-workspace.html?lang=en">EN</a></div></div></div>
+
+<h2 data-en="Web mockups: admin">نماذج الويب: المشرف</h2><div class="g">
+<div class="c"><b data-en="Dashboard">لوحة التحكم</b><span class="id">AW-01</span><div class="l"><a href="web-admin-dashboard.html">AR</a><a href="web-admin-dashboard.html?lang=en">EN</a></div></div>
+<div class="c"><b data-en="Assignment queue and assign dialog">قائمة الإسناد ونافذة الإسناد</b><span class="id">AW-02 · AW-05</span><div class="l"><a href="web-admin-queue.html">AR</a><a href="web-admin-queue.html?lang=en">EN</a><a href="web-admin-queue.html?state=assign">Dialog</a></div></div></div>
+
+<h2 data-en="Mobile mockups: Flutter client app (390×844)">نماذج الجوال: تطبيق العميل (390×844)</h2><div class="g">
+<div class="c"><b data-en="Home">الرئيسية</b><span class="id">CM-02</span><div class="l"><a href="mobile-client-home.html">AR</a><a href="mobile-client-home.html?lang=en">EN</a></div></div>
+<div class="c"><b data-en="Project page">صفحة المشروع</b><span class="id">CM-05</span><div class="l"><a href="mobile-client-project.html">AR</a><a href="mobile-client-project.html?lang=en">EN</a></div></div>
+<div class="c"><b data-en="Review delivery">مراجعة التسليم</b><span class="id">CM-08 · DLG-02</span><div class="l"><a href="mobile-client-delivery-review.html">AR</a><a href="mobile-client-delivery-review.html?lang=en">EN</a></div></div></div>
+
+<h2 data-en="Wireframes (all screen IDs, AR/EN notes)">التخطيطات (كل معرّفات الشاشات مع ملاحظات AR/EN)</h2><div class="g">
+<div class="c"><b data-en="Auth, client web and shared screens">المصادقة وويب العميل</b><span class="id">AU-01..12 · CW-01..15 · DLG-01..06</span><div class="l"><a href="../wireframes-web-client.md">wireframes-web-client.md</a></div></div>
+<div class="c"><b data-en="Freelancer web">ويب المستقل</b><span class="id">FW-01..09 · DLG-07..09</span><div class="l"><a href="../wireframes-web-freelancer.md">wireframes-web-freelancer.md</a></div></div>
+<div class="c"><b data-en="Admin web">ويب المشرف</b><span class="id">AW-01..19 · DLG-10..16</span><div class="l"><a href="../wireframes-web-admin.md">wireframes-web-admin.md</a></div></div>
+<div class="c"><b data-en="Flutter client app">تطبيق العميل</b><span class="id">CM-00..16</span><div class="l"><a href="../wireframes-mobile-client.md">wireframes-mobile-client.md</a></div></div>
+<div class="c"><b data-en="Flows and design system">المسارات ونظام التصميم</b><span class="id">FL-01..17</span><div class="l"><a href="../flows.md">flows.md</a><a href="../design-system.md">design-system.md</a></div></div></div>
+<script>
+function setLang(l){var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=l=='en'?e.dataset.en:e.dataset.ar});document.getElementById('lang').textContent=l=='en'?'العربية':'English'}
+function toggleLang(){setLang(document.documentElement.lang=='ar'?'en':'ar')}
+setLang(new URLSearchParams(location.search).get('lang')=='en'?'en':'ar');
+</script>
+</body></html>
