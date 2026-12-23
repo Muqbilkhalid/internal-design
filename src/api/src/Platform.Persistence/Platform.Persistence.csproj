@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="EFCore.NamingConventions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.SharedKernel\Platform.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The schema is owned by these SQL scripts (ERD v1.1); the InitialSchema migration runs them in file order. -->
+    <EmbeddedResource Include="Sql\*.sql" LogicalName="Platform.Persistence.Sql.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

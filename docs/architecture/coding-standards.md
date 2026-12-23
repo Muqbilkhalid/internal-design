@@ -3,6 +3,10 @@
 Version 1.0 · 2026-12-17 · Tech Lead / Architect. Applies to every pull request. Reviewers check the
 "Must" rules; a PR that breaks one is not merged.
 
+> **Until go-live there is no CI** (client decision 2026-12-18). Wherever this document says "in CI" or "CI green",
+> read: `pwsh scripts/check.ps1` passes (see `scripts/README.md`; migrations and Workflow/Identity code with
+> `-Integration`). Code lives in the monorepo folders `src/api`, `src/web`, `src/mobile` (git.md §1).
+
 ## 1. Common rules (all apps)
 - **Must:** English for code, identifiers, comments, commits. User-facing text only in resource files (AR + EN), never
   hard-coded.

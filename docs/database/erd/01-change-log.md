@@ -1,6 +1,15 @@
 <!-- Part 1 of 9 of erd.md (database/erd.md). Contents: ../erd.md -->
 ## Change log
 
+### v1.3 (2026-12-19): P3 M1 DBA review fixes, migration `20261219030000_P3M1Fixes`
+| Ref | Change |
+|---|---|
+| P3M1-2 | `ck_users__normalized_email_upper` (`normalized_email = upper(normalized_email)`) and `ck_users__email_pair` (`(email IS NULL) = (normalized_email IS NULL)`): the unique email index is case-insensitive by construction. Integration tests: `A@x.com` then `a@X.com` returns 409. The same check on `normalized_user_name` was not added (`user_name` is the user id; seeds and tests use lower case). |
+| P3M1-3 a, b | Code, not schema: `DeleteAccountAsync` now also clears `notification_dispatches.last_error`, `refresh_tokens.created_ip` and `consents.ip` of the deleted user. (c) `security_events.ip/user_agent` (12-month security log) and (d) uploaded files and chat text (retention policy) stay on purpose: to be stated in the privacy notice. |
+| P3M1-4 | **Decision (assumption, SRS silent):** several logins of the same provider per user are allowed. No `(user_id, login_provider)` unique index; the PK `(login_provider, provider_key)` keeps one provider account on one user. The service still refuses a second account of a provider until the first is unlinked (application rule, unchanged). |
+| P3M1-5 a, b | `ix_otp_requests__user` dropped (prefix of `ix_otp_requests__user_purpose_created`); `REVOKE DELETE ON app.users FROM dsr_app` (users are anonymized, never deleted). (c) unchanged. |
+| P3M1-1 | Not in this migration (Minor, DBA said B1): consents append-only trigger and REVOKE are open, because P3M1-3b updates `consents.ip`; decide whether to keep the IP as consent evidence or allow only that column. |
+
 ### v1.1 (2026-12-17): DBA review and Tech Lead ERD review applied
 | Ref | Change | Where |
 |---|---|---|
@@ -162,13 +171,15 @@ erDiagram
     otp_requests {
         uuid id PK
         uuid user_id FK "nullable"
-        text purpose "SIGN_IN|MFA|VERIFY_MOBILE"
+        text purpose "SIGN_IN|MFA|VERIFY_MOBILE|REAUTH"
         text channel "SMS|EMAIL"
         varchar destination
         bytea code_hash
         smallint attempts
         timestamptz expires_at
         timestamptz consumed_at
+        text first_factor "nullable, MFA only: pwd|otp|google|apple (B1 M1 t2)"
+        text client_type "nullable, MFA only: WEB|MOBILE (B1 M1 t2)"
     }
     user_action_tokens {
         uuid id PK

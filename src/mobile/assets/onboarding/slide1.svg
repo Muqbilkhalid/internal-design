@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220">
+  <circle cx="110" cy="110" r="104" fill="#E2F0EE"/>
+  <!-- khatam outline: two squares, one rotated 45 degrees (design-system motif) -->
+  <g fill="none" stroke="#1F5F5B" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round">
+    <rect x="46" y="46" width="128" height="128"/>
+    <rect x="46" y="46" width="128" height="128" transform="rotate(45 110 110)"/>
+  </g>
+  <rect x="62" y="68" width="96" height="84" rx="6" fill="#FFFFFF" stroke="#1F5F5B" stroke-width="3"/>
+  <path d="M62 108h44M106 68v40M106 128v24M130 108h28" stroke="#1F5F5B" stroke-width="3" fill="none"/>
+  <circle cx="132" cy="88" r="5" fill="#1F5F5B"/>
+  <g transform="translate(150 132) rotate(40)">
+    <rect x="-6" y="-34" width="12" height="52" rx="2" fill="#B4532A"/>
+    <path d="M-6 18h12l-6 12z" fill="#1C1A17"/>
+  </g>
+</svg>

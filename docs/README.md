@@ -4,9 +4,60 @@ Every document, one line each. Read this first and open only what you need. Spli
 parts: open the contents page (the `.md` next to the folder) to pick a part, and edit the part.
 Keep this index current when you add, rename, split or delete a document.
 
+## Repository layout (monorepo, git.md §1)
+
+The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository):
+- `src/api/docs/database-setup.md`: local DB roles, migration, seed, admin bootstrap (p2 M2 t2)
+- `docs/build/p5-m3-notes.md`: p5 M3 web notes, section T1: B2 web foundation (API layer, error mapping, status badge, timeline, uploader), projects list, project wizard, decisions, what is left
+- `docs/build/p5-m1-notes.md`: p5 M1 backend notes, section T1: B2 schema addition, project/service/reference/upload endpoints, scanner choice (DevStub default, ClamAV adapter), onboarding language, what is left for T2
+- `docs/build/p6-m3-notes.md`: p6 M3 web notes (B3), section "Freelancer": types regenerated, ask, draft deliverables, deliver, site hand-over, read-only rounds, hand-over accept, decisions, what is left (p6 M3 t2); client part (t3); section "Admin + e2e": extra rounds, ratings list and hide comment, candidates average, Playwright B3 specs (p6 M3 t4)
+- `docs/build/p6-m3-verification.md`: p6 M3 verification (B3 web): tasks, unit 228 pass, live Playwright B3 14/14 AR+EN per flow, B2 regression 18/18, open points (p6 M3 t5)
+- `docs/build/p7-m1-verification.md`: p7 M1 verification (B4 backend): §1 chat (REST, SignalR hub `/hubs/realtime`), §2 notifications N-01..N-22 (in-app, email/push dev senders, device tokens, preferences, PM-accepted assumptions), §3 reminder/digest jobs and dispatcher host switch; tests 144/6/266 (p7 M1)
+- `docs/build/p7-m4-notes.md`: p7 M4 web notes (B4), section "Chat": types, hub proxy, realtime client, chat screens, states, tests, open points (p7 M4 t1)
+- `docs/build/p7-m7-verification.md`: p7 M7 verification (B4 fixes, review, demo): tasks t1–t6, staging re-tests (B4-BUG-01..04 pass, B4-BUG-05 dev-only open), smoke 41/0/10, how to check, open for B5, files to delete by hand (p7 M7 t6)
+- `docs/build/p7-m6-verification.md`: p7 M6 verification (B4 QA): §1 staging backup/deploy/smoke 31/0/10 (SMK-06 now 54 tables); §2 results table; §3 bugs B4-BUG-01..04 for M7 (no critical/high); §4 not run; §5 state and how to check
+- `docs/build/p7-m5-verification.md`: p7 M5 verification (B4 mobile, code only): files, endpoint-to-DTO table checked against openapi.json, push flag, decisions, open points; mobile checklist `docs/testing/b4-test-cases/03-mobile-checklist.md` (B4-MOB-01..21) (p7 M5 t1)
+- `docs/build/p7-m4-verification.md`: p7 M4 verification (B4 web): tasks, unit tests/lint/build, live Playwright B4 18/18 AR+EN, Tech Lead fixes (realtime token race), review P7M4R-1..4, verdict approved (p7 M4 t5)
+- `docs/build/p7-m2-verification.md`: p7 M2 verification (B4 backend): §1 dashboards (client, freelancer, admin), `GET /projects` filters and G2 chat fields, decisions; §2 admin global search, Q6 fix, frozen answers, rating summary, reply attachments, migration `B4SearchAndGuards`, timings on the DBA load data; tests 144/6/286; §3 Tech Lead review P7M2R-1..4 (p7 M2 t1 + t3)
+- `docs/build/p6-m1-verification.md`: p6 M1 verification (B3 backend): transitions T-06..T-16 to tests table, new endpoints, test counts (131/6/178), dev + staging (backup, no schema change), smoke 28/0/10, openapi diff, decisions, open points (p6 M1 t1)
+- `docs/build/p5-m6-verification.md`: p5 M6 verification (B2 sign-off): T1 backend fixes (P5M5-3/4/5, openapi enums), T2 web (B1-WEB-40 code, types, timeline kind bug), T3 scripts (whitespace format, deploy hang, SMK-70..72) + Tech Lead run (API 286/286, web 172/4, smoke staging 28/0/10), T4 QA re-test, T5 P5M6-1 fix, decisions (BR-27), open points
+- `docs/build/p5-m5-verification.md`: p5 M5 verification (B2 QA): counts per suite (API 122/3/5, browser B2 18/18 dev + staging, B1 regression 127/128, smoke 25/0/10, API tests 285), bugs P5M5-1..7 (3 S2 fixed, 4 S4 open), changes, open points for M6
+- `docs/build/p6-m4-verification.md`: p6 M4 verification (mobile B3, code only, not run): files, endpoint → Dart → DTO table (reply, deliveries, accept, request-revision, approve/decline hand-over, batch approve, rating), behaviour (allowedActions, `rated`, revisions left, site hand-over), tests, open points (url_launcher, Android queries) (p6 M4 t1)
+- `docs/build/p6-m5-verification.md`: p6 M5 verification (B3 QA): tasks, API 121/122 after fixes, P6M2-8 confirmed, browser 110/110, tests 131/6/183, staging backup + deploy + smoke 28/0/10, bugs (BUG-01/03/04 fixed; BUG-02/05 Low + flaky b2-client:92 to M6), open points (dev API restart, qa-p6m5 data) (p6 M5 t4)
+- `docs/build/p6-m6-verification.md`: p6 M6 verification (B3 TL): §1 fixes: BUG-02 rounds newest first, BUG-05 batch idempotency, flaky b2-client:92, case texts, API 122/122, tests green; §2 openapi/types + module removal; §3 staging backup, deploy, smoke 31/0/10 (SMK-73..75 B3); §4 review, demo, open points
+- `docs/build/p6-m5-fixes.md`: p6 M5 backend fixes: root cause, fix, files and tests for B3-BUG-03 (500→409 on parallel actions), -04 (`rated` client-only), -01 (draft deliverable files hidden from the client) (p6 M5 t4)
+- `docs/build/p5-m4-verification.md`: p5 M4 verification (mobile B2): §1 T1 onboarding variant A, pending-language save (`PATCH /me`), projects/services/files API layer with endpoint → Dart → openapi table; §2 T2 screens → routes → endpoints, rules (BR-28, cancel, submit, uploads), the two T1 assumptions checked in `src/api` (casing fix), contract-match table, tests (written, not run), open points (p5 M4 t1, t2)
+- `docs/build/p5-m3-verification.md`: p5 M3 verification (web B2): routes per role, build and unit tests (171/4), Playwright specs `e2e/b2-*.spec.ts` (written, **live AR/EN run pending**: dev API was down), open points (p5 M3 t5)
+- `docs/build/p5-m1-verification.md`: p5 M1 verification: B2 transitions to tests table (T-01..T-05, T-17..T-22, FR-27), authorization coverage, test counts (118/4/154), dev + staging migration, smoke 25/0/10, decisions, open points (p5 M1 t3)
+- `docs/build/p3-m1-verification.md`: P3 M1 verification: DBA fixes, build, 133 tests, every auth flow on dev (sign-up, reset, OTP, MFA, cookie refresh, export, delete, 409/403/429), OpenAPI change, open points (p3 M1 t5)
+- `docs/build/p3-m2-verification.md`: P3 M2 verification: 200 tests, 15 flows on the running dev API (admin MFA sign-in, catalog and lookups, freelancer invitation / accept / filters / resend, admin invite, client and freelancer deactivation and FR-16, audit log before/after, 403 and 401, P3M1-4 index and `v_freelancer_overview` in psql), open points (p3 M2 t3)
+- `docs/build/p3-m4-verification.md`: P3 M4 verification: 37 live checks of the web flows on the dev API through the Vite proxy (EN + AR: sign-up, verify, sign-in, cookie refresh, language, export, delete, OTP, admin MFA, invitation, deactivate, audit), email-link fix, audit filter strings, frontend results, open points (p3 M4 t4)
+- `docs/build/p3-m5-verification.md`: P3 M5 verification: Flutter client account screens (sign-up, verify email, email / OTP / Google / Apple sign-in, forgot password, profile + language, linked logins, delete account), hand-written API client, tests, assumptions, client run checklist, open points (p3 M5 t1; code only, not run)
+- `docs/build/p3-m2-verification-flows.md`: masked transcript of the P3 M2 live flows (generated by the verification script; part of the document above)
+- `docs/build/m2-verification.md`: M2 verification run: fresh DB, 16 services, sign-in 200 / wrong role 403, build and test results (p2 M2 t5)
+- `docs/build/m4-verification.md`: M4 Flutter shell: files written, what could not be run here (no Flutter SDK), risks, the client's checklist (p2 M4 t3)
+- `docs/build/b2-demo-script.md`: B2 client demo on local staging (about 25 min): client creates a project, admin assigns, freelancer declines/accepts, timelines per role (BR-27), what is not in B2
+- `docs/build/b3-demo-script.md`: B3 client demo (AR/EN, about 25 min): deliver, revision, accept, hand-over, approval, completion, admin rating; last section = QA walk-through on staging 2026-12-22 (15/15 by API)
+- `docs/build/b1-demo-script.md`: B1 client demo on local staging (about 23 min): codes from the dev outbox, client, account, admin, interactive API docs (Scalar `/scalar/v1`), what is not in B1
+- `docs/build/p3-m7-onboarding.md`: P3 M7 t10, CM-01 Onboarding in the Flutter app (code only), web equivalent not needed, files, tests
+- `docs/build/p3-m7-mobile-check.md`: P3 M7 t3, mobile check: no mfa/send use in the client app, sign-up 409 "email already used" message (AR + EN), files changed
+- `docs/build/p3-m6-verification.md`: P3 M6 verification (B1 QA), growing file: §1 B0 smoke regression with B1 code on dev and staging (SMK-11/15/34 now run, admin MFA in the script, staging outbox finding, bugs P3M6-n) (p3 M6 t2)
+- `docs/build/m6-verification.md`: M6 verification: `scripts/smoke.ps1` B0 smoke run on dev and local staging, result per SMK id, gaps (freelancer, mobile, browsers), script bugs fixed, how to re-run (p2 M6 t2). Run files: `docs/testing/smoke/<date>-<env>.md`
+- `docs/build/m5-verification.md`: M5 verification run: dev one command, local staging migrate/deploy/health, staging sign-in (admin + client, AR/EN), backup + restore into a scratch DB, `check.ps1` results and open points (p2 M5 t4)
+- `src/mobile/README.md`: Flutter client run guide: `flutter create`, cleartext dev settings, pub get / analyze / test, API on :5189, test passwords, done-when checklist (p2 M4)
+- `src/api/` (.NET 10 API, p2 M2), `src/web/` (React + Vite, p2 M3), `src/mobile/` (Flutter client, p2 M4)
+- `infra/cloud/` (cloud-only Docker files, never built yet, p2 M5)
+- `scripts/`: [../scripts/README.md](../scripts/README.md): `build.ps1`, `test.ps1`, `check.ps1` replace CI until go-live; `dev.ps1`, `migrate.ps1`, `deploy-api.ps1`, `deploy-web.ps1`, `backup-db.ps1`, `restore-db.ps1` (no Docker, p2 M5; runbook in `docs/operations/environments.md`)
+- `docs/` (this index)
+- `.gitignore` (root + one per app), `.gitattributes`, `.editorconfig`: owned by the Tech Lead (git.md §7)
+
 ## docs/
 
 - [artifacts.md](artifacts.md): Artifacts register (7 lines)
+
+## docs/content/
+
+- [content/catalog-descriptions-draft.md](content/catalog-descriptions-draft.md): DRAFT Arabic + English descriptions of the 16 catalog services, loaded by migration `20261221010000_CatalogDescriptionsDraft`, for the client's approval (p3 M7 t1)
 
 ## docs/analysis/
 
@@ -28,17 +79,34 @@ Keep this index current when you add, rename, split or delete a document.
 
 ## docs/architecture/
 
-- [architecture/architecture.md](architecture/architecture.md): Solution architecture: Interior Design & Fit-out Platform, Phase 1 (split into 2 parts in `architecture/architecture/`)
+- [architecture/architecture.md](architecture/architecture.md): Solution architecture: Interior Design & Fit-out Platform, Phase 1 (split into 3 parts in `architecture/architecture/`; part 3 = §11.5 contract additions G1–G14 and §11.6 settled DRAFT / FR-27 rules, v1.1 2026-12-18; §11.5.5 B1 M1 deviations; §11.5.6 B1 M2 admin users / catalog / lookups / audit endpoints and error codes)
 - [architecture/build-plan.md](architecture/build-plan.md): Build-phase plan (proposal) (55 lines)
 - [architecture/coding-standards.md](architecture/coding-standards.md): Coding standards: Phase 1 (140 lines)
 - [architecture/erd-review.md](architecture/erd-review.md): ERD review (Tech Lead) (51 lines)
-- [architecture/git.md](architecture/git.md): Git branching and review rules (63 lines)
+- [architecture/git.md](architecture/git.md): Git rules v1.1: monorepo layout, branches, commits, PR checks via scripts, manual environments, .gitignore ownership (§7)
+- [architecture/reviews/2026-12-22-b2.md](architecture/reviews/2026-12-22-b2.md): Tech Lead sign-off review of B2 (p5 M6 t5): evidence (API 286/286, web 172/4, smoke 28/0/10, B2 browser 18/18), authorization, BR-27 privacy, contract enums, scripts; minors R-1..R-7 (R-1, R-2 fixed); verdict **approved with minors**
+- [architecture/reviews/2026-12-22-p6-m3.md](architecture/reviews/2026-12-22-p6-m3.md): Tech Lead review of p6 M3 (B3 web): contract, allowedActions, errors, link/file safety, i18n, tests; findings P6M3-1..5 (Low/Info); verdict **approved**
+- [architecture/reviews/2026-12-22-p6-m1.md](architecture/reviews/2026-12-22-p6-m1.md): Tech Lead review of p6 M1 (B3 backend): authorization, ownership, ratings admin-only, R-3, Q1b, tests re-run 131/6/178; findings P6M1-1 (Medium, `rated` flag, fix at start of M3) to P6M1-5; verdict **approved**
+- [architecture/reviews/2026-12-22-b3.md](architecture/reviews/2026-12-22-b3.md): Tech Lead review of all of B3 (p6): contract, authorization, workflow and idempotency, privacy, tests, release; findings B3R-1..5 (all Low/Info; the empty module folders still to delete); verdict **approved**
+- [architecture/reviews/2026-12-23-b4.md](architecture/reviews/2026-12-23-b4.md): Tech Lead review of all of B4 (p7): contract, authorization, privacy, tests, M7 re-tests; findings B4R-1..6 (no High; B4-BUG-05 dev-only bell carried to B5); verdict **approved**
+- [architecture/reviews/2026-12-22-p7-m1.md](architecture/reviews/2026-12-22-p7-m1.md): Tech Lead review of p7 M1 (chat, hub, notifications, jobs): authorization, DA-02, privacy, tests 144/6/266, staging smoke 31/0/10; findings P7M1R-1..5 (no High); verdict **approved**
+- [architecture/reviews/2026-12-21-p5-m4.md](architecture/reviews/2026-12-21-p5-m4.md): Tech Lead review of p5 M4 mobile B2 (t3): 20 paths + PATCH /me checked against openapi, onboarding variant A, hidden offered freelancer, client cancel (cancel only), errors, no secrets; not compiled (no Flutter SDK); verdict **approved with minors**
+- [architecture/reviews/2026-12-21-p5-m3.md](architecture/reviews/2026-12-21-p5-m3.md): Tech Lead review of p5 M3 web B2 (t6): 18/18 live AR/EN browser tests, unit 172/172, 3 fixes (404 on a reassigned offer, queue search hint, unit-test workers), privacy, decline reason, role routes, no secrets; verdict **approved with minors**
+- [architecture/reviews/2026-12-21-p5-m1.md](architecture/reviews/2026-12-21-p5-m1.md): Tech Lead review of p5 M1 backend B2 (t4): tests 276/276, authorization, validation, EF only, history, hidden offered freelancer, client cancel; R-1 signing key fixed, minors R-2..R-6, verdict **approved with minors**
+- [architecture/reviews/2026-12-21-b1.md](architecture/reviews/2026-12-21-b1.md): Tech Lead sign-off review of B1 (p3 M7 t6): evidence (tests, 128/128 browser checks, staging smoke), security checks, minors R-1..R-7, verdict **approved with minors**
+- [architecture/reviews/2026-12-19-m4-flutter-shell.md](architecture/reviews/2026-12-19-m4-flutter-shell.md): Tech Lead review of the Flutter client shell (p2 M4 t4): static review only, findings and open points
 - [architecture/risks.md](architecture/risks.md): Technical risk list (20 lines)
 - [architecture/tech-stack.md](architecture/tech-stack.md): Tech stack decisions: Phase 1 (79 lines)
 
 ## docs/database/
 
 - [database/dba-review.md](database/dba-review.md): DBA review of the database design (Phase 1) (split into 2 parts in `database/dba-review/`)
+- [database/reviews/2026-12-22-p6-m2.md](database/reviews/2026-12-22-p6-m2.md): DBA review of the B3 database on `dsr_dev` (p6 M2 t1; no M1 migration): rounds, deliverables, ratings, questions, hand-over, grants, audit; EXPLAIN on 40k services / 94k deliverables / 9k ratings (rolled back); findings P6M2-1..8 (Medium: ratings list index, delivery round freeze trigger, rating insert check, `dsr_app` grants; one migration `B3Guards`); re-check (t3): P6M2-1..4, -7 closed on dev + staging (ratings list 4,048 to 8.7 ms), -5, -6 deferred to B4, -8 QA M5; verdict **approved**
+- [database/reviews/2026-12-21-p5-m2.md](database/reviews/2026-12-21-p5-m2.md): DBA review of the B2 migration `B2ProjectsFoundation` and B2 indexes on `dsr_dev` (p5 M2 t1): EXPLAIN on 40k services / 120k history rows (rolled back), idempotency_keys, append-only history, grants, check constraints; findings P5M2-1..8 (3 Major: queue index, list index, idempotency purge); T3 re-check: **approved** (migrations identical on dev and staging, no open High or Major; Minor follow-ups: count without joins, search plan, Worker `Retention` connection)
+- [database/reviews/2026-12-22-p7-m3.md](database/reviews/2026-12-22-p7-m3.md): DBA review of the B4 database (p7 M3 t1): chat/notification indexes, grants, retention, leftovers; 5 admin queries still 0.8-2.5 s at 40k services after VACUUM; findings P7M3-1..10 (4 Medium) and the fix spec for one migration (status counts, client-wait, workload tables, indexes, grants); verdict **not yet approved**
+- [database/reviews/2026-12-20-b1.md](database/reviews/2026-12-20-b1.md): DBA review of the B1 database changes on `dsr_dev` (p3 M3 t1): consents append-only (Major B1-1), audit log, grants, freelancer overview plan, M2-2..M2-5 still fixed; findings B1-1..11 + R-1; Fixes (migration `ConsentsAppendOnly`) and Re-check: **approved with minors**
+- [database/reviews/2026-12-19-p3-m1-migrations.md](database/reviews/2026-12-19-p3-m1-migrations.md): DBA review of the p3 M1 migrations on `dsr_dev` (p3 M1 t4): verdict approved with minors; M2-2..M2-5 confirmed fixed; findings P3M1-1..5
+- [database/reviews/2026-12-18-m2-migration.md](database/reviews/2026-12-18-m2-migration.md): DBA review of the first migration on `dsr_dev` (p2 M2 t4): ownership, grants, triggers, indexes, locale; findings M2-1..9 (raw output in `inspect-2026-12-18.txt`)
 - [database/erd.md](database/erd.md): Database design (ERD): Interior Design & Fit-out Platform, Phase 1 (v1.1, split into 10 parts in `database/erd/`; §3.6–§3.9 retention, outbox lease, Arabic search, composite FKs are in part 10)
 
 ## docs/design/
@@ -55,6 +123,7 @@ Keep this index current when you add, rename, split or delete a document.
 ## docs/design/screens/
 
 - [design/screens/index.html](design/screens/index.html): Index of all mockups (AR/EN links) and wireframes
+- [design/screens/mobile-client-onboarding.html](design/screens/mobile-client-onboarding.html): Flutter client onboarding CM-01 (p4 M1), 3 slides, AR/EN, last-slide variants A (Create account + Sign in) / B (Start), notes vs Flutter strings; draft texts
 - [design/screens/mobile-client-home.html](design/screens/mobile-client-home.html): Flutter client Home CM-02 in a phone frame, AR/EN toggle, states ok/empty/loading/error/offline
 - [design/screens/mobile-client-project.html](design/screens/mobile-client-project.html): Flutter client Project page CM-05, AR/EN, states incl. ⋯ menu sheet
 - [design/screens/mobile-client-delivery-review.html](design/screens/mobile-client-delivery-review.html): Flutter client Review delivery CM-08 + DLG-02 sheets, AR/EN, limit state
@@ -67,8 +136,48 @@ Keep this index current when you add, rename, split or delete a document.
 - [design/screens/web-freelancer-offer.html](design/screens/web-freelancer-offer.html): (145 lines)
 - [design/screens/web-freelancer-workspace.html](design/screens/web-freelancer-workspace.html): (155 lines)
 
+## docs/operations/
+
+- [operations/environments.md](operations/environments.md): Environments (dev, local staging, future cloud), ports, secrets, deploy runbook, backup/restore + retention, Redis/S3 plan, cloud backup policy (p2 M5)
+
+- [operations/auth-providers-setup.md](operations/auth-providers-setup.md): Client guide: Google/Firebase and Apple sign-in setup, config keys (`ExternalAuth:*`), future SMS/email providers (p3 M1)
+
+## docs/api/
+
+- [api/openapi.json](api/openapi.json): OpenAPI document of the API, regenerated by the integration test `OpenApiDocumentTests` (p3 M1 t3; updated in p3 M2 with the admin catalog, lookups, audit-log, freelancer, admin and client endpoints)
+
+## docs/testing/
+
+- [testing/test-plan.md](testing/test-plan.md): Phase 1 test plan (contents page, 5 parts in `testing/test-plan/`)
+- [testing/test-plan/01-scope-and-levels.md](testing/test-plan/01-scope-and-levels.md): scope by SRS area, test levels, platforms, devices, browsers
+- [testing/test-plan/02-environments-and-data.md](testing/test-plan/02-environments-and-data.md): dev / local staging / cloud later, run scripts, accounts, test data
+- [testing/test-plan/03-entry-exit-severity.md](testing/test-plan/03-entry-exit-severity.md): entry/exit criteria B0..B5 + R1, severity S1–S4, priority, bug process
+- [testing/test-plan/04-traceability.md](testing/test-plan/04-traceability.md): FR-01..FR-71, UC-01..UC-25, NFR/AUD → test level and build milestone
+- [testing/test-plan/05-release-signoff.md](testing/test-plan/05-release-signoff.md): R1 QA sign-off checklist and report template
+- [testing/playwright-howto.md](testing/playwright-howto.md): how to run the 32 B1 browser cases (64 tests, AR + EN) with Playwright: groups, env vars, dev/staging, results (p3 M7 t2)
+- [testing/b1-browser-checks.md](testing/b1-browser-checks.md): results of the 32 B1 browser cases per environment and language (p3 M7 t8, t12). **Status: 128/128 pass** (dev + staging, ar + en); failures F-1..F-6 with cause and fix; bug P3M7-1 fixed. Runner: `npm run e2e:all:dev|staging` (`src/web/scripts/e2e-all.mjs`)
+- [testing/b1-test-cases.md](testing/b1-test-cases.md): B1 test cases (accounts and catalog, FR-01..FR-21, BR-01, BR-22): contents page with conventions, QA prefix `qa-p3m6-`, outbox note, setup and clean-up (p3 M6 t1; 164 cases, not run yet)
+- [testing/b1-test-cases/01-api-cases.md](testing/b1-test-cases/01-api-cases.md): B1-API-01..96 (auth, invitation, roles, deletion, freelancers, admins, clients, catalog, lookups, audit) + B0 regression re-run list incl. SMK-11/15/34
+- [testing/b1-test-cases/02-web-cases.md](testing/b1-test-cases/02-web-cases.md): B1-WEB-01..44 in Arabic and English, each marked Browser or HTTP level
+- [testing/b1-test-cases/03-mobile-checklist.md](testing/b1-test-cases/03-mobile-checklist.md): B1-MOB-01..24 manual checklist for the client, pointing to `src/mobile/README.md` §8 and §8b, with a result record
+- [testing/b2-test-cases.md](testing/b2-test-cases.md): B2 test cases (projects and workflow core, FR-22..FR-35, T-01..T-05, T-17..T-22): contents page with conventions, QA prefix `qa-p5m5-`, admin MFA code from the dev outbox, clean-up; 206 cases, API + web run in p5 M5, mobile waits for the client (p5 M5 t1)
+- [testing/b2-test-cases/01-api-cases.md](testing/b2-test-cases/01-api-cases.md): B2-API-01..44 (project draft CRUD, submit, services, FR-27, uploads and references, scanner)
+- [testing/b2-test-cases/01b-api-cases-workflow.md](testing/b2-test-cases/01b-api-cases-workflow.md): B2-API-45..130 (admin queue, assign, accept, decline, hold, resume, reassign, cancel, unlink, history, hidden offered freelancer, concurrency, authorization matrix, validation, `PATCH /me`) + transition/route coverage map
+- [testing/b2-test-cases/02-web-cases.md](testing/b2-test-cases/02-web-cases.md): B2-WEB-01..44 in Arabic and English, mapped to the nine flows of `e2e/b2-client|admin|freelancer.spec.ts` or marked manual / add
+- [testing/b2-test-cases/03-mobile-checklist.md](testing/b2-test-cases/03-mobile-checklist.md): B2-MOB-01..32 manual checklist for the client's Mac (onboarding variant A, language saved, wizard, uploads, cancel, add service), pointing to `src/mobile/README.md` §8b and §8c, with a result record
+- [testing/b2-results.md](testing/b2-results.md): B2 results (p5 M5): summary table, API cases on dev (122 pass, 3 fail S4, 5 blocked of 130), smoke staging 25/0/10, B2 browser checks 18/18 dev + staging (AR + EN), B1 regression 127/128, bugs P5M5-1..7 (S2s fixed)
+- [testing/b2-results/01-api.md](testing/b2-results/01-api.md): per-id result and actual answer for B2-API-01..130 (dev)
+- [testing/b3-test-cases.md](testing/b3-test-cases.md): B3 test cases (delivery and hand-over, T-06..T-16, extra rounds, ratings): contents page with conventions, QA prefix `qa-p6m5-`, run groups G1..G10, P6M2-8 audit SQL check, clean-up; 144 cases (p6 M5 t2a, not run yet)
+- [testing/b3-test-cases/01-api-cases.md](testing/b3-test-cases/01-api-cases.md): B3-API-01..58 (ask/reply, deliveries, implementation delivery and accept, revisions and the limit, admin extra rounds)
+- [testing/b3-test-cases/01b-api-cases-handover-rating.md](testing/b3-test-cases/01b-api-cases-handover-rating.md): B3-API-59..122 (WAITING_FOR_DESIGN release, auto hand-over offer, freelancer accept/decline, client approve/decline/batch, ratings, history, 409s, authorization matrix) + coverage
+- [testing/b3-test-cases/03-mobile-checklist.md](testing/b3-test-cases/03-mobile-checklist.md): B3-MOB-01..22 manual checklist for the client's Mac (reply, deliveries and links, accept, revision, hand-over approve/decline/batch, no freelancer rating UI), pointing to `src/mobile/README.md` §8, with a result record
+- [testing/b4-results.md](testing/b4-results.md): B4 results (p7 M6): §2 API 75 results (72 pass) + §2.5 staging key cases 10/11; §3 N-01..N-22 evidence (N-21, opt-out pass; digest not run); §4 Browser staging 26/26, dev 14 pass/2 fail/10 not run; §5 B1–B3 regression 94/96; bugs B4-BUG-01..04 (no critical/high)
+- [testing/b3-results.md](testing/b3-results.md): B3 results (p6 M5 t2): §API 122 cases G1–G10 (118 pass / 4 fail; after t4 fixes 121/122), P6M2-8 audit check (both rows confirmed), bugs B3-BUG-01..05 (01/03/04 fixed; 02, 05 Low open); §Browser 110/110 (B3 dev 14 + staging 14 AR+EN, B1 64, B2 18 regression on dev; flaky b2-client:92 noted) (p6 M5 t3)
+- [testing/b0-smoke-cases.md](testing/b0-smoke-cases.md): B0 smoke cases SMK-01..SMK-62 (API, web, mobile manual checklist), GAP list, for dev and staging
+
 ## docs/plan/
 
+- [plan/client-actions.md](plan/client-actions.md): Everything the client must do: app id, Firebase/Google, Apple, Mac setup for mobile tests (SSH option), providers, content, cloud, stores, housekeeping; what can be automated
 - [plan/phase-1-scope-draft.md](plan/phase-1-scope-draft.md): Phase 1 (first release) — scope draft for client agreement (93 lines)
 - [plan/project-plan.md](plan/project-plan.md): Project plan: Interior Design & Fit-out Platform (58 lines)
 - [plan/risks.md](plan/risks.md): Risk register (12 lines)
@@ -76,3 +185,5 @@ Keep this index current when you add, rename, split or delete a document.
 ## docs/plan/minutes/
 
 - [plan/minutes/2026-12-17.md](plan/minutes/2026-12-17.md): Minutes — 2026-12-17 — Project kick-off (145 lines)
+- [plan/minutes/2026-12-21.md](plan/minutes/2026-12-21.md): Minutes — 2026-12-21 — B1 done, onboarding design approved (variant A), B2 proposed
+- [plan/minutes/2026-12-22.md](plan/minutes/2026-12-22.md): Minutes — 2026-12-22 — B2 M4–M6 delivered, PM recommendations applied

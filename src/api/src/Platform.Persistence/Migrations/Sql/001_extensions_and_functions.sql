@@ -1,0 +1,1 @@
+-- Superseded and not embedded: the schema is created by src/Platform.Persistence/Sql/*.sql (see SqlScripts.cs).

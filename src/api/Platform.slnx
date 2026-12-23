@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Platform.Api/Platform.Api.csproj" />
+    <Project Path="src/Platform.Modules.Assignments/Platform.Modules.Assignments.csproj" />
+    <Project Path="src/Platform.Modules.Audit/Platform.Modules.Audit.csproj" />
+    <Project Path="src/Platform.Modules.Catalog/Platform.Modules.Catalog.csproj" />
+    <Project Path="src/Platform.Modules.Chat/Platform.Modules.Chat.csproj" />
+    <Project Path="src/Platform.Modules.Files/Platform.Modules.Files.csproj" />
+    <Project Path="src/Platform.Modules.Identity/Platform.Modules.Identity.csproj" />
+    <Project Path="src/Platform.Modules.Notifications/Platform.Modules.Notifications.csproj" />
+    <Project Path="src/Platform.Modules.Projects/Platform.Modules.Projects.csproj" />
+    <Project Path="src/Platform.Modules.Users/Platform.Modules.Users.csproj" />
+    <Project Path="src/Platform.Modules.Workflow/Platform.Modules.Workflow.csproj" />
+    <Project Path="src/Platform.Persistence/Platform.Persistence.csproj" />
+    <Project Path="src/Platform.SharedKernel/Platform.SharedKernel.csproj" />
+    <Project Path="src/Platform.Worker/Platform.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Platform.ArchitectureTests/Platform.ArchitectureTests.csproj" />
+    <Project Path="tests/Platform.IntegrationTests/Platform.IntegrationTests.csproj" />
+    <Project Path="tests/Platform.UnitTests/Platform.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Platform.DbTool/Platform.DbTool.csproj" />
+  </Folder>
+</Solution>

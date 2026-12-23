@@ -1,0 +1,8 @@
+<Project>
+  <!-- Leftover `dotnet new` template files that the scaffolding run could not delete (no delete rights).
+       Excluded from compilation here (.targets is evaluated after the SDK's default globs).
+       TODO(Tech Lead / next run): delete these files, then remove this item and this file. -->
+  <ItemGroup>
+    <Compile Remove="**/Class1.cs;**/UnitTest1.cs;**/WeatherForecast.cs;**/WeatherForecastController.cs" />
+  </ItemGroup>
+</Project>

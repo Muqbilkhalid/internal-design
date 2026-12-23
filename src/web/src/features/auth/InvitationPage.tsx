@@ -1,0 +1,84 @@
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useSearchParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { Alert, Button, Field } from '../../shared/ui';
+import { ApiError } from '../../api/client';
+import { applyFieldErrors, errorMessage } from '../../shared/lib/errors';
+import { acceptInvitation } from './authService';
+import { AuthCard, AuthLink, Check, PasswordInput } from './components/parts';
+import { mustAccept, newPasswordRule } from './validation';
+import { useSchema } from './useSchema';
+import { useAuthFlow } from './useAuthFlow';
+
+const makeSchema = (t: Parameters<typeof newPasswordRule>[0]) =>
+  z
+    .object({ password: newPasswordRule(t), confirm: z.string(), acceptTerms: mustAccept(t), acceptPrivacy: mustAccept(t) })
+    .refine((v) => v.password === v.confirm, { path: ['confirm'], message: t('auth.validation.passwordMismatch') });
+type FormValues = { password: string; confirm: string; acceptTerms: boolean; acceptPrivacy: boolean };
+
+/** AU-11: a freelancer or admin sets the first password from the invitation link (`?token=`, valid 7 days). */
+export default function InvitationPage() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const token = params.get('token') ?? '';
+  const { finish } = useAuthFlow();
+  const [state, setState] = useState<'form' | 'expired' | 'used'>(token ? 'form' : 'expired');
+  const [formError, setFormError] = useState<string | null>(null);
+  const schema = useSchema(makeSchema);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { password: '', confirm: '', acceptTerms: false, acceptPrivacy: false } });
+
+  const onSubmit = handleSubmit(async ({ password, acceptTerms, acceptPrivacy }) => {
+    setFormError(null);
+    try {
+      // An admin gets the second-factor challenge here; a freelancer gets a session.
+      await finish(await acceptInvitation({ token, password, acceptTerms, acceptPrivacy }));
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'invalid_or_expired_token') setState('expired');
+      else if (e instanceof ApiError && e.code === 'invitation_already_accepted') setState('used');
+      else if (!applyFieldErrors(e, setError, ['password', 'acceptTerms', 'acceptPrivacy'], t)) setFormError(errorMessage(e, t));
+    }
+  });
+
+  if (state === 'expired') {
+    return (
+      <AuthCard title={t('auth.invitationExpiredTitle')}>
+        <Alert variant="warning">{t('auth.invitationExpiredBody')}</Alert>
+        <AuthLink to="/auth/sign-in">{t('auth.backToSignIn')}</AuthLink>
+      </AuthCard>
+    );
+  }
+  if (state === 'used') {
+    return (
+      <AuthCard title={t('auth.invitationUsedTitle')}>
+        <Alert variant="info">{t('auth.invitationUsedBody')}</Alert>
+        <AuthLink to="/auth/sign-in">{t('auth.signInLink')}</AuthLink>
+      </AuthCard>
+    );
+  }
+  return (
+    <AuthCard title={t('auth.invitationTitle')} lead={t('auth.invitationLead')}>
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        {formError && <Alert variant="error">{formError}</Alert>}
+        <Field label={t('auth.newPassword')} helper={t('auth.passwordHelp')} error={errors.password?.message}>
+          <PasswordInput autoComplete="new-password" disabled={isSubmitting} {...register('password')} />
+        </Field>
+        <Field label={t('auth.confirmPassword')} error={errors.confirm?.message}>
+          <PasswordInput autoComplete="new-password" disabled={isSubmitting} {...register('confirm')} />
+        </Field>
+        <Check label={t('auth.acceptTerms')} error={errors.acceptTerms?.message} {...register('acceptTerms')} />
+        <Check label={t('auth.acceptPrivacy')} error={errors.acceptPrivacy?.message} {...register('acceptPrivacy')} />
+        <Button type="submit" size="lg" loading={isSubmitting}>
+          {t('auth.invitationSubmit')}
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}

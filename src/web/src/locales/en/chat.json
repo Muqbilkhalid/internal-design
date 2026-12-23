@@ -1,0 +1,54 @@
+{
+  "chat": {
+    "title": "Project chat",
+    "open": "Chat",
+    "backToProject": "Project",
+    "loading": "Loading the chat…",
+    "retry": "Try again",
+    "messages": "Messages",
+    "empty": "No messages yet. Write the first one.",
+    "loadOlder": "Load older messages",
+    "you": "You",
+    "role": {
+      "client": "Client",
+      "freelancer": "Freelancer",
+      "admin": "Platform team"
+    },
+    "noAccess": "You do not have access to this chat.",
+    "readOnly": "This chat is read only for you: the service was assigned to someone else, so you can read earlier messages but not write.",
+    "composer": "New message",
+    "messageLabel": "Message",
+    "placeholder": "Write a message…",
+    "send": "Send",
+    "attach": "Attach files",
+    "attachHint": "Up to {{max}} files per message",
+    "attached": "Attached files",
+    "removeFile": "Remove {{name}}",
+    "tooMany": "A message can have at most {{max}} files.",
+    "downloadFailed": "Could not open the file. Try again.",
+    "compose": {
+      "empty": "Write a message or attach a file.",
+      "tooLong": "The message is too long (at most {{max}} characters).",
+      "tooMany": "A message can have at most 10 files."
+    },
+    "hide": "Hide",
+    "hideTitle": "Hide this message",
+    "hideHelp": "People in the chat will see \"This message was hidden by the platform team\". The text stays on record for admins.",
+    "hideReasonLabel": "Reason (not shown to others)",
+    "hideReason": {
+      "required": "Write the reason.",
+      "tooShort": "The reason needs at least {{min}} characters.",
+      "tooLong": "The reason can have at most {{max}} characters."
+    },
+    "hideConfirm": "Hide message",
+    "cancel": "Cancel",
+    "hiddenPlaceholder": "This message was hidden by the platform team.",
+    "hiddenReason": "Hidden because: {{reason}}",
+    "unreadCount": "{{count}} unread messages"
+  },
+  "errors": {
+    "chat_read_only": "You can read this chat but not write in it",
+    "body_or_attachment_required": "Write a message or attach a file",
+    "file_not_available": "A file is not ready or was rejected. Remove it and try again"
+  }
+}

@@ -1,0 +1,339 @@
+
+== Q1 owners: database, schemas
+database | dsr_dev | dsr_owner
+schema | public | pg_database_owner
+schema | app | dsr_owner
+schema | hangfire | dsr_owner
+(4 rows)
+
+== Q2 objects not owned by dsr_owner
+(0 rows)
+
+== Q3 roles
+dsr_app | True | False | False | False | False | 120 | {statement_timeout=15s,idle_in_transaction_session_timeout=30s,lock_timeout=5s}
+dsr_migrator | True | False | False | False | False | -1 | {role=dsr_owner,lock_timeout=5s}
+dsr_owner | False | False | False | False | False | -1 | NULL
+dsr_retention | True | False | False | False | False | -1 | {statement_timeout=5min}
+(4 rows)
+
+== Q4 role memberships
+dsr_app | claudelocal_admin | True | False | False
+dsr_migrator | claudelocal_admin | True | False | False
+dsr_owner | claudelocal_admin | True | False | False
+dsr_owner | claudelocal_admin | False | False | True
+dsr_owner | dsr_migrator | False | True | True
+dsr_retention | claudelocal_admin | True | False | False
+(6 rows)
+
+== Q5 history/guarded tables: privileges of dsr_app, dsr_retention, PUBLIC
+assignment_history | INSERT,SELECT | DELETE,SELECT | NULL
+audit_log | INSERT,SELECT | DELETE,INSERT,SELECT | NULL
+chat_messages | DELETE,INSERT,SELECT,UPDATE | DELETE,SELECT | NULL
+ratings | DELETE,INSERT,SELECT,UPDATE | DELETE,SELECT | NULL
+retention_policies | SELECT | SELECT | NULL
+security_events | INSERT,SELECT | DELETE,INSERT,SELECT | NULL
+service_status_history | INSERT,SELECT | DELETE,SELECT | NULL
+(7 rows)
+
+== Q6 app tables where dsr_app privileges differ from DELETE,INSERT,SELECT,UPDATE
+assignment_history | INSERT,SELECT
+audit_log | INSERT,SELECT
+retention_policies | SELECT
+security_events | INSERT,SELECT
+service_status_history | INSERT,SELECT
+(5 rows)
+
+== Q6b app tables where dsr_app has no privilege at all
+__ef_migrations_history
+(1 rows)
+
+== Q7 other grantees on app tables/sequences/schemas/functions
+function | normalize_search | - | EXECUTE
+function | purge_project | - | EXECUTE
+function | retention_delete_allowed | - | EXECUTE
+function | tg_append_only | - | EXECUTE
+function | tg_catalog_services_guard | - | EXECUTE
+function | tg_chat_messages_immutable | - | EXECUTE
+function | tg_code_immutable | - | EXECUTE
+function | tg_deliverables_frozen | - | EXECUTE
+function | tg_freelancer_work_roles_min_one | - | EXECUTE
+function | tg_ratings_immutable | - | EXECUTE
+function | tg_role_grants_client_exclusive | - | EXECUTE
+schema | app | dsr_retention | USAGE
+schema | app | dsr_app | USAGE
+schema | app | dsr_owner | CREATE
+schema | app | dsr_owner | USAGE
+schema | hangfire | dsr_owner | USAGE
+schema | hangfire | dsr_app | USAGE
+schema | hangfire | dsr_owner | CREATE
+schema | public | pg_database_owner | USAGE
+schema | public | pg_database_owner | CREATE
+schema | public | - | USAGE
+(21 rows)
+
+== Q8 dsr_retention: non-SELECT table grants and column grants
+column | consents.ip | UPDATE
+column | files.delete_requested_at | UPDATE
+column | files.storage_deleted_at | UPDATE
+column | project_services.current_assignment_id | UPDATE
+column | project_services.current_freelancer_id | UPDATE
+column | project_services.linked_design_service_id | UPDATE
+column | projects.address_text | UPDATE
+column | projects.district | UPDATE
+column | projects.location_lat | UPDATE
+column | projects.location_lng | UPDATE
+column | users.anonymized_at | UPDATE
+column | users.email | UPDATE
+column | users.full_name | UPDATE
+column | users.mobile_e164 | UPDATE
+column | users.normalized_email | UPDATE
+column | users.normalized_user_name | UPDATE
+column | users.password_hash | UPDATE
+column | users.security_stamp | UPDATE
+column | users.status | UPDATE
+column | users.status_changed_at | UPDATE
+column | users.user_name | UPDATE
+table | assignment_history | DELETE
+table | audit_log | DELETE,INSERT
+table | chat_message_attachments | DELETE
+table | chat_messages | DELETE
+table | chat_read_markers | DELETE
+table | conversations | DELETE
+table | deliverables | DELETE
+table | delivery_rounds | DELETE
+table | draft_purge_notices | DELETE
+table | external_logins | DELETE
+table | files | DELETE
+table | info_request_attachments | DELETE
+table | notification_dispatches | DELETE
+table | notification_preferences | DELETE
+table | notifications | DELETE
+table | otp_requests | DELETE
+table | outbox_messages | DELETE
+table | project_references | DELETE
+table | project_services | DELETE
+table | project_spaces | DELETE
+table | project_styles | DELETE
+table | projects | DELETE
+table | ratings | DELETE
+table | refresh_tokens | DELETE
+table | security_events | DELETE,INSERT
+table | service_assignments | DELETE
+table | service_info_requests | DELETE
+table | service_reminders | DELETE
+table | service_status_history | DELETE
+table | user_action_tokens | DELETE
+table | user_devices | DELETE
+(52 rows)
+
+== Q9 tables where dsr_retention lacks SELECT (expect none)
+(0 rows)
+
+== Q10 default privileges
+dsr_owner | app | f | {dsr_app=X/dsr_owner,dsr_retention=X/dsr_owner}
+dsr_owner | app | r | {dsr_app=arwd/dsr_owner}
+dsr_owner | app | S | {dsr_app=rU/dsr_owner}
+dsr_owner | hangfire | r | {dsr_app=arwd/dsr_owner}
+dsr_owner | hangfire | S | {dsr_app=rU/dsr_owner}
+(5 rows)
+
+== Q11 triggers: table, name, enabled, tgtype, function, deferrable, initially deferred
+assignment_history | trg_assignment_history_append_only | O | 27 | tg_append_only | False | False
+assignment_history | trg_assignment_history_no_truncate | O | 34 | tg_append_only | False | False
+audit_log | trg_audit_log_append_only | O | 27 | tg_append_only | False | False
+audit_log | trg_audit_log_no_truncate | O | 34 | tg_append_only | False | False
+catalog_services | trg_catalog_services_guard | O | 19 | tg_catalog_services_guard | False | False
+chat_messages | trg_chat_messages_immutable | O | 27 | tg_chat_messages_immutable | False | False
+cities | trg_cities_code_guard | O | 19 | tg_code_immutable | False | False
+deliverables | trg_deliverables_frozen | O | 31 | tg_deliverables_frozen | False | False
+design_styles | trg_design_styles_code_guard | O | 19 | tg_code_immutable | False | False
+freelancer_work_roles | trg_freelancer_work_roles_min_one | O | 9 | tg_freelancer_work_roles_min_one | True | True
+property_types | trg_property_types_code_guard | O | 19 | tg_code_immutable | False | False
+ratings | trg_ratings_immutable | O | 27 | tg_ratings_immutable | False | False
+role_grants | trg_role_grants_client_exclusive | O | 21 | tg_role_grants_client_exclusive | True | True
+security_events | trg_security_events_append_only | O | 27 | tg_append_only | False | False
+security_events | trg_security_events_no_truncate | O | 34 | tg_append_only | False | False
+service_status_history | trg_service_status_history_append_only | O | 27 | tg_append_only | False | False
+service_status_history | trg_service_status_history_no_truncate | O | 34 | tg_append_only | False | False
+space_types | trg_space_types_code_guard | O | 19 | tg_code_immutable | False | False
+(18 rows)
+
+== Q12 functions: name, volatility, security definer, config
+normalize_search | i | False | NULL
+purge_project | v | False | NULL
+retention_delete_allowed | s | False | NULL
+tg_append_only | v | False | NULL
+tg_catalog_services_guard | v | False | NULL
+tg_chat_messages_immutable | v | False | NULL
+tg_code_immutable | v | False | NULL
+tg_deliverables_frozen | v | False | NULL
+tg_freelancer_work_roles_min_one | v | False | NULL
+tg_ratings_immutable | v | False | NULL
+tg_role_grants_client_exclusive | v | False | NULL
+(11 rows)
+
+== Q13 normalize_search definition
+CREATE OR REPLACE FUNCTION app.normalize_search(t text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE
+RETURN lower(regexp_replace(translate(t, 'أإآٱىةـ'::text, 'اااايه'::text), '[ً-ٰ]'::text, ''::text, 'g'::text))
+
+(1 rows)
+
+== Q14 normalize_search samples
+اسلامي | مدرسه | محمد |  abc  x | NULL
+(1 rows)
+
+== Q15 trigram / normalize_search indexes
+cities | uq_cities__name_ar | CREATE UNIQUE INDEX uq_cities__name_ar ON app.cities USING btree (app.normalize_search((name_ar)::text))
+design_styles | uq_design_styles__name_ar | CREATE UNIQUE INDEX uq_design_styles__name_ar ON app.design_styles USING btree (app.normalize_search((name_ar)::text))
+projects | ix_projects__title_search_trgm | CREATE INDEX ix_projects__title_search_trgm ON app.projects USING gin (title_search gin_trgm_ops)
+property_types | uq_property_types__name_ar | CREATE UNIQUE INDEX uq_property_types__name_ar ON app.property_types USING btree (app.normalize_search((name_ar)::text))
+space_types | uq_space_types__name_ar | CREATE UNIQUE INDEX uq_space_types__name_ar ON app.space_types USING btree (app.normalize_search((name_ar)::text))
+users | ix_users__full_name_search_trgm | CREATE INDEX ix_users__full_name_search_trgm ON app.users USING gin (full_name_search gin_trgm_ops)
+(6 rows)
+
+== Q16 generated columns
+project_services | linked_design_type | 
+CASE
+    WHEN (linked_design_service_id IS NOT NULL) THEN 'DESIGN'::text
+    ELSE NULL::text
+END
+projects | title_search | app.normalize_search((title)::text)
+users | full_name_search | app.normalize_search((full_name)::text)
+(3 rows)
+
+== Q17 FKs not covered by a full index starting with the FK columns (DBA-3)
+app.assignment_history | fk_ah__actor | actor_user_id | ix_ah__actor
+app.assignment_history | fk_ah__assignment | assignment_id,project_service_id | NULL
+app.assignment_history | fk_ah__from_freelancer | from_freelancer_id | ix_ah__from_freelancer
+app.assignment_history | fk_ah__service | project_id,project_service_id | NULL
+app.assignment_history | fk_ah__status_history | status_history_id | ix_ah__status_history
+app.audit_log | fk_audit_log__project | project_id | ix_audit_log__project
+app.chat_messages | fk_chat_messages__hidden_by | hidden_by | ix_chat_messages__hidden_by
+app.deliverables | fk_deliverables__round | delivery_round_id,project_service_id | NULL
+app.delivery_rounds | fk_delivery_rounds__delivered_by | delivered_by | ix_delivery_rounds__delivered_by
+app.delivery_rounds | fk_delivery_rounds__reviewed_by | reviewed_by | ix_delivery_rounds__reviewed_by
+app.freelancer_services | fk_freelancer_services__enabled_by | enabled_by | ix_freelancer_services__enabled_by
+app.freelancer_work_roles | fk_freelancer_work_roles__granted_by | granted_by | ix_freelancer_work_roles__granted_by
+app.notifications | fk_notifications__project | project_id | ix_notifications__project
+app.notifications | fk_notifications__service | project_service_id | ix_notifications__service
+app.otp_requests | fk_otp_requests__user | user_id | ix_otp_requests__user
+app.project_references | fk_project_references__service | project_service_id | ix_project_references__service
+app.project_services | fk_project_services__current_assignment | current_assignment_id,current_freelancer_id,id | NULL
+app.project_services | fk_project_services__freelancer | current_freelancer_id | ix_project_services__freelancer_status
+app.project_services | fk_project_services__linked_design | linked_design_service_id,linked_design_type,project_id | NULL
+app.ratings | fk_ratings__hidden_by | comment_hidden_by | ix_ratings__hidden_by
+app.ratings | fk_ratings__service | project_id,project_service_id | NULL
+app.refresh_tokens | fk_refresh_tokens__device | device_id | ix_refresh_tokens__device
+app.refresh_tokens | fk_refresh_tokens__replaced_by | replaced_by_id | ix_refresh_tokens__replaced_by
+app.retention_policies | fk_retention_policies__updated_by | updated_by | NULL
+app.role_grants | fk_role_grants__granted_by | granted_by | ix_role_grants__granted_by
+app.role_grants | fk_role_grants__organization | organization_id | ix_role_grants__organization
+app.role_grants | fk_role_grants__revoked_by | revoked_by | ix_role_grants__revoked_by
+app.role_grants | fk_role_grants__user | user_id | uq_role_grants__active;ix_role_grants__user_id
+app.service_assignments | fk_service_assignments__offered_by | offered_by | ix_service_assignments__offered_by
+app.service_assignments | fk_service_assignments__previous_freelancer | previous_freelancer_id | ix_service_assignments__previous_freelancer
+app.service_assignments | fk_service_assignments__service | project_id,project_service_id | NULL
+app.service_info_requests | fk_service_info_requests__answered_by | answered_by | ix_service_info_requests__answered_by
+app.service_status_history | fk_ssh__actor | actor_user_id | ix_ssh__actor_time
+app.service_status_history | fk_ssh__assignment | assignment_id | ix_ssh__assignment
+app.service_status_history | fk_ssh__freelancer | freelancer_id | ix_ssh__freelancer
+app.service_status_history | fk_ssh__service | project_id,project_service_id | NULL
+app.service_status_history | fk_ssh__triggered_by | triggered_by_service_id | ix_ssh__triggered_by
+app.user_action_tokens | fk_user_action_tokens__created_by | created_by | ix_user_action_tokens__created_by
+app.user_devices | fk_user_devices__user | user_id | ix_user_devices__user_active
+app.users | fk_users__status_changed_by | status_changed_by | ix_users__status_changed_by
+(40 rows)
+
+== Q18 FK count, composite FK count
+94 | 8
+(1 rows)
+
+== Q19 composite FKs (DBA-6)
+app.assignment_history | fk_ah__assignment | FOREIGN KEY (assignment_id, project_service_id) REFERENCES app.service_assignments(id, project_service_id)
+app.assignment_history | fk_ah__service | FOREIGN KEY (project_service_id, project_id) REFERENCES app.project_services(id, project_id)
+app.deliverables | fk_deliverables__round | FOREIGN KEY (delivery_round_id, project_service_id) REFERENCES app.delivery_rounds(id, project_service_id)
+app.project_services | fk_project_services__current_assignment | FOREIGN KEY (current_assignment_id, id, current_freelancer_id) REFERENCES app.service_assignments(id, project_service_id, freelancer_id) ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED
+app.project_services | fk_project_services__linked_design | FOREIGN KEY (linked_design_service_id, project_id, linked_design_type) REFERENCES app.project_services(id, project_id, service_type) ON DELETE RESTRICT
+app.ratings | fk_ratings__service | FOREIGN KEY (project_service_id, project_id) REFERENCES app.project_services(id, project_id)
+app.service_assignments | fk_service_assignments__service | FOREIGN KEY (project_service_id, project_id) REFERENCES app.project_services(id, project_id)
+app.service_status_history | fk_ssh__service | FOREIGN KEY (project_service_id, project_id) REFERENCES app.project_services(id, project_id)
+(8 rows)
+
+== Q20 ER-4 index; outbox and dispatch indexes
+ix_notification_dispatches__due | CREATE INDEX ix_notification_dispatches__due ON app.notification_dispatches USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['PENDING'::text, 'FAILED'::text, 'SENDING'::text]))
+ix_notification_dispatches__outbox | CREATE INDEX ix_notification_dispatches__outbox ON app.notification_dispatches USING btree (outbox_message_id)
+ix_notification_dispatches__recipient | CREATE INDEX ix_notification_dispatches__recipient ON app.notification_dispatches USING btree (recipient_user_id, created_at DESC)
+ix_outbox_messages__dead | CREATE INDEX ix_outbox_messages__dead ON app.outbox_messages USING btree (occurred_at) WHERE (status = 'DEAD'::text)
+ix_outbox_messages__due | CREATE INDEX ix_outbox_messages__due ON app.outbox_messages USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['PENDING'::text, 'FAILED'::text, 'PROCESSING'::text]))
+ix_outbox_messages__processed | CREATE INDEX ix_outbox_messages__processed ON app.outbox_messages USING btree (processed_at) WHERE (status = 'PROCESSED'::text)
+pk_notification_dispatches | CREATE UNIQUE INDEX pk_notification_dispatches ON app.notification_dispatches USING btree (id)
+pk_outbox_messages | CREATE UNIQUE INDEX pk_outbox_messages ON app.outbox_messages USING btree (id)
+uq_notification_dispatches__key | CREATE UNIQUE INDEX uq_notification_dispatches__key ON app.notification_dispatches USING btree (idempotency_key)
+uq_project_services__project_catalog | CREATE UNIQUE INDEX uq_project_services__project_catalog ON app.project_services USING btree (project_id, catalog_service_id) WHERE (status <> 'CANCELLED'::text)
+(10 rows)
+
+== Q21 outbox / dispatch columns
+notification_dispatches | id | uuid | NO | NULL
+notification_dispatches | outbox_message_id | uuid | NO | NULL
+notification_dispatches | recipient_user_id | uuid | NO | NULL
+notification_dispatches | channel | text | NO | NULL
+notification_dispatches | idempotency_key | character varying | NO | NULL
+notification_dispatches | status | text | NO | 'PENDING'::text
+notification_dispatches | attempts | smallint | NO | 0
+notification_dispatches | next_attempt_at | timestamp with time zone | NO | now()
+notification_dispatches | provider_message_id | character varying | YES | NULL
+notification_dispatches | sent_at | timestamp with time zone | YES | NULL
+notification_dispatches | last_error | text | YES | NULL
+notification_dispatches | created_at | timestamp with time zone | NO | now()
+outbox_messages | id | uuid | NO | NULL
+outbox_messages | event_code | text | NO | NULL
+outbox_messages | aggregate_type | character varying | NO | NULL
+outbox_messages | aggregate_id | uuid | NO | NULL
+outbox_messages | payload | jsonb | NO | NULL
+outbox_messages | correlation_id | character varying | YES | NULL
+outbox_messages | occurred_at | timestamp with time zone | NO | now()
+outbox_messages | status | text | NO | 'PENDING'::text
+outbox_messages | attempts | smallint | NO | 0
+outbox_messages | next_attempt_at | timestamp with time zone | NO | now()
+outbox_messages | processed_at | timestamp with time zone | YES | NULL
+outbox_messages | last_error | text | YES | NULL
+(24 rows)
+
+== Q22 database locale
+dsr_dev | UTF8 | i | en-US | en-US | und | NULL
+(1 rows)
+
+== Q23 columns with explicit collation in app
+(0 rows)
+
+== Q24 no PK / timestamp without tz / float columns
+(0 rows)
+
+== Q25 invalid indexes / unvalidated constraints
+(0 rows)
+
+== Q26 duplicate indexes (same table, columns, predicate)
+(0 rows)
+
+== Q27 dsr_app sequence privileges
+assignment_history_seq_seq | SELECT,USAGE
+audit_log_seq_seq | SELECT,USAGE
+service_status_history_seq_seq | SELECT,USAGE
+user_claims_id_seq | SELECT,USAGE
+(4 rows)
+
+== Q28 migrations and extensions
+migration | 20261218000000_InitialSchema
+extension | plpgsql 1.0
+extension | pg_trgm 1.6
+(3 rows)
+
+== Q29 counts and retention policies
+50 | 15 | ACCOUNT_CLOSED=5 years; AUDIT_LOG=5 years; DRAFT_INACTIVE=1 year; DRAFT_PURGE_NOTICE=30 days; NOTIFICATIONS=1 year; ORPHAN_UPLOADS=24:00:00; OTP_REQUESTS=30 days; OUTBOX_DEAD=90 days; OUTBOX_PROCESSED=30 days; PROJECT_CLOSED=5 years; REFRESH_TOKENS=7 days; SECURITY_EVENTS=2 years; USER_ACTION_TOKENS=30 days; USER_DEVICES_DISABLED=30 days; USER_DEVICES_UNSEEN=180 days
+(1 rows)
+
+== Q30 hangfire / public tables
+(0 rows)

@@ -1,0 +1,246 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:masar_client/core/account/account_api.dart';
+import 'package:masar_client/core/api/api_exception.dart';
+import 'package:masar_client/core/api/api_providers.dart';
+import 'package:masar_client/core/auth/auth_models.dart';
+import 'package:masar_client/core/auth/external_providers.dart';
+import 'package:masar_client/core/l10n/account_strings.dart';
+import 'package:masar_client/core/l10n/app_localizations.dart';
+import 'package:masar_client/core/theme/app_tokens.dart';
+import 'package:masar_client/core/validation/validators.dart';
+import 'package:masar_client/features/auth/presentation/auth_error_text.dart';
+import 'package:masar_client/features/auth/presentation/auth_widgets.dart';
+
+/// Asks the user to prove who they are (password, SMS code or a linked provider) and returns the short-lived
+/// re-auth token for `X-Reauth-Token`, or null when dismissed. Used before unlinking a login and deleting the
+/// account (contract G9, §11.5.5).
+Future<String?> requestReauthToken(BuildContext context, LoginMethods methods) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => ReauthSheet(methods: methods),
+  );
+}
+
+enum _Mode { password, code }
+
+class ReauthSheet extends ConsumerStatefulWidget {
+  const ReauthSheet({super.key, required this.methods});
+
+  final LoginMethods methods;
+
+  @override
+  ConsumerState<ReauthSheet> createState() => _ReauthSheetState();
+}
+
+class _ReauthSheetState extends ConsumerState<ReauthSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _code = TextEditingController();
+  late _Mode? _mode = widget.methods.hasPassword
+      ? _Mode.password
+      : (widget.methods.canReauthWithOtp ? _Mode.code : null);
+  bool _busy = false;
+  bool _codeSent = false;
+  String? _error;
+  String? _info;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  /// A rejected proof answers 400/401/403 (not `reauth_required`): say "couldn't confirm", don't sign out.
+  String _message(AppLocalizations l10n, ApiException e) {
+    final proofRejected = e.status == 400 || e.status == 401;
+    return (proofRejected && e.code != 'rate_limited')
+        ? l10n.errorReauthInvalid
+        : apiErrorText(l10n, e);
+  }
+
+  Future<void> _run(Future<String> Function() prove) async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final token = await prove();
+      if (mounted) Navigator.of(context).pop(token);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = _message(l10n, e));
+    } on ExternalSignInException {
+      if (mounted) setState(() => _error = l10n.providerFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirm() async {
+    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
+    final api = ref.read(accountApiProvider);
+    await _run(() => api.reauth(
+          _mode == _Mode.password
+              ? PasswordProof(_password.text)
+              : OtpProof(Validators.normalizeCode(_code.text)),
+        ));
+  }
+
+  Future<void> _sendCode() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      await ref.read(accountApiProvider).requestReauthOtp();
+      if (mounted) {
+        setState(() {
+          _codeSent = true;
+          _info = l10n.reauthCodeSent;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = apiErrorText(l10n, e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _withProvider(ExternalIdentityProvider provider) async {
+    if (_busy) return;
+    final api = ref.read(accountApiProvider);
+    await _run(() async {
+      final credential = await provider.authenticate();
+      if (credential == null) throw const _Cancelled();
+      return api.reauth(ProviderProof(
+        provider: credential.provider,
+        idToken: credential.idToken,
+        nonce: credential.nonce,
+      ));
+    }).catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final providers = ref
+        .watch(externalProvidersProvider)
+        .values
+        .where((p) =>
+            p.isSupportedOnPlatform &&
+            p.isConfigured &&
+            widget.methods.login(p.id) != null)
+        .toList();
+    final hasOptions = _mode != null || providers.isNotEmpty;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: AppTokens.space6,
+        end: AppTokens.space6,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AppTokens.space6,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.reauthTitle, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: AppTokens.space2),
+            Text(l10n.reauthBody),
+            const SizedBox(height: AppTokens.space4),
+            if (!hasOptions) Text(l10n.reauthNoMethod),
+            if (widget.methods.hasPassword && widget.methods.canReauthWithOtp)
+              SegmentedButton<_Mode>(
+                key: const Key('reauth-mode'),
+                segments: [
+                  ButtonSegment(value: _Mode.password, label: Text(l10n.reauthPasswordTab)),
+                  ButtonSegment(value: _Mode.code, label: Text(l10n.reauthCodeTab)),
+                ],
+                selected: {_mode!},
+                onSelectionChanged: _busy
+                    ? null
+                    : (s) => setState(() {
+                          _mode = s.first;
+                          _error = null;
+                        }),
+              ),
+            if (_mode != null) ...[
+              const SizedBox(height: AppTokens.space4),
+              Form(
+                key: _formKey,
+                child: _mode == _Mode.password
+                    ? PasswordField(
+                        key: const Key('reauth-password'),
+                        controller: _password,
+                        label: l10n.passwordLabel,
+                        enabled: !_busy,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: _confirm,
+                        validator: (v) =>
+                            (v == null || v.isEmpty) ? l10n.passwordRequired : null,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OutlinedButton(
+                            key: const Key('reauth-send-code'),
+                            onPressed: _busy ? null : _sendCode,
+                            child: Text(l10n.reauthSendCode),
+                          ),
+                          const SizedBox(height: AppTokens.space3),
+                          TextFormField(
+                            key: const Key('reauth-code'),
+                            controller: _code,
+                            enabled: !_busy && _codeSent,
+                            keyboardType: TextInputType.number,
+                            textDirection: TextDirection.ltr,
+                            maxLength: 6,
+                            decoration: InputDecoration(
+                              labelText: l10n.codeLabel,
+                              counterText: '',
+                            ),
+                            validator: fieldValidator(l10n, Validators.code),
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+            InfoMessage(_info),
+            ErrorMessage(_error),
+            if (_mode != null) ...[
+              const SizedBox(height: AppTokens.space4),
+              SubmitButton(
+                label: l10n.reauthConfirm,
+                loading: _busy,
+                onPressed: (_mode == _Mode.code && !_codeSent) ? null : _confirm,
+              ),
+            ],
+            for (final p in providers) ...[
+              const SizedBox(height: AppTokens.space3),
+              OutlinedButton(
+                key: Key('reauth-${p.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: _busy ? null : () => _withProvider(p),
+                child: Text(
+                  p.id == Providers.apple
+                      ? l10n.continueWithApple
+                      : l10n.continueWithGoogle,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The user closed the provider's sign-in: nothing to show.
+class _Cancelled implements Exception {
+  const _Cancelled();
+}

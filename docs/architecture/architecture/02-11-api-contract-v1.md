@@ -1,6 +1,9 @@
 <!-- Part 2 of 2 of architecture.md (architecture/architecture.md). Contents: ../architecture.md -->
 ## 11. API contract (v1)
 
+> **v1.1 (2026-12-18):** additions G1–G14, request bodies, dashboard DTOs and the settled DRAFT / FR-27 rules are in
+> [03-11-5-contract-additions.md](03-11-5-contract-additions.md) (§11.5, §11.6). Where they differ, §11.5/§11.6 win.
+
 Base URL `/api/v1`. JSON, camelCase. Auth: `Authorization: Bearer <jwt>`. Paging: `?page=1&pageSize=20` (max 100),
 response `{ items, page, pageSize, total }`. Sorting: `?sort=-submittedAt`. Ids are UUIDs; human references
 (`PRJ-2026-000123`, `PRJ-2026-000123-S02`) are separate fields.
@@ -157,7 +160,7 @@ T-01, T-02 run from `POST /projects/{id}/submit` and on adding a service to an A
 | 403 | Role or action not allowed on a visible record | `forbidden`, `mfa_required` |
 | 404 | Not found or not visible | `not_found` |
 | 409 | Concurrency / invalid transition | `status_changed`, `transition_not_allowed` |
-| 422 | Business rule | `revision_limit_reached`, `no_new_deliverable`, `freelancer_not_eligible`, `identity_in_use`, `account_has_active_work`, `design_not_completed` |
+| 422 | Business rule | `revision_limit_reached`, `no_new_deliverable`, `freelancer_not_eligible`, `identity_in_use` (only when linking a Google/Apple login already linked to another user; never on sign-up, P3M6-15), `account_has_active_work`, `design_not_completed` |
 | 426 | App too old | `update_required` |
 | 429 | Rate limit | `rate_limited` (+ `Retry-After`) |
 

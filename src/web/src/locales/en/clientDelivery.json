@@ -1,0 +1,93 @@
+{
+  "clientDelivery": {
+    "next": {
+      "reply": "Your turn: the freelancer asked you a question",
+      "review": "Your turn: review the delivery"
+    },
+    "reply": {
+      "action": "Reply",
+      "title": "Reply to the freelancer",
+      "openQuestion": "The freelancer's question",
+      "label": "Your reply",
+      "help": "Up to {{max}} characters. The work continues after you reply.",
+      "send": "Send reply",
+      "done": "Reply sent. The freelancer can continue."
+    },
+    "review": {
+      "title": "Delivery {{n}}: review",
+      "titleImpl": "Site hand-over {{n}}: review",
+      "files": "Files ({{n}})",
+      "noFiles": "No files in this delivery.",
+      "links": "Links ({{n}})",
+      "used": "Revisions used: {{used}} of {{allowed}}",
+      "left": "{{n}} left",
+      "noneLeft": "none left",
+      "limit": "You've used all {{total}} revision rounds. Accept the delivery, or ask the platform team in the chat for more rounds."
+    },
+    "revision": {
+      "action": "Request changes",
+      "actionImpl": "Send snag list",
+      "title": "Request changes (round {{n}} of {{total}})",
+      "titleImpl": "Snag list (round {{n}} of {{total}})",
+      "label": "What should change?",
+      "labelImpl": "Snag list",
+      "help": "Write between 10 and 1,000 characters. The freelancer sees this comment.",
+      "send": "Send request",
+      "done": "Changes requested. The freelancer was notified."
+    },
+    "accept": {
+      "action": "Accept the final design",
+      "actionImpl": "Accept the site hand-over",
+      "title": "Accept the final design?",
+      "titleImpl": "Accept the site hand-over?",
+      "lead": "This completes the service and starts any linked implementation. You can't undo this.",
+      "leadImpl": "This completes the service. You can't undo this.",
+      "confirm": "Accept design",
+      "confirmImpl": "Accept hand-over",
+      "done": "Accepted. The service is completed."
+    },
+    "rate": {
+      "cardTitle": "Rate the freelancer",
+      "cardHelp": "Tell us how it went. Only the platform team sees your rating.",
+      "action": "Rate",
+      "rated": "You rated this service. A rating is final.",
+      "title": "Rate your experience",
+      "lead": "How was your experience with {{name}}?",
+      "theFreelancer": "the freelancer",
+      "stars": "Stars",
+      "starLabel": "{{n}} of 5 stars",
+      "label": { "one": "Poor", "two": "Fair", "three": "Good", "four": "Very good", "five": "Excellent" },
+      "comment": "Comment (optional)",
+      "commentHelp": "Up to {{max}} characters.",
+      "privacy": "Only the platform team sees your rating.",
+      "final": "A rating is final: you can't change or remove it after you send it.",
+      "submit": "Submit rating",
+      "confirm": "Send final rating",
+      "back": "Back",
+      "done": "Thank you. Your rating was sent."
+    },
+    "handover": {
+      "banner": "{{n}} implementer(s) are waiting for your approval.",
+      "review": "Review",
+      "title": "Approve your implementers",
+      "lead": "The designer accepted to do the implementation too. Approve to start the work, or decline and the platform team will choose someone else.",
+      "freelancer": "Freelancer: {{name}}",
+      "designedFor": "Designed for you:",
+      "finalFiles": "{{n}} final file(s)",
+      "decision": "Decision for {{name}}",
+      "approve": "Approve",
+      "decline": "Decline",
+      "reason": "Reason for declining",
+      "reasonHelp": "Write between 10 and 1,000 characters.",
+      "declineInfo": "The platform team will choose another implementer for this service.",
+      "resultApproved": "Approved. The work will start.",
+      "resultDeclined": "Declined. Returned to the platform team.",
+      "failed": "{{n}} decision(s) couldn't be saved. The other results stay.",
+      "refresh": "Refresh",
+      "none": "No implementers are waiting for your approval.",
+      "back": "Back to the project",
+      "later": "Later",
+      "submit": "Send decisions ({{n}})"
+    }
+  }
+}

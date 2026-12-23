@@ -1,0 +1,109 @@
+# =============================================================================
+# Root .gitignore: Interior Design & Fit-out Platform (monorepo)
+# OWNER: Tech Lead / Architect. Other agents and developers must NOT edit this
+# file: ask the Tech Lead (see docs/architecture/git.md §7).
+# App-specific rules live in src/api/.gitignore, src/web/.gitignore,
+# src/mobile/.gitignore (also Tech Lead owned).
+# =============================================================================
+
+# ---- Secrets and local configuration (never commit) -------------------------
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.env
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+!**/debug.keystore.example
+*.mobileprovision
+*.p8
+secrets.json
+secrets.*.json
+**/secrets/
+*.secret
+*.secrets
+credentials.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+appsettings.Local.json
+appsettings.*.Local.json
+appsettings.Development.local.json
+*.local
+*.local.*
+!*.local.example
+local.properties
+key.properties
+.claude/settings.local.json
+.claudelocal-backup/
+
+# ---- Operating system --------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# ---- IDEs and editors --------------------------------------------------------
+.vs/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+*.code-workspace
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.swp
+*.swo
+*~
+.fleet/
+.history/
+.ionide/
+
+# ---- Logs, temp, coverage, reports ------------------------------------------
+logs/
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+coverage/
+TestResults/
+test-results/
+artifacts/
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+lcov.info
+
+# ---- Local infrastructure data (docker volumes, dumps) ----------------------
+infra/local/data/
+*.dump
+*.sql.gz
+*.backup
+dump.rdb
+
+# ---- Playwright browser checks (2026-12-21) ---------------------------------
+# Browsers live in the Windows profile (%LOCALAPPDATA%\ms-playwright), never here.
+# test-results/ is listed above.
+playwright-report/
+blob-report/
+playwright/.cache/
+.playwright/
+ms-playwright/

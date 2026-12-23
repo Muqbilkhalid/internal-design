@@ -158,7 +158,7 @@ fallback.
 |---|---|---|---|---|
 | id | uuid | NN | app | PK |
 | user_id | uuid | null | | FK users SET NULL. Null when the mobile is not registered yet (sign-up by OTP) |
-| purpose | text | NN | | `CHECK IN ('SIGN_IN','MFA','VERIFY_MOBILE')` |
+| purpose | text | NN | | `CHECK IN ('SIGN_IN','MFA','VERIFY_MOBILE','REAUTH')` (`REAUTH` = code to the confirmed mobile before deleting an account without a password; B1 M1 t3) |
 | channel | text | NN | | `CHECK IN ('SMS','EMAIL')` (email only for admin MFA) |
 | destination | varchar(256) | NN | | E.164 mobile or email |
 | code_hash | bytea | NN | | HMAC-SHA-256(code, server pepper) |
@@ -169,6 +169,10 @@ fallback.
 | requested_ip | inet | null | | |
 | provider_message_id | varchar(128) | null | | SMS provider id |
 | created_at | timestamptz | NN | now() | |
+| first_factor | text | null | | **B1 M1 t2.** MFA rows only: the first factor already passed, `CHECK IN ('pwd','otp','google','apple')`; goes into the token `amr` |
+| client_type | text | null | | **B1 M1 t2.** MFA rows only: `CHECK IN ('WEB','MOBILE')`, so the refresh token is shaped like the first step |
+
+Index added in t2: `ix_otp_requests__user_purpose_created (user_id, purpose, created_at DESC) WHERE user_id IS NOT NULL` (resend gap and daily cap per user).
 
 - `ix_otp_requests__destination_created (destination, created_at DESC)`: latest valid code, 60 s resend gap, daily cap per number.
 - `ix_otp_requests__ip_created (requested_ip, created_at DESC)`: daily cap per IP.
@@ -220,7 +224,12 @@ Push tokens (FCM; iOS via APNs through FCM). Clients only in Phase 1.
   (indexed, DBA-3).
 
 #### `consents`
-PDPL consent record (NFR-13). Insert-only by convention (no DB enforcement **[TL?]**).
+PDPL consent record (NFR-13). **Append-only, no deletion date (client decision 2026-12-21, B1-11):** the only allowed change
+is clearing `ip` (account deletion); `UPDATE`/`DELETE` are revoked from `dsr_app`, triggers refuse other updates and `TRUNCATE`
+(migration `20261220030000_ConsentsAppendOnly`). There is **no `CONSENTS` row in `retention_policies`**, no retention job touches
+the table, and since migration `20261221010000_CatalogDescriptionsDraft` the DELETE trigger (`tg_consents_never_delete`)
+refuses even the retention role, so adding a policy later cannot purge consents. Test:
+`SchemaProtectionTests.No_retention_policy_covers_consents_and_their_delete_trigger_never_allows_a_purge`.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
@@ -250,6 +259,8 @@ PDPL consent record (NFR-13). Insert-only by convention (no DB enforcement **[TL
 | user_agent | varchar(512) | null | | |
 | correlation_id | varchar(64) | null | | |
 
+- Event types added in B1 M1: `EMAIL_VERIFICATION_REQUESTED`, `EMAIL_VERIFICATION_FAILED` (t1) and `DATA_EXPORTED` (t3,
+  PDPL export). `ACCOUNT_DELETED` is written on success and on refusal (`failure_reason = active_services`).
 - `ix_security_events__user_time (user_id, occurred_at DESC)`: admin view of a user's security history.
 - `ix_security_events__time_brin` **BRIN** `(occurred_at)` (v1.1 replaces the btree; DBA-10): retention purge and
   the admin security log, which always has a date range (default: last 7 days).

@@ -1,0 +1,45 @@
+{
+  "adminDelivery": {
+    "grant": {
+      "button": "Grant extra revisions",
+      "title": "Grant extra revision rounds",
+      "lead": "The client may ask for this many more rounds of changes. The grant is audited.",
+      "current": "Now: {{used}} of {{allowed}} rounds used",
+      "count": "Number of rounds (1 to 5)",
+      "countRange": "Enter a whole number from 1 to 5",
+      "reason": "Reason",
+      "reasonHelp": "10 to 1000 characters. It is kept in the audit log.",
+      "confirm": "Grant rounds",
+      "done": "Extra rounds granted."
+    },
+    "ratings": {
+      "title": "Ratings",
+      "lead": "Ratings are visible to admins only. Freelancers never see them.",
+      "empty": "No ratings yet.",
+      "date": "Date",
+      "freelancer": "Freelancer",
+      "service": "Service",
+      "client": "Client",
+      "stars": "Stars",
+      "starsValue": "{{n}} of 5",
+      "comment": "Comment",
+      "noComment": "No comment",
+      "status": "Status",
+      "visible": "Visible",
+      "hidden": "Comment hidden",
+      "hiddenReason": "Reason: {{reason}}",
+      "hide": "Hide comment",
+      "filterFreelancer": "Freelancer (ID)",
+      "filterInvalid": "Enter a valid freelancer ID",
+      "apply": "Apply",
+      "clear": "Clear",
+      "hideTitle": "Hide this comment?",
+      "hideLead": "The comment will no longer be shown. The stars still count in the average. This cannot be undone.",
+      "hideReason": "Reason",
+      "hideReasonHelp": "10 to 500 characters.",
+      "hideConfirm": "Hide comment",
+      "hideDone": "The comment is hidden.",
+      "reasonLength": "Enter 10 to 500 characters"
+    }
+  }
+}

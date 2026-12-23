@@ -1,0 +1,14 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <!-- Every Platform.Modules.<Name> project references the SharedKernel and is tagged with [Module("<Name>")].
+       Cross-module references are added by hand and only to another module's Application namespace
+       (checked by Platform.ArchitectureTests). Module layout: Domain/, Application/, Infrastructure/. -->
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Platform.Modules.'))">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Platform.SharedKernel/Platform.SharedKernel.csproj" />
+    <AssemblyAttribute Include="Platform.SharedKernel.ModuleAttribute">
+      <!-- Replace, not Substring(17): `dotnet run` evaluates item metadata even when the condition is false and
+           Substring throws for shorter names such as Platform.Api (m3-verification §6.9, fixed in p2 M5). -->
+      <_Parameter1>$(MSBuildProjectName.Replace('Platform.Modules.', ''))</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

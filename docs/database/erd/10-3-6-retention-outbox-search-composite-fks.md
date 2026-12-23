@@ -83,15 +83,22 @@ RETURNING m.*;
 ```sql
 CREATE FUNCTION app.normalize_search(t text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN lower(regexp_replace(translate(t, 'أإآٱىةـ', 'اااايه'), '[ً-ٰٟ]', '', 'g'));
--- alef forms (أ إ آ ٱ) → ا; ى → ي; ة → ه; tatweel (ـ) removed; tashkeel (U+064B–U+0670) removed by the
--- regexp; lower-case for Latin text
+RETURN lower(regexp_replace(
+    translate(t,
+        U&'\0623\0625\0622\0671\0649\0629' || U&'\0660\0661\0662\0663\0664\0665\0666\0667\0668\0669'
+                                           || U&'\06F0\06F1\06F2\06F3\06F4\06F5\06F6\06F7\06F8\06F9' || U&'\0640',
+        U&'\0627\0627\0627\0627\064A\0647' || '0123456789' || '0123456789'),
+    '[ً-ٰٟ]', '', 'g'));
+-- alef forms (أ إ آ ٱ) → ا; ى → ي; ة → ه; Arabic-Indic (U+0660–0669) and Persian (U+06F0–06F9) digits → 0–9;
+-- tatweel (ـ) removed; tashkeel only (U+064B–U+065F and U+0670) removed by the regexp; lower-case for Latin text.
+-- (v1.1 fix, review M2-1: the old range U+064B–U+0670 also deleted the Arabic-Indic digits.)
 ```
 
-   The translate target string has 6 characters for 7 source characters on purpose: the unmatched last source
-   character (tatweel) is deleted. (The DBA's proposal in dba-review DBA-5 mapped `ة` to itself in the target string;
+   The translate target string has 26 characters for 27 source characters on purpose: tatweel is the **last** source
+   character and has no target, so it is deleted. The C# twin is `Platform.SharedKernel.SearchText.Normalize`
+   (unit-tested against the same samples). (The DBA's proposal in dba-review DBA-5 mapped `ة` to itself in the target string;
    fixed here so it behaves as its own comment says.) Acceptance tests in the migration:
-   `normalize_search('إسلامـي') = normalize_search('اسلامي')` and `normalize_search('مدرسة') = normalize_search('مدرسه')`.
+   `normalize_search('إسلامـي') = normalize_search('اسلامي')` and `normalize_search('مدرسة') = normalize_search('مدرسه')`, plus (M2-1) `normalize_search('٢٠٢٥') = '2025'` and `normalize_search('محمّد') = normalize_search('محمد')`.
    Hamza on waw/yeh (`ؤ`, `ئ`) is deliberately kept (not in Phase 1 scope); add it to the function only on a client request.
 3. **Generated columns carry the trigram indexes:** `projects.title_search`, `users.full_name_search` (`text`,
    `GENERATED ALWAYS AS (app.normalize_search(...)) STORED`) with

@@ -1,0 +1,62 @@
+{
+  "delivery": {
+    "kindFile": "File",
+    "kindLink": "Link",
+    "remove": "Remove",
+    "addOne": "Add at least one file or link before delivering.",
+    "addLink": "Add a link",
+    "linkUrl": "Link (https://)",
+    "linkTitle": "Title (optional)",
+    "addLinkAction": "Add link",
+    "emptyDraft": "Nothing added yet. Upload files or add links.",
+    "waitUploads": "Wait for the uploads to finish before delivering.",
+    "summary": "{{files}} file(s) and {{links}} link(s) will be delivered.",
+    "note": "Delivery note (optional)",
+    "noteHelp": "Up to {{max}} characters. The client sees it with the delivery.",
+    "frozenWarning": "You can't remove files after delivery.",
+    "noRounds": "Nothing delivered yet.",
+    "revisionComment": "Revision {{n}} requested",
+    "readOnly": "This is a read-only view: you can see your rounds and the history, but you can't change this service.",
+    "roundStatus": {
+      "delivered": "Delivered, waiting for review",
+      "accepted": "Accepted by the client",
+      "revisionRequested": "Changes requested"
+    },
+    "questions": {
+      "title": "Questions to the client",
+      "asked": "Asked {{date}}",
+      "answered": "Client's answer {{date}}",
+      "noAnswer": "No answer yet."
+    },
+    "ask": {
+      "action": "Ask the client",
+      "title": "Ask the client",
+      "question": "Your question",
+      "help": "Up to {{max}} characters. The status changes to Awaiting client until they reply.",
+      "send": "Send question",
+      "done": "Question sent. Waiting for the client's reply."
+    },
+    "design": {
+      "draftTitle": "Draft: delivery {{n}}",
+      "draftHelp": "Add the design files and links for this round, then deliver it to the client.",
+      "upload": "Upload files",
+      "deliverAction": "Deliver",
+      "deliverTitle": "Deliver round {{n}}?",
+      "deliverConfirm": "Deliver",
+      "roundsTitle": "Deliveries",
+      "roundName": "Delivery {{n}}",
+      "delivered": "Delivered. Waiting for the client's review."
+    },
+    "impl": {
+      "draftTitle": "Site hand-over (draft {{n}})",
+      "draftHelp": "Add the hand-over photos and documents, then submit the site hand-over to the client.",
+      "upload": "Upload photos and documents",
+      "deliverAction": "Submit site hand-over",
+      "deliverTitle": "Submit site hand-over {{n}}?",
+      "deliverConfirm": "Submit hand-over",
+      "roundsTitle": "Site hand-over",
+      "roundName": "Hand-over {{n}}",
+      "delivered": "Site hand-over submitted. Waiting for the client's review."
+    }
+  }
+}

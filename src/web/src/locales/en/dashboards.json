@@ -1,0 +1,76 @@
+{
+  "dash": {
+    "viewAll": "View all",
+    "none": "Nothing here.",
+    "unreadMessages": "Unread chat messages",
+    "admin": {
+      "submittedWaiting": "Waiting for assignment",
+      "offers48": "Offers waiting over 48 h",
+      "revisionLimit": "Revision limit reached",
+      "inactiveClients": "Clients not answering (72 h+)",
+      "onHold": "On hold",
+      "handover": "Hand-overs awaiting the client",
+      "byStatus": "Services by status",
+      "queue": "Assignment queue (oldest first)",
+      "queueEmpty": "The queue is empty.",
+      "workload": "Freelancer workload",
+      "workloadHint": "Active freelancers, most active work first (up to 200).",
+      "freelancer": "Freelancer",
+      "roles": "Work roles",
+      "active": "Active",
+      "pending": "Offers",
+      "rating": "Rating",
+      "sections": "Sections"
+    },
+    "freelancer": {
+      "offers": "Offers to answer",
+      "active": "Active work",
+      "waiting": "Waiting for the client",
+      "completed": "Completed",
+      "completedMonth": "Completed this month",
+      "needsAction": "Needs my action",
+      "noOffers": "No offers waiting."
+    },
+    "client": {
+      "activeProjects": "Active projects",
+      "inProgress": "Services in progress",
+      "awaitingMe": "Waiting for my answer",
+      "completed": "Completed services",
+      "byStatus": "My projects",
+      "needsAction": "Needs my action",
+      "nothingToDo": "Nothing needs your action now.",
+      "drafts": "Drafts",
+      "steps": "{{done}} of {{total}} steps",
+      "toRate": "Waiting for your rating"
+    }
+  },
+  "filters": {
+    "label": "Filters",
+    "any": "Any",
+    "type": "Type",
+    "design": "Design",
+    "implementation": "Implementation",
+    "service": "Service",
+    "city": "City",
+    "freelancer": "Freelancer",
+    "updatedFrom": "Updated from",
+    "updatedTo": "Updated to",
+    "unread": "Unread chats only",
+    "revisionLimit": "Revision limit reached",
+    "clear": "Clear filters",
+    "removeStatus": "Remove"
+  },
+  "search": {
+    "label": "Platform search",
+    "placeholder": "Search the platform…",
+    "go": "Go to results",
+    "title": "Platform search",
+    "hint": "Search by reference, project title, client or freelancer name (2 characters or more).",
+    "tooShort": "Type at least {{min}} characters.",
+    "none": "No results for \"{{q}}\". Drafts are not searched.",
+    "projects": "Projects",
+    "services": "Services",
+    "clients": "Clients",
+    "freelancers": "Freelancers"
+  }
+}

@@ -1,0 +1,72 @@
+name: masar_client
+description: Masar client app (Flutter, clients only). Interior design and fit-out platform, KSA.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.8.0 <4.0.0"
+  flutter: ">=3.32.0"
+
+# Versions: see docs/architecture/tech-stack.md section 4. Caret pins; pubspec.lock is committed after the first
+# `flutter pub get` (done by the client, no Flutter SDK on the build server). If pub reports a conflict, take the
+# latest compatible version and tell the Tech Lead.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.8.1
+  dio: ^5.8.0
+  flutter_secure_storage: ^9.2.4
+  shared_preferences: ^2.5.3
+  # P3 M5: provider sign-in. google_sign_in 6.x (classic API: GoogleSignIn().signIn()); 7.x has a different API.
+  google_sign_in: ^6.3.0
+  sign_in_with_apple: ^6.1.4
+  crypto: ^3.0.6
+  # P5 M4: onboarding illustrations (variant A) are SVG assets.
+  flutter_svg: ^2.0.17
+  # P5 M4 T2: pick reference photos / plans / client designs to upload (behind FilePickerService).
+  file_picker: ^8.3.7
+  # P6 M4: open delivered links and signed file URLs in the browser / viewer (behind LinkOpener).
+  url_launcher: ^6.3.1
+  # P7 M5: live chat and the unread counters over SignalR (`/hubs/realtime`), behind RealtimeClient.
+  signalr_netcore: ^1.4.1
+  # P7 M5: push through FCM (APNs on iOS). Only initialised when PUSH_ENABLED=true; no Firebase config files are
+  # committed (README "Push notifications").
+  firebase_core: ^3.13.0
+  firebase_messaging: ^15.2.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  mocktail: ^1.0.4
+
+flutter:
+  uses-material-design: true
+  generate: false # no gen-l10n: localization is hand-written (lib/core/l10n)
+  assets:
+    - assets/onboarding/
+  # Fonts (P3 M5): the theme already lists 'IBM Plex Sans Arabic' and 'IBM Plex Sans' as fallbacks
+  # (lib/core/theme/app_theme.dart). The TTF files are NOT in the repo yet: this task could not copy binary files, and
+  # src/web ships the fonts only as .woff/.woff2 (npm @fontsource), which Flutter cannot load on iOS/Android.
+  # Steps: assets/fonts/README.md. Once the six TTF files exist, uncomment the block below (a missing asset
+  # breaks `flutter pub get`/build, so it stays commented until then).
+  #
+  # fonts:
+  #   - family: IBM Plex Sans Arabic
+  #     fonts:
+  #       - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+  #       - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+  #         weight: 500
+  #       - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+  #         weight: 600
+  #   - family: IBM Plex Sans
+  #     fonts:
+  #       - asset: assets/fonts/IBMPlexSans-Regular.ttf
+  #       - asset: assets/fonts/IBMPlexSans-Medium.ttf
+  #         weight: 500
+  #       - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+  #         weight: 600

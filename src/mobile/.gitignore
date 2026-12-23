@@ -1,0 +1,82 @@
+# =============================================================================
+# src/mobile/.gitignore: Flutter client app (Android + iOS)
+# OWNER: Tech Lead / Architect. Ask the Tech Lead for changes (git.md §7).
+# Secrets, IDE folders and OS files are covered by the root .gitignore.
+# pubspec.lock IS committed (it is an application).
+# =============================================================================
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+*.g.dart.tmp
+.metadata.local
+doc/api/
+# Local env/config for --dart-define-from-file (only *.example.json committed)
+env/*.json
+!env/*.example.json
+
+# Android
+android/.gradle/
+android/captures/
+android/gradlew
+android/gradlew.bat
+android/gradle/wrapper/gradle-wrapper.jar
+android/local.properties
+android/key.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/app/google-services.json
+android/**/GeneratedPluginRegistrant.java
+android/**/GeneratedPluginRegistrant.kt
+*.jks
+*.keystore
+*.apk
+*.aab
+*.ap_
+.cxx/
+.externalNativeBuild/
+
+# iOS / Xcode
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/App.framework
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Flutter/ephemeral/
+ios/Flutter/app.flx
+ios/Flutter/app.zip
+ios/Flutter/flutter_assets/
+ios/Flutter/flutter_export_environment.sh
+ios/Runner/GeneratedPluginRegistrant.*
+ios/Runner/GoogleService-Info.plist
+ios/ServiceDefinitions.json
+ios/build/
+**/xcuserdata/
+**/DerivedData/
+*.xcworkspace/xcuserdata/
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.pbxuser
+!default.pbxuser
+*.ipa
+*.dSYM.zip
+*.dSYM/
+*.mobileprovision
+*.p8
+*.p12
+
+# Fastlane (store builds are prepared only; the client uploads)
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output/
+fastlane/*.env

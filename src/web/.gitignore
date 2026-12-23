@@ -1,0 +1,48 @@
+# =============================================================================
+# src/web/.gitignore: React 19 + TypeScript + Vite web app (all roles)
+# OWNER: Tech Lead / Architect. Ask the Tech Lead for changes (git.md §7).
+# Secrets, IDE folders and OS files are covered by the root .gitignore.
+# =============================================================================
+
+# Dependencies (package-lock.json IS committed)
+node_modules/
+.pnp
+.pnp.js
+.yarn/*
+!.yarn/releases
+!.yarn/plugins
+
+# Build output
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+.vite/
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+.turbo/
+
+# Environment files (Vite loads .env*; only .env.example is committed)
+.env
+.env.*
+!.env.example
+
+# Tests and reports
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+.vitest/
+storybook-static/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Generated API client (regenerated from OpenAPI by scripts/generate-clients)
+src/api/generated/.cache/

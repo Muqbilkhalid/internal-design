@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Persistence\Platform.Persistence.csproj" />
+    <ProjectReference Include="..\Platform.Modules.Workflow\Platform.Modules.Workflow.csproj" />
+    <ProjectReference Include="..\Platform.Modules.Projects\Platform.Modules.Projects.csproj" />
+    <ProjectReference Include="..\Platform.Modules.Identity\Platform.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Platform.Modules.Files\Platform.Modules.Files.csproj" />
+    <ProjectReference Include="..\Platform.Modules.Assignments\Platform.Modules.Assignments.csproj" />
+  </ItemGroup>
+
+</Project>

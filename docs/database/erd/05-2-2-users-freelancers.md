@@ -207,7 +207,7 @@ change `projects.updated_at` (the inactivity clock) or `xmin`.
 | reference | varchar(24) | NN | | `PRJ-2026-000123-S02` |
 | catalog_service_id | uuid | NN | | FK catalog_services RESTRICT |
 | service_type | text | NN | | Snapshot of `catalog_services.service_type` (immutable once used, FR-19). `CHECK IN ('DESIGN','IMPLEMENTATION')` |
-| status | text | NN | 'DRAFT' | `CHECK IN ('DRAFT','WAITING_FOR_DESIGN','SUBMITTED','PENDING_ACCEPTANCE','PENDING_CLIENT_APPROVAL','IN_PROGRESS','AWAITING_CLIENT','DELIVERED','REVISION','ON_HOLD','COMPLETED','CANCELLED')`. `DRAFT` = project not submitted yet (not an SRS state, no history row) **[TL?]** |
+| status | text | NN | 'DRAFT' | `CHECK IN ('DRAFT','WAITING_FOR_DESIGN','SUBMITTED','PENDING_ACCEPTANCE','PENDING_CLIENT_APPROVAL','IN_PROGRESS','AWAITING_CLIENT','DELIVERED','REVISION','ON_HOLD','COMPLETED','CANCELLED')`. `DRAFT` = SRS v1.0 status for a service of a draft project; no history row; first history row is T-01/T-02 with `from_status` NULL; never committed for a service of an ACTIVE project (settled: architecture §11.6, 2026-12-18) |
 | resume_status | text | null | | State to return to after ON_HOLD (T-18). `CHECK IN ('IN_PROGRESS','AWAITING_CLIENT','DELIVERED','REVISION')` |
 | awaiting_return_status | text | null | | State to return to after AWAITING_CLIENT (T-12). `CHECK IN ('IN_PROGRESS','REVISION')`. Needed because a service can go AWAITING_CLIENT → ON_HOLD → AWAITING_CLIENT → back (see §6 P-1) |
 | status_changed_at | timestamptz | NN | now() | Queue order, reminders, dashboards |

@@ -1,0 +1,99 @@
+{
+  "freelancerNav": {
+    "label": "Freelancer menu",
+    "home": "Home",
+    "offers": "Offers",
+    "work": "My work",
+    "projects": "Projects"
+  },
+  "freelancer": {
+    "close": "Close",
+    "reloaded": "The page was refreshed.",
+    "col": {
+      "project": "Project",
+      "city": "City",
+      "service": "Service",
+      "offered": "Offered",
+      "status": "Status",
+      "revisions": "Revisions",
+      "updated": "Updated"
+    },
+    "offers": {
+      "title": "Offers",
+      "empty": "No offers right now. The platform team will send you work that matches your services.",
+      "waiting": "Waiting over 48 hours",
+      "view": "View"
+    },
+    "brief": {
+      "title": "Project brief",
+      "download": "Download",
+      "openLink": "Open link",
+      "addressHidden": "Shown after you accept",
+      "expected": "Expected completion"
+    },
+    "offer": {
+      "handoverInfo": "Hand-over offer: you designed this project. If you accept, the client is asked to approve you before work starts.",
+      "clientNote": "Client's note on the service",
+      "question": "Do you accept this offer?",
+      "offeredAgo": "Offered to you {{age}} ago",
+      "waitingClient": "Waiting for the client's approval.",
+      "answered": "You have already answered this offer.",
+      "gone": "This offer is no longer available.",
+      "backToList": "Back to offers"
+    },
+    "accept": {
+      "action": "Accept offer",
+      "title": "Accept this offer?",
+      "titleHandover": "Accept the implementation?",
+      "lead": "Start working on this service?",
+      "leadHandover": "The client will be asked to approve you before work starts.",
+      "confirm": "Accept",
+      "done": "Offer accepted. You can start working.",
+      "doneHandover": "Accepted. Waiting for the client's approval."
+    },
+    "decline": {
+      "action": "Decline",
+      "title": "Decline this offer?",
+      "reason": "Reason for declining",
+      "reasonHelp": "10 to 1,000 characters. The platform team will see your reason; the client never does.",
+      "confirm": "Decline",
+      "done": "You declined the offer."
+    },
+    "work": {
+      "title": "My work",
+      "open": "Open",
+      "tabs": {
+        "active": "Active",
+        "onHold": "On hold",
+        "completed": "Completed",
+        "past": "Past"
+      },
+      "empty": {
+        "active": "No active work yet. Accepted offers appear here.",
+        "onHold": "Nothing is on hold.",
+        "completed": "No completed work yet.",
+        "past": "No past work yet. Completed, cancelled and reassigned services appear here."
+      },
+      "timeline": "Timeline",
+      "project": "Project",
+      "viewBrief": "View project brief",
+      "note": {
+        "waitingClient": "Waiting for the client's approval before work starts.",
+        "awaitingClient": "Waiting for the client's reply to your question.",
+        "delivered": "Waiting for the client's review.",
+        "onHold": "The platform team put this service on hold.",
+        "completed": "This service is completed."
+      }
+    },
+    "projects": {
+      "title": "Projects",
+      "empty": "No projects yet. Projects appear here once you are offered a service.",
+      "myServices": "My services in this project",
+      "tabs": {
+        "current": "Current",
+        "past": "Past"
+      },
+      "emptyPast": "No past projects yet."
+    }
+  }
+}

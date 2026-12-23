@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM-01 Onboarding · Masar mobile mockup</title>
+<style>
+:root{--cv:#FAF8F5;--sf:#fff;--sb:#F3F0EB;--sel:#E2F0EE;--tx:#1C1A17;--t2:#5C564E;--t3:#78716A;--pri:#1F5F5B;--acc:#B4532A;--bd:#E4DFD7;--bs:#8C857C;--cta:var(--acc)}
+body.cta-pri{--cta:var(--pri)}
+*{box-sizing:border-box}html{font-family:"IBM Plex Sans Arabic","IBM Plex Sans","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7}
+html[lang=en]{font-family:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;line-height:1.5}
+body{margin:0;background:#D9D4CB;color:var(--tx);font-size:15px;display:flex;justify-content:center;align-items:flex-start;gap:32px;flex-wrap:wrap;padding:24px 16px 90px}[hidden]{display:none!important}
+.phone{width:390px;height:844px;background:var(--cv);border-radius:44px;border:10px solid #1C1A17;overflow:hidden;position:relative;display:flex;flex-direction:column;flex:none}
+.sbar{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:600;flex:none}
+.top{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 0;flex:none}
+.skip{min-height:48px;min-width:48px;padding:0 12px;border:0;background:none;color:var(--pri);font:inherit;font-weight:600;cursor:pointer;border-radius:8px}
+.seg{display:flex;border:1px solid var(--bs);border-radius:999px;overflow:hidden;direction:ltr}
+.seg button{min-height:44px;min-width:72px;padding:0 14px;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;color:var(--tx)}
+.seg button.on{background:var(--sel);color:var(--pri);font-weight:600}
+.view{flex:1;overflow:hidden;position:relative;touch-action:pan-y;cursor:grab;user-select:none}
+.track{display:flex;height:100%;transition:transform .25s ease-out}.track.drag{transition:none}
+.slide{flex:0 0 100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 32px}
+.art{width:220px;height:220px;position:relative;margin-bottom:32px}
+.art svg{width:100%;height:100%;display:block}
+h1{font-size:24px;margin:0 0 12px;line-height:1.4}.slide p{color:var(--t2);font-size:16px;margin:0}
+.dots{display:flex;justify-content:center;gap:8px;padding:8px 0 4px;flex:none}
+.dots i{height:8px;width:8px;border-radius:8px;background:var(--bd);transition:all .2s}.dots i.on{width:24px;background:var(--pri)}
+.foot{padding:16px 24px 28px;display:flex;flex-direction:column;gap:8px;flex:none;min-height:140px;justify-content:flex-end}
+.btn{display:flex;align-items:center;justify-content:center;height:52px;min-height:48px;border-radius:8px;background:var(--cta);color:#fff;font-weight:600;width:100%;border:0;font:inherit;font-weight:600;cursor:pointer}
+.btn.txt{background:none;color:var(--pri);height:48px}
+.draft{position:absolute;top:50px;inset-inline:0;text-align:center;pointer-events:none;z-index:2}
+.draft span{background:#FCF1DC;color:#7A4A05;font-size:11px;padding:2px 10px;border-radius:999px}
+.notes{width:420px;max-width:100%;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:20px;font-size:14px;line-height:1.6}
+.notes h2{font-size:16px;margin:0 0 8px}.notes h3{font-size:14px;margin:16px 0 4px}.notes ul{margin:0;padding-inline-start:20px}.notes code{background:var(--sb);padding:0 4px;border-radius:4px;font-size:13px;direction:ltr;unicode-bidi:isolate}
+.notes table{border-collapse:collapse;width:100%;font-size:13px}.notes td,.notes th{border-top:1px solid var(--bd);padding:4px 6px;text-align:start;vertical-align:top}
+.dock{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9;background:#1C1A17;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font-size:13px;white-space:nowrap;max-width:98vw;overflow-x:auto}
+.dock button{background:#3A3631;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer;min-height:32px}.dock button.on{background:#fff;color:#1C1A17}
+.sep{width:1px;height:20px;background:#555}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<!-- khatam: 8-point star outline (two squares, one rotated 45°) -->
+<symbol id="khatam" viewBox="-50 -50 100 100"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="-32" y="-32" width="64" height="64"/><rect x="-32" y="-32" width="64" height="64" transform="rotate(45)"/></g></symbol>
+</defs></svg>
+
+<div class="phone" id="phone">
+ <div class="sbar"><span style="direction:ltr">9:41</span><span>●●●</span></div>
+ <div class="draft"><span data-en="Draft texts – not approved">نصوص مسودة – غير معتمدة</span></div>
+ <div class="top">
+  <button class="skip" id="skip" data-en="Skip">تخطّي</button>
+  <div class="seg" role="group" aria-label="Language"><button id="bar" onclick="setLang('ar')">العربية</button><button id="ben" onclick="setLang('en')">English</button></div>
+ </div>
+
+ <div class="view" id="view"><div class="track" id="track">
+
+  <!-- Slide 1: describe your project (floor plan + pencil) -->
+  <section class="slide"><div class="art"><svg viewBox="0 0 220 220" aria-hidden="true">
+    <circle cx="110" cy="110" r="104" fill="#E2F0EE"/>
+    <g style="color:#1F5F5B;opacity:.35"><use href="#khatam" x="10" y="10" width="200" height="200"/></g>
+    <rect x="62" y="68" width="96" height="84" rx="6" fill="#fff" stroke="#1F5F5B" stroke-width="3"/>
+    <path d="M62 108h44M106 68v40M106 128v24M130 108h28" stroke="#1F5F5B" stroke-width="3" fill="none"/>
+    <circle cx="132" cy="88" r="5" fill="#1F5F5B"/>
+    <g transform="translate(150 132) rotate(40)"><rect x="-6" y="-34" width="12" height="52" rx="2" fill="#B4532A"/><path d="M-6 18h12l-6 12z" fill="#1C1A17"/></g>
+   </svg></div>
+   <h1 data-t="s1t"></h1><p data-t="s1b"></p></section>
+
+  <!-- Slide 2: match with a professional (two people + link) -->
+  <section class="slide"><div class="art"><svg viewBox="0 0 220 220" aria-hidden="true">
+    <circle cx="110" cy="110" r="104" fill="#E2F0EE"/>
+    <g style="color:#1F5F5B;opacity:.35"><use href="#khatam" x="10" y="10" width="200" height="200"/></g>
+    <g fill="#fff" stroke="#1F5F5B" stroke-width="3"><circle cx="72" cy="92" r="16"/><path d="M44 148a28 28 0 0 1 56 0z"/><circle cx="148" cy="92" r="16"/><path d="M120 148a28 28 0 0 1 56 0z"/></g>
+    <path d="M92 118h36" stroke="#B4532A" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/>
+    <circle cx="110" cy="118" r="11" fill="#B4532A"/><path d="m104.5 118 4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+   </svg></div>
+   <h1 data-t="s2t"></h1><p data-t="s2b"></p></section>
+
+  <!-- Slide 3: track design to hand-over (3-step timeline) -->
+  <section class="slide"><div class="art"><svg viewBox="0 0 220 220" aria-hidden="true">
+    <circle cx="110" cy="110" r="104" fill="#E2F0EE"/>
+    <g style="color:#1F5F5B;opacity:.35"><use href="#khatam" x="10" y="10" width="200" height="200"/></g>
+    <path d="M58 110h104" stroke="#1F5F5B" stroke-width="3"/>
+    <g fill="#fff" stroke="#1F5F5B" stroke-width="3"><circle cx="58" cy="110" r="14"/><circle cx="110" cy="110" r="14"/></g>
+    <path d="m52 110 4 4 7-8M104 110l4 4 7-8" stroke="#1F5F5B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="162" cy="110" r="18" fill="#B4532A"/><path d="M152 111l7 7 11-14" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="70" y="146" width="80" height="10" rx="5" fill="#1F5F5B" opacity=".25"/><rect x="70" y="146" width="52" height="10" rx="5" fill="#1F5F5B"/>
+   </svg></div>
+   <h1 data-t="s3t"></h1><p data-t="s3b"></p></section>
+ </div></div>
+
+ <div class="dots" id="dots" role="img"><i></i><i></i><i></i></div>
+ <div class="foot">
+  <button class="btn" id="primary"></button>
+  <button class="btn txt" id="signin" data-t="signin"></button>
+ </div>
+</div>
+
+<aside class="notes" id="notes">
+ <h2>CM-01 · notes <span class="xs" style="font-weight:400;color:var(--t3)">(EN)</span></h2>
+ <p>Mockup of first-launch onboarding. Drag/swipe the slides or use Next/dots. Dock: language, last-slide variant, CTA colour. All AR/EN texts are <b>drafts</b> until the client approves the label table.</p>
+ <h3>Texts vs Flutter (<code>onboarding_strings.dart</code>)</h3>
+ <ul>
+  <li>Slide titles/bodies, Next, Start, Skip, language label: <b>identical</b> to Flutter (copied).</li>
+  <li><b>New in variant A only</b>: “Create account / إنشاء حساب”, “Sign in / تسجيل الدخول” (not in Flutter yet).</li>
+  <li>Wireframe says “Sign in (text)” + “Create account” and Skip; Flutter has one Next/Start button and no account buttons.</li>
+  <li>Slide 3 title: wireframe “Track design to hand-over” = Flutter. Slide 2 AR “نختار لك المختص المناسب” is fine; “يعيّن فريقنا…” body mentions freelancer designer/implementer.</li>
+ </ul>
+ <h3>Layout vs Flutter</h3>
+ <ul>
+  <li>Same: Skip at start side, language switch (AR/EN segmented) at end side, dot indicator (active = 24 px pill), 48 px touch targets, PageView follows reading direction.</li>
+  <li>Different: Flutter uses a 120 px Material icon in a circle; the mockup uses a 220 px illustration with the khatam outline (allowed on splash/empty states, design-system §1; onboarding is a proposal to confirm) — Flutter keeps the icons until chosen.</li>
+  <li>CTA: Flutter uses primary teal (<code>actionPrimary</code>); the mockup defaults to accent <code>#B4532A</code> (white text ≈ 5.4:1), switchable in the dock.</li>
+  <li>Assumption: in variant A the last slide hides Skip (the choice is Create account or Sign in).</li>
+ </ul>
+ <h3>If variant A is chosen (B2 work, not now)</h3>
+ <ul>
+  <li><code>onboarding_page.dart</code>: on the last slide replace Start by [Create account] (→ sign-up route) + text [Sign in] (→ sign-in route); both call <code>complete()</code> first; hide Skip on the last slide.</li>
+  <li>Add 2 keys (AR+EN) to <code>onboarding_strings.dart</code>; update widget tests (<code>onboarding-start</code> key) and parity test.</li>
+  <li>Check router: a sign-up route that skips the sign-in screen must exist (AU-02).</li>
+  <li>Optional: swap placeholder icons for the SVG illustrations (bundle as <code>flutter_svg</code> assets).</li>
+ </ul>
+</aside>
+
+<div class="dock"><span data-en="Mockup:">نموذج:</span>
+ <button id="vA" onclick="setVar('A')" data-en="Variant A">نسخة أ</button>
+ <button id="vB" onclick="setVar('B')" data-en="Variant B">نسخة ب</button>
+ <span class="sep"></span>
+ <button id="cA" onclick="setCta('acc')" data-en="Accent CTA">زر بلون التمييز</button>
+ <button id="cP" onclick="setCta('pri')" data-en="Primary CTA">زر بلون أساسي</button>
+ <span class="sep"></span>
+ <button id="lang" onclick="setLang(document.documentElement.lang=='ar'?'en':'ar')">English</button></div>
+
+<script>
+var T={ar:{s1t:'صِف مشروعك',s1b:'أضف العقار والمساحات والميزانية والأنماط التي تفضّلها، واطلب الخدمات التي تحتاجها.',s2t:'نختار لك المختص المناسب',s2b:'يعيّن فريقنا لكل خدمة مصممًا أو منفّذًا مستقلًا مناسبًا لمشروعك.',s3t:'تابع التصميم حتى التسليم',s3b:'استلم الأعمال وراجعها واعتمدها، وتابع كل مرحلة حتى اكتمال المشروع.',signin:'تسجيل الدخول',next:'التالي',start:'ابدأ',create:'إنشاء حساب',page:'الصفحة {p} من {n}'},
+en:{s1t:'Describe your project',s1b:'Add the property, spaces, budget and the styles you like, then request the services you need.',s2t:'We match you with a professional',s2b:'Our team assigns a freelance designer or implementer who fits each service of your project.',s3t:'Track design to hand-over',s3b:'Receive the work, review it and approve it, and follow every stage until the project is complete.',signin:'Sign in',next:'Next',start:'Start',create:'Create account',page:'Page {p} of {n}'}};
+var idx=0,variant='A',lang='ar',N=3,track=document.getElementById('track'),view=document.getElementById('view');
+function rtl(){return lang=='ar'}
+function render(){
+ var t=T[lang],last=idx==N-1;
+ document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t[e.dataset.t]});
+ document.querySelectorAll('[data-en]').forEach(function(e){if(e.dataset.ar===undefined)e.dataset.ar=e.textContent;e.textContent=lang=='en'?e.dataset.en:e.dataset.ar});
+ track.style.transform='translateX('+(rtl()?1:-1)*idx*100+'%)';
+ document.querySelectorAll('#dots i').forEach(function(d,i){d.classList.toggle('on',i==idx)});
+ document.getElementById('dots').setAttribute('aria-label',t.page.replace('{p}',idx+1).replace('{n}',N));
+ var p=document.getElementById('primary'),s=document.getElementById('signin');
+ p.textContent=!last?t.next:(variant=='A'?t.create:t.start);
+ s.hidden=!(last&&variant=='A');
+ document.getElementById('skip').hidden=last&&variant=='A';
+ document.getElementById('skip').textContent=lang=='en'?'Skip':'تخطّي';
+ document.getElementById('vA').classList.toggle('on',variant=='A');document.getElementById('vB').classList.toggle('on',variant=='B');
+ document.getElementById('bar').classList.toggle('on',lang=='ar');document.getElementById('ben').classList.toggle('on',lang=='en');
+ document.getElementById('cA').classList.toggle('on',!document.body.classList.contains('cta-pri'));document.getElementById('cP').classList.toggle('on',document.body.classList.contains('cta-pri'));
+ document.getElementById('lang').textContent=lang=='en'?'العربية':'English';
+ document.getElementById('notes').dir='ltr';
+}
+function setLang(l){lang=l;var h=document.documentElement;h.lang=l;h.dir=l=='ar'?'rtl':'ltr';render()}
+function setVar(v){variant=v;idx=N-1;render()}
+function setCta(c){document.body.classList.toggle('cta-pri',c=='pri');render()}
+function go(i){idx=Math.max(0,Math.min(N-1,i));render()}
+document.getElementById('primary').onclick=function(){if(idx<N-1)go(idx+1);else alert(variant=='A'?'→ Sign-up (AU-02)':'→ Sign-in (AU-01)')};
+document.getElementById('signin').onclick=function(){alert('→ Sign-in (AU-01)')};
+document.getElementById('skip').onclick=function(){alert('→ Sign-in (AU-01), onboarding_done = true')};
+document.getElementById('dots').onclick=function(){go((idx+1)%N)};
+// swipe (pointer drag); next = drag toward the start of the reading direction's end
+var x0=null,dx=0;
+view.addEventListener('pointerdown',function(e){x0=e.clientX;dx=0;track.classList.add('drag');view.setPointerCapture(e.pointerId)});
+view.addEventListener('pointermove',function(e){if(x0===null)return;dx=e.clientX-x0;track.style.transform='translateX(calc('+(rtl()?1:-1)*idx*100+'% + '+dx+'px))'});
+function end(){if(x0===null)return;track.classList.remove('drag');var nextDir=rtl()?1:-1;if(Math.abs(dx)>50)go(idx+(dx*nextDir>0?1:-1));else render();x0=null}
+view.addEventListener('pointerup',end);view.addEventListener('pointercancel',end);
+document.addEventListener('keydown',function(e){var n=rtl()?'ArrowLeft':'ArrowRight',p=rtl()?'ArrowRight':'ArrowLeft';if(e.key==n)go(idx+1);if(e.key==p)go(idx-1)});
+var q=new URLSearchParams(location.search);variant=q.get('variant')=='B'?'B':'A';idx=Math.min(N-1,Math.max(0,(+q.get('slide')||1)-1));setLang(q.get('lang')=='en'?'en':'ar');
+</script>
+</body></html>

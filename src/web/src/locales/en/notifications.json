@@ -1,0 +1,31 @@
+{
+  "notifications": {
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {{count}} unread",
+    "title": "Notifications",
+    "preferences": "Preferences",
+    "markAll": "Mark all as read",
+    "markRead": "Mark as read",
+    "filter": "Filter",
+    "all": "All",
+    "unreadOnly": "Unread",
+    "unread": "Unread",
+    "empty": "You have no notifications yet.",
+    "emptyUnread": "No unread notifications.",
+    "loadError": "The notifications could not be loaded.",
+    "loadMore": "Load more",
+    "back": "Back to notifications",
+    "prefsTitle": "Notification preferences",
+    "prefsIntro": "Choose which emails you receive. In-app notifications are always on.",
+    "prefsError": "Your preferences could not be loaded or saved. Try again.",
+    "prefsSaved": "Preferences saved.",
+    "cat": {
+      "CHAT_MESSAGES": "Email for chat messages",
+      "CHAT_MESSAGESHint": "A short summary email when you have unread chat messages.",
+      "REMINDERS": "Email reminders",
+      "REMINDERSHint": "Reminders such as a pending offer or an item waiting for your review.",
+      "WORKFLOW": "Workflow updates",
+      "WORKFLOWHint": "Assignments, deliveries and status changes. These cannot be turned off."
+    }
+  }
+}
