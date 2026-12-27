@@ -406,6 +406,8 @@ public sealed class SignInMethodsApiTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(id, await TrackMeAsync(client, (await JsonOf(response)).GetProperty("accessToken").GetString()!));
         Assert.Equal(1, await CountAsync("select count(*) from app.external_logins where user_id = @u and login_provider = 'GOOGLE'", ("u", id)));
+        // p8 M6 t26: the email-match link is audited
+        Assert.Equal(1, await CountAsync("select count(*) from app.security_events where user_id = @u and event_type = 'LOGIN_LINKED' and outcome = 'SUCCESS' and failure_reason = 'email_match'", ("u", id)));
         // the password still works: nothing was taken from a verified account
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(Base + "login/email", new { email, password = Password })).StatusCode);
     }
@@ -598,7 +600,7 @@ public sealed class SignInMethodsApiTests(ApiFactory factory) : IAsyncLifetime
 
         // the link works once; the new password works
         var reuse = await client.PostAsJsonAsync(Base + "invitations/accept", new { token, password = Password, acceptTerms = true, acceptPrivacy = true, termsVersion = "2026-12", privacyVersion = "2026-12" });
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, reuse.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, reuse.StatusCode);   // UAT-06: invitation_already_used
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(Base + "login/email", new { email, password = Password })).StatusCode);
     }
 
@@ -753,9 +755,84 @@ public sealed class SignInMethodsApiTests(ApiFactory factory) : IAsyncLifetime
         var done = await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken = viaOtp.GetProperty("mfaToken").GetString(), code = factory.LastEmail(email, "admin-mfa")!.Data!["code"] });
         Assert.Equal(["otp", "mfa"], new JsonWebToken((await JsonOf(done)).GetProperty("accessToken").GetString()).GetPayloadValue<string[]>("amr"));
 
-        var viaGoogle = await JsonOf(await client.PostAsJsonAsync(Base + "external/google", GoogleBody(GoogleToken("g-" + Guid.NewGuid().ToString("N"), email), consent: false)));
-        Assert.True(viaGoogle.GetProperty("mfaRequired").GetBoolean());
-        Assert.Equal(2, await CountAsync("select count(*) from app.otp_requests where destination = @e and purpose = 'MFA' and first_factor in ('otp','google')", ("e", email)));
+        // p8 M7 rule 4: admins never sign in with Google/Apple (no link, no challenge)
+        var viaGoogle = await client.PostAsJsonAsync(Base + "external/google", GoogleBody(GoogleToken("g-" + Guid.NewGuid().ToString("N"), email), consent: false));
+        Assert.Equal(HttpStatusCode.Forbidden, viaGoogle.StatusCode);
+        Assert.Equal("external_sign_in_not_allowed", await ErrorCode(viaGoogle));
+        Assert.Equal(1, await CountAsync("select count(*) from app.otp_requests where destination = @e and purpose = 'MFA' and first_factor in ('otp','google')", ("e", email)));
+    }
+
+    [Fact]
+    public async Task P8M7_admins_cannot_sign_in_with_or_link_google_or_apple()
+    {
+        using var client = factory.CreateClient();
+        var (id, email) = await CreateUserAsync("ADMIN");
+
+        var nonce = Guid.NewGuid().ToString("N");
+        var apple = await client.PostAsJsonAsync(Base + "external/apple", new { idToken = AppleToken("a-" + Guid.NewGuid().ToString("N"), nonce, email), nonce, clientType = "mobile" });
+        Assert.Equal(HttpStatusCode.Forbidden, apple.StatusCode);
+        Assert.Equal("external_sign_in_not_allowed", await ErrorCode(apple));
+        Assert.Equal(0, await CountAsync("select count(*) from app.external_logins where user_id = @u", ("u", id)));
+        Assert.Equal(1, await CountAsync("select count(*) from app.security_events where user_id = @u and failure_reason = 'external_not_allowed_admin'", ("u", id)));
+
+        // an identity linked before the rule is refused too
+        var sub = "g-" + Guid.NewGuid().ToString("N");
+        await CountAsync("with i as (insert into app.external_logins (login_provider, provider_key, user_id, provider_email, provider_email_verified, created_at) values ('GOOGLE', @s, @u, null, true, now()) returning 1) select count(*) from i", ("s", sub), ("u", id));
+        var linked = await client.PostAsJsonAsync(Base + "external/google", GoogleBody(GoogleToken(sub), consent: false));
+        Assert.Equal(HttpStatusCode.Forbidden, linked.StatusCode);
+
+        // and the profile cannot add one
+        var (access, _) = await AdminMfaSignInAsync(client, email);
+        var reauth = await JsonOf(await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/reauth", access, new { password = Password })));
+        var link = await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/logins/google", access, new { idToken = GoogleToken("g-" + Guid.NewGuid().ToString("N")) }, reauth.GetProperty("reauthToken").GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, link.StatusCode);
+        Assert.Equal("external_sign_in_not_allowed", await ErrorCode(link));
+    }
+
+    [Fact]
+    public async Task P8M7_a_phone_only_account_is_never_taken_over_by_email()
+    {
+        using var client = factory.CreateClient();
+        var (id, email) = await CreateUserAsync("CLIENT", mobile: NewMobile(), withPassword: false, emailConfirmed: false);
+
+        var response = await client.PostAsJsonAsync(Base + "external/google", GoogleBody(GoogleToken("g-" + Guid.NewGuid().ToString("N"), email)));
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("email_already_registered", await ErrorCode(response));
+        Assert.Equal(0, await CountAsync("select count(*) from app.external_logins where user_id = @u", ("u", id)));
+        Assert.Equal(1, await CountAsync("select count(*) from app.security_events where user_id = @u and failure_reason = 'email_match_not_allowed'", ("u", id)));
+    }
+
+    [Fact]
+    public async Task P8M7_takeover_of_an_unverified_sign_up_is_audited_and_the_owner_is_emailed()
+    {
+        using var client = factory.CreateClient();
+        var (id, email) = await CreateUserAsync("CLIENT", emailConfirmed: false);
+        var before = factory.Emails.Count;
+
+        var response = await client.PostAsJsonAsync(Base + "external/google", GoogleBody(GoogleToken("g-" + Guid.NewGuid().ToString("N"), email), consent: false));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, await CountAsync("select count(*) from app.users where id = @u and email_confirmed and password_hash is null", ("u", id)));
+        Assert.Equal(1, await CountAsync("select count(*) from app.security_events where user_id = @u and event_type = 'PASSWORD_CHANGED' and failure_reason = 'provider_takeover'", ("u", id)));
+        Assert.Equal(1, await CountAsync("select count(*) from app.security_events where user_id = @u and event_type = 'EMAIL_VERIFIED' and failure_reason = 'provider'", ("u", id)));
+        var mail = factory.LastEmail(email, "login-added");
+        Assert.NotNull(mail);
+        Assert.Equal("GOOGLE", mail.Data!["provider"]);
+        Assert.True(factory.Emails.Count > before);
+    }
+
+    [Fact]
+    public async Task P8M7_linking_from_the_profile_emails_the_owner()
+    {
+        using var client = factory.CreateClient();
+        var (_, email) = await CreateUserAsync("CLIENT");
+        var login = await JsonOf(await client.PostAsJsonAsync(Base + "login/email", new { email, password = Password, clientType = "mobile" }));
+        var access = login.GetProperty("accessToken").GetString()!;
+        var reauth = await JsonOf(await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/reauth", access, new { password = Password })));
+        var nonce = Guid.NewGuid().ToString("N");
+        var link = await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/logins/apple", access,
+            new { idToken = AppleToken("a-" + Guid.NewGuid().ToString("N"), nonce, "x" + Guid.NewGuid().ToString("N")[..8] + "@privaterelay.appleid.com", relay: true), nonce }, reauth.GetProperty("reauthToken").GetString()));
+        Assert.Equal(HttpStatusCode.OK, link.StatusCode);
+        Assert.Equal("APPLE", factory.LastEmail(email, "login-added")!.Data!["provider"]);
     }
 
     [Fact]

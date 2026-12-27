@@ -42,9 +42,20 @@ public static class FilesModule
         services.AddSingleton<IFileStorage>(sp =>
         {
             var settings = sp.GetRequiredService<IOptions<StorageOptions>>().Value;
+            if (string.Equals(settings.Provider, "S3", StringComparison.OrdinalIgnoreCase))
+            {
+                var problems = settings.S3.Validate();
+                if (problems.Count > 0)
+                {
+                    throw new InvalidOperationException($"Storage:Provider=S3 but the S3 settings are invalid: {string.Join("; ", problems)}.");
+                }
+
+                return new S3FileStorage(settings.S3.CreateClient(), settings.S3, sp.GetService<Microsoft.Extensions.Logging.ILogger<S3FileStorage>>());
+            }
+
             if (!string.Equals(settings.Provider, "Local", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"Storage:Provider '{settings.Provider}' is not supported yet (Local).");
+                throw new InvalidOperationException($"Storage:Provider '{settings.Provider}' is not supported (Local | S3).");
             }
 
             var environment = sp.GetRequiredService<IHostEnvironment>();

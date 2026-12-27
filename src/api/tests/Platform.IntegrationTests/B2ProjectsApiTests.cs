@@ -273,7 +273,7 @@ public sealed class B2ProjectsApiTests(ApiFactory factory) : IAsyncLifetime
         // signed link works without a token and is refused when tampered with
         var link = (await J(await client.GetAsync($"/api/v1/files/{fileId}/url"))).GetProperty("url").GetString()!;
         Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync(link)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync(link[..^2] + "00")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync(link[..^1] + (link[^1] == '0' ? '1' : '0'))).StatusCode);   // always changes the last character (a fixed "00" suffix matched the real signature 1 time in 256)
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync($"/api/v1/files/{fileId}/content")).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/v1/projects/{id}/references/{(await J(reference)).GetProperty("id").GetString()}")).StatusCode);

@@ -42,6 +42,36 @@ const reg = await fetch(`${base}/api/v1/auth/register/email`, {
 });
 console.log(`POST /api/v1/auth/register/email ${clientEmail} -> ${reg.status}`);
 if (reg.status !== 201) await setPassword(clientEmail, clientPassword); // already registered: reset its password
+await ensureVerified(clientEmail, clientPassword, Date.now() - 5000);
+
+// p8 M7: an email sign-up can't sign in before its 6-digit code is verified. The code is read from the dev outbox
+// (%LOCALAPPDATA%\Platform\dev-outbox\email, dev/staging only); it is never printed.
+async function ensureVerified(email, password, since) {
+  const post = (path, body) => fetch(`${base}/api/v1/auth/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const probe = await post('login/email', { email, password, clientType: 'mobile' });
+  if (probe.status !== 403) return;
+  if (reg.status !== 201) await post('verify-email/resend', { email });
+  const { readdirSync, readFileSync, statSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = join(process.env.LOCALAPPDATA ?? '', 'Platform', 'dev-outbox', 'email');
+  for (let i = 0; i < 40; i++) {
+    const files = readdirSync(dir).filter((f) => f.endsWith(`-${email}.json`))
+      .map((f) => join(dir, f)).filter((f) => statSync(f).mtimeMs >= since).sort().reverse();
+    for (const f of files) {
+      const m = JSON.parse(readFileSync(f, 'utf8'));
+      if (m.Template === 'email-verification') {
+        const v = await post('verify-email', { email, code: m.Data.code });
+        console.log(`POST /api/v1/auth/verify-email ${email} -> ${v.status}`);
+        return;
+      }
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  console.log(`no verification email for ${email} in the dev outbox`);
+  process.exit(1);
+}
 
 const t = spawnSync('npx', ['vitest', 'run', 'src/test/live-signin.test.tsx', '--reporter=verbose'], {
   cwd: webDir,

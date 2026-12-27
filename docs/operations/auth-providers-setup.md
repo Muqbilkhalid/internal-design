@@ -5,7 +5,7 @@ Status: B1 M1 (2026-12-19). The platform already contains the code. Until you fi
 sign-in answer "token not valid"** (empty client ids) and SMS/email codes are written to a development log instead of
 being sent. Nothing here needs a secret to be stored in the repository.
 
-> **To confirm:** the app id `sa.masar.masar_client` (Android package and iOS bundle id) is the working name from the
+> **To confirm:** the app id `sa.masar.client` (Android package and iOS bundle id) is the working name from the
 > Flutter shell. Decide the final id **before** you create the projects: it cannot be changed afterwards in the stores.
 
 ## 1. How the platform checks a Google/Apple sign-in
@@ -30,8 +30,8 @@ configure in section 4. The API stores no Google/Apple password and needs **no c
    | Type | Needed values | Used by |
    |---|---|---|
    | Web application | Authorized JavaScript origins: the web app origins (`https://<domain>`, and `http://localhost:5180` for development). No redirect needed for the one-tap / button flow | Web app |
-   | Android | Package name `sa.masar.masar_client` (to confirm) and the **SHA-1** fingerprint of the signing key (below) | Flutter Android |
-   | iOS | Bundle id `sa.masar.masar_client` (to confirm), Apple team id | Flutter iOS |
+   | Android | Package name `sa.masar.client` (confirmed 2026-12-23) and the **SHA-1** fingerprint of the signing key (below) | Flutter Android |
+   | iOS | Bundle id `sa.masar.client` (confirmed 2026-12-23), Apple team id | Flutter iOS |
 
    Firebase creates some of these when you register the apps (Project settings → *Your apps* → add Android / iOS / Web).
 5. **SHA-1 / SHA-256 of the Android signing key.** Register **each** key that signs the app:
@@ -51,7 +51,7 @@ Needs a paid Apple Developer Program account (owner: the client). Sign in with A
 because the app offers Google sign-in (NFR-16).
 
 1. <https://developer.apple.com/account> → **Certificates, Identifiers & Profiles → Identifiers → App IDs →** create or open
-   the App ID with bundle id `sa.masar.masar_client` (to confirm) → enable the capability **Sign in with Apple**.
+   the App ID with bundle id `sa.masar.client` (confirmed 2026-12-23) → enable the capability **Sign in with Apple**.
 2. Same screen, **Identifiers → Services IDs → +**: create a Services ID (for example `sa.masar.web`). This is the
    **web client id**. Enable *Sign in with Apple* → *Configure*: primary App ID = the one above;
    **Domains and subdomains** = the web domain (no scheme, no path); **Return URLs** = the web page that completes the
@@ -76,7 +76,7 @@ Client ids are not secrets, but they are configuration of the environment, so th
 | `ExternalAuth:GoogleClientIds:1` | Android OAuth client id | |
 | `ExternalAuth:GoogleClientIds:2` | iOS OAuth client id | |
 | `ExternalAuth:AppleClientIds:0` | Services ID (web), for example `sa.masar.web` | accepted `aud` of Apple tokens |
-| `ExternalAuth:AppleClientIds:1` | iOS bundle id `sa.masar.masar_client` (to confirm) | the native iOS token has the bundle id as `aud` |
+| `ExternalAuth:AppleClientIds:1` | iOS bundle id `sa.masar.client` (confirmed 2026-12-23) | the native iOS token has the bundle id as `aud` |
 | `ExternalAuth:GoogleJwksUrl`, `ExternalAuth:AppleJwksUrl` | defaults are the providers' public key URLs | change only for tests |
 | `ExternalAuth:JwksCacheMinutes`, `ExternalAuth:ClockSkewSeconds` | 360 / 60 | optional |
 
@@ -87,7 +87,7 @@ dotnet user-secrets set "ExternalAuth:GoogleClientIds:0" "<web client id>"
 dotnet user-secrets set "ExternalAuth:GoogleClientIds:1" "<android client id>"
 dotnet user-secrets set "ExternalAuth:GoogleClientIds:2" "<ios client id>"
 dotnet user-secrets set "ExternalAuth:AppleClientIds:0" "<services id>"
-dotnet user-secrets set "ExternalAuth:AppleClientIds:1" "sa.masar.masar_client"
+dotnet user-secrets set "ExternalAuth:AppleClientIds:1" "sa.masar.client"
 ```
 
 Staging/production (environment variables; double underscore = colon):
@@ -127,7 +127,7 @@ sender id must be registered with the operators; allow some weeks. Arabic SMS mu
 
 ## 7. Checklist for the client
 
-- [ ] Final app id decided (`sa.masar.masar_client` to confirm)
+- [x] Final app id decided: `sa.masar.client` (client, 2026-12-23)
 - [ ] Firebase/Google Cloud project, consent screen published
 - [ ] Web, Android and iOS OAuth client ids created; SHA-1/SHA-256 registered (debug, release, Play App Signing)
 - [ ] Apple App ID with *Sign in with Apple*, Services ID with domain and return URL, Team ID noted

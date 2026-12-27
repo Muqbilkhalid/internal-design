@@ -41,6 +41,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.UseSetting("RateLimiting:AuthPerIpPerWindow", "100000");
         builder.UseSetting("RateLimiting:AuthPerIdentifierPerWindow", "100000");
+        builder.UseSetting("RateLimiting:WritePerUserPerWindow", "100000");
+        builder.UseSetting("RateLimiting:ChatPerUserPerWindow", "100000");
+        builder.UseSetting("RateLimiting:UploadPerUserPerWindow", "100000");
+        builder.UseSetting("RateLimiting:SearchPerUserPerWindow", "100000");
         builder.UseSetting("Notifications:WorkerEnabled", "false");   // the notification tests run the dispatcher themselves
         builder.UseSetting("ExternalAuth:GoogleClientIds:0", GoogleWebClientId);
         builder.UseSetting("ExternalAuth:GoogleClientIds:1", GoogleIosClientId);

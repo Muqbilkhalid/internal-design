@@ -46,7 +46,7 @@ class _ShellScaffoldState extends ConsumerState<ShellScaffold> {
     final auth = ref.read(authControllerProvider);
     if (auth is! AuthSignedIn) return;
     final link = await ref.read(pendingLinkStoreProvider).take(auth.me.id, now: DateTime.now());
-    if (link != null && mounted) context.push(routeForDeepLink(link));
+    if (link != null && mounted) unawaited(context.push(routeForDeepLink(link)));
   }
 
   @override

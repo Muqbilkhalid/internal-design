@@ -96,12 +96,12 @@ test.describe('admin freelancers', { tag: '@group5' }, () => {
       await button(page, lng, 'admin.freelancers.createAndInvite').click();
     };
     await fill(client.email, qaMobile());
-    await expect(page.getByText(tr(lng, 'errors.email_already_registered')).first()).toBeVisible();
+    await expect(page.getByText(tr(lng, 'errors.admin_email_already_registered')).first()).toBeVisible();
     await expect(page.getByLabel(tr(lng, 'auth.fullName'), { exact: true })).toHaveValue('QA P3M7 w33'); // data kept
     await fill(qaEmail('w33-new'), existing.mobile!);
     await expect(page.getByText(tr(lng, 'errors.mobile_already_registered')).first()).toBeVisible();
     await fill(existing.email, qaMobile());
-    await expect(page.getByText(tr(lng, 'errors.email_already_registered')).first()).toBeVisible();
+    await expect(page.getByText(tr(lng, 'errors.admin_email_already_registered')).first()).toBeVisible();
   });
 
   test('B1-WEB-34 edit keeps the bio and persists changes', async ({ page, lng }) => {

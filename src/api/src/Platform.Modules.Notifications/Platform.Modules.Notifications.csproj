@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Platform.Persistence\Platform.Persistence.csproj" />
     <ProjectReference Include="..\Platform.Modules.Workflow\Platform.Modules.Workflow.csproj" />
     <ProjectReference Include="..\Platform.Modules.Projects\Platform.Modules.Projects.csproj" />

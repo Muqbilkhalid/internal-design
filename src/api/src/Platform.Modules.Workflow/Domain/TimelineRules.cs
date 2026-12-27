@@ -41,6 +41,9 @@ public static class TimelineRules
     public static bool FreelancerSeesReason(string transitionCode, Guid? rowFreelancerId, Guid freelancerId)
         => rowFreelancerId == freelancerId || transitionCode is not (ServiceTransitions.T03 or ServiceTransitions.T05 or ServiceTransitions.T10 or ServiceTransitions.T21);
 
+    /// <summary>UAT-10: the admin's reason on an assignment event (reassign) is for the freelancer it sent the service to, never for the one it replaced.</summary>
+    public static bool FreelancerSeesAssignmentReason(Guid toFreelancerId, Guid freelancerId) => toFreelancerId == freelancerId;
+
     /// <summary>A freelancer sees an assignment event when they are the one it is about (offered, withdrawn from).</summary>
     public static bool FreelancerSeesAssignmentEvent(Guid? fromFreelancerId, Guid toFreelancerId, Guid freelancerId)
         => toFreelancerId == freelancerId || fromFreelancerId == freelancerId;

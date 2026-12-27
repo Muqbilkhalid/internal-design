@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field, Input } from '../../shared/ui';
-import { errorMessage, fieldMessages } from '../../shared/lib/errors';
+import { adminErrorMessage, fieldMessages } from '../../shared/lib/errors';
 import { emailRule, fullNameRule, normalizeSaudiMobile } from '../auth/validation';
 import { USER_STATUSES, inviteAdmin, listAdmins } from './adminService';
 import { LoadState, Modal, PageHeader, Pager, Select, SelectField, StatusBadge, Table, Td, Th, formatDate, useLoad } from './ui';
@@ -39,7 +39,7 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
     } catch (err) {
       const placed = fieldMessages(err, t, ['fullName', 'email', 'mobile']);
       if (placed) setErrors(placed);
-      else setFormError(errorMessage(err, t));
+      else setFormError(adminErrorMessage(err, t));
       setBusy(false);
     }
   }

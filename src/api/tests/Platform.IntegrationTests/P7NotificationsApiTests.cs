@@ -739,6 +739,63 @@ public sealed class P7NotificationsApiTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(1, DigestsTo(s.ClientId));
     }
 
+    private async Task<int> RunDigestAsync(TimeProvider clock)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var jobs = new ReminderJobs(sp.GetRequiredService<Platform.Persistence.AppDbContext>(), sp.GetRequiredService<Platform.SharedKernel.IEmailSender>(),
+            sp.GetRequiredService<ReminderOptions>(), clock, sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ReminderJobs>>());
+        return await jobs.SendChatDigestsAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task The_chat_digest_follows_the_schedule_window_of_a_fake_clock_and_sends_once()
+    {
+        await QuarantineStaleOutboxAsync();
+        var s = await StartAsync();
+        await Act(s.Admin, s.Design, "assign", new { freelancerId = s.FlId });
+        await Act(s.Fl, s.Design, "accept");
+        var url = $"/api/v1/projects/{s.Project}/messages";
+        await s.Fl.PostAsJsonAsync(url, new { body = "first" });
+        await s.Fl.PostAsJsonAsync(url, new { body = "second" });
+        await s.Client.PostAsJsonAsync(url, new { body = "reply" });
+        await s.Admin.PostAsJsonAsync(url, new { body = "admin note" });
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);   // "now" = just after the messages
+
+        // inside the minimum age (30 minutes): nothing is sent
+        clock.Advance(TimeSpan.FromMinutes(29));
+        Assert.Equal(0, await RunDigestAsync(clock));
+        Assert.Equal(0, DigestsTo(s.ClientId) + DigestsTo(s.FlId));
+
+        // past the minimum age: one email per recipient (client: 3 messages, freelancer: 2), none for the admin
+        clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(2, await RunDigestAsync(clock));
+        Assert.Contains("3 new message(s)", factory.Emails.Last(e => e.To == EmailOf(s.ClientId) && e.Template == "notif.N-19.digest").Body);
+        Assert.Contains("2 new message(s)", factory.Emails.Last(e => e.To == EmailOf(s.FlId) && e.Template == "notif.N-19.digest").Body);
+        Assert.Equal(0, DigestsTo(s.AdminId));
+
+        // sent once: later runs send nothing, even a week on... until the 7-day look-back has passed them anyway
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(0, await RunDigestAsync(clock));
+        Assert.Equal(1, DigestsTo(s.ClientId));
+        Assert.Equal(1, DigestsTo(s.FlId));
+
+        // a new message is picked up only once it is 30 minutes old, and then only for the other participant
+        await s.Client.PostAsJsonAsync(url, new { body = "later" });
+        clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(10));   // a FakeTimeProvider cannot go back: a fresh one per phase
+        Assert.Equal(0, await RunDigestAsync(clock));
+        clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(31));
+        Assert.Equal(1, await RunDigestAsync(clock));
+        Assert.Equal(2, DigestsTo(s.FlId));
+        Assert.Equal(1, DigestsTo(s.ClientId));
+
+        // a message older than the look-back (7 days) is never digested
+        await s.Fl.PostAsJsonAsync(url, new { body = "too late" });
+        clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow.AddDays(8));
+        Assert.Equal(0, await RunDigestAsync(clock));
+        Assert.Equal(1, DigestsTo(s.ClientId));
+    }
+
     [Theory]
     [InlineData(null, 1, 0)]
     [InlineData("Api", 1, 0)]

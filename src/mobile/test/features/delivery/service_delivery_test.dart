@@ -13,7 +13,6 @@ DeliveryRound _round({
   int no = 1,
   String status = 'DELIVERED',
   String? comment,
-  List<Deliverable>? items,
 }) =>
     DeliveryRound.fromJson({
       'id': 'r$no',

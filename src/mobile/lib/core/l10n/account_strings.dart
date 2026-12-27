@@ -65,6 +65,14 @@ extension AccountStrings on AppLocalizations {
   String get verifyEmailSubmit => text('verifyEmailSubmit');
   String get verifyEmailResent => text('verifyEmailResent');
   String get verifyEmailDone => text('verifyEmailDone');
+  // p8 M7: mandatory verification before the first sign-in
+  String get verifyEmailNotVerifiedNote => text('verifyEmailNotVerifiedNote');
+  String get changeEmailLink => text('changeEmailLink');
+  String get changeEmailLabel => text('changeEmailLabel');
+  String get changeEmailSubmit => text('changeEmailSubmit');
+  String changeEmailDone(String email) => text('changeEmailDone').replaceFirst('{email}', email);
+  String get errorExternalNotAllowed => text('errorExternalNotAllowed');
+  String get errorEmailAlreadyVerified => text('errorEmailAlreadyVerified');
 
   // Mobile OTP
   String get otpTitle => text('otpTitle');
@@ -196,6 +204,13 @@ const Map<String, String> accountStringsAr = {
   'verifyEmailSubmit': 'تأكيد',
   'verifyEmailResent': 'أرسلنا رمزًا جديدًا إن كان البريد مسجّلًا.',
   'verifyEmailDone': 'تم تأكيد بريدك الإلكتروني.',
+  'verifyEmailNotVerifiedNote': 'لم يتم تأكيد بريدك الإلكتروني بعد. أدخل الرمز الذي أرسلناه إليك.',
+  'changeEmailLink': 'بريد خاطئ؟ غيّره',
+  'changeEmailLabel': 'البريد الإلكتروني الجديد',
+  'changeEmailSubmit': 'إرسال الرمز إلى البريد الجديد',
+  'changeEmailDone': 'أرسلنا رمزًا جديدًا إلى {email}.',
+  'errorExternalNotAllowed': 'لا يمكن لهذا الحساب الدخول عبر Google أو Apple. استخدم البريد الإلكتروني وكلمة المرور.',
+  'errorEmailAlreadyVerified': 'هذا البريد مؤكَّد بالفعل. سجّل الدخول.',
   'otpTitle': 'الدخول برقم الجوال',
   'otpSubtitle': 'سنرسل رمز تحقق برسالة نصية.',
   'otpSend': 'إرسال الرمز',
@@ -314,6 +329,13 @@ const Map<String, String> accountStringsEn = {
   'verifyEmailSubmit': 'Verify',
   'verifyEmailResent': 'We sent a new code if the email is registered.',
   'verifyEmailDone': 'Your email is verified.',
+  'verifyEmailNotVerifiedNote': 'Your email is not verified yet. Enter the code we sent you.',
+  'changeEmailLink': 'Wrong email? Change it',
+  'changeEmailLabel': 'New email',
+  'changeEmailSubmit': 'Send the code to the new email',
+  'changeEmailDone': 'We sent a new code to {email}.',
+  'errorExternalNotAllowed': "This account can't sign in with Google or Apple. Use your email and password.",
+  'errorEmailAlreadyVerified': 'This email is already verified. Please sign in.',
   'otpTitle': 'Sign in with mobile',
   'otpSubtitle': "We'll text you a verification code.",
   'otpSend': 'Send code',

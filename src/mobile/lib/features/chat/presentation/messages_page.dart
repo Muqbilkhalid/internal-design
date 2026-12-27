@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +17,7 @@ import 'package:masar_client/features/projects/presentation/project_widgets.dart
 /// The Messages tab lists the same projects as the Projects tab, but sorted by the last message
 /// (`Sort=-lastMessageAt`, projects without messages last) with an unread-only filter. Its own instance of the list
 /// controller, so the filters of the two tabs do not mix.
-final messagesListProvider = NotifierProvider.autoDispose<MessagesListController, ProjectsListState>(
+final messagesListProvider = NotifierProvider<MessagesListController, ProjectsListState>(
   MessagesListController.new,
 );
 
@@ -69,7 +71,7 @@ class MessagesPage extends ConsumerWidget {
             project: items[i],
             onTap: () async {
               await context.push(AppRoutes.projectChat(items[i].id));
-              controller.refresh();
+              unawaited(controller.refresh());
             },
           );
         },

@@ -38,5 +38,6 @@ abstract final class AppRoutes {
     signUp,
     signInMobile,
     forgotPassword,
+    verifyEmail, // p8 M7: after sign-up / a 403 email_not_verified the user has no session yet
   };
 }

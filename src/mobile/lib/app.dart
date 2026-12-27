@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
+import 'package:masar_client/core/layout/app_frame.dart';
 import 'package:masar_client/core/l10n/locale_controller.dart';
 import 'package:masar_client/core/router/app_router.dart';
 import 'package:masar_client/core/theme/app_theme.dart';
@@ -23,6 +24,8 @@ class MasarApp extends ConsumerWidget {
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
+      // One place for the text-scale clamp and the maximum content width (MOB-SZ-01/02).
+      builder: (context, child) => AppFrame(child: child ?? const SizedBox.shrink()),
       routerConfig: router,
     );
   }

@@ -114,6 +114,31 @@ void main() {
     expect(storage.refresh, isNull);
   });
 
+  test('refresh refused with 403 email_not_verified -> the not-verified callback, not the plain expiry (p8 M7)', () async {
+    var notVerifiedCalls = 0;
+    final d = Dio(BaseOptions(baseUrl: 'http://test.local'));
+    d.httpClientAdapter = adapter;
+    d.interceptors.add(
+      AuthInterceptor(
+        dio: d,
+        storage: storage,
+        refresh: (_) async =>
+            throw const ApiException(kind: ApiFailureKind.http, status: 403, code: 'email_not_verified'),
+        onSessionExpired: () async => expiredCalls++,
+        onEmailNotVerified: () async {
+          notVerifiedCalls++;
+          await storage.clear();
+        },
+      ),
+    );
+
+    await expectLater(d.get<dynamic>('/a'), throwsA(isA<DioException>()));
+
+    expect(notVerifiedCalls, 1);
+    expect(expiredCalls, 0);
+    expect(storage.refresh, isNull);
+  });
+
   test('refresh fails offline -> request fails but the session is kept', () async {
     dio = build((_) async => throw const ApiException(kind: ApiFailureKind.network));
 

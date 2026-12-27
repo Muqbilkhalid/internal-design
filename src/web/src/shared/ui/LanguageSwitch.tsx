@@ -13,7 +13,7 @@ export function LanguageSwitch() {
     await auth?.saveLanguagePick();
   };
   return (
-    <Button variant="tertiary" size="sm" onClick={() => void onClick()} lang={next} aria-label={t('language.label')}>
+    <Button variant="tertiary" size="sm" onClick={() => void onClick()} lang={next}>
       {t('language.switch')}
     </Button>
   );

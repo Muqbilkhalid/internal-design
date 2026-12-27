@@ -73,6 +73,14 @@ describe('admin queue', () => {
     expect(await screen.findByText('Reminder due')).toBeInTheDocument();
   });
 
+  it('UAT-01: an unknown ?status= is ignored (all statuses, no raw key)', async () => {
+    const log = mockApi({ 'GET /api/v1/admin/queue': () => json(page([svc('s1', DESIGN, 'SUBMITTED')])) });
+    renderApp('/admin/queue?status=zzz', admin);
+    await screen.findByText('PRJ-1-s1');
+    expect(screen.queryByText('status.service.zzz')).not.toBeInTheDocument();
+    expect(calls(log, 'GET', '/api/v1/admin/queue').at(-1)?.query.get('Status')).toBeNull();
+  });
+
   it('sends the status, reminder and search filters', async () => {
     const user = userEvent.setup();
     const log = mockApi({ 'GET /api/v1/admin/queue': () => json(page([svc('s1', DESIGN, 'SUBMITTED')])) });

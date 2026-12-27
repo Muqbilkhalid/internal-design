@@ -139,6 +139,16 @@ describe('invitation (AU-11)', () => {
     expect(await screen.findByRole('heading', { name: 'This invitation has expired' })).toBeInTheDocument();
   });
 
+  it('UAT-06: 409 invitation_already_used shows "already been used", a Sign in button, no form and no "expired"', async () => {
+    mockApi({ 'POST /api/v1/auth/invitations/accept': () => problem(409, 'invitation_already_used') });
+    renderApp('/auth/invitation?token=inv5', null);
+    await submit();
+    expect(await screen.findByText('This invitation has already been used – please sign in')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in');
+    expect(screen.queryByRole('button', { name: 'Activate account' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+  });
+
   it('shows the already-used state', async () => {
     mockApi({ 'POST /api/v1/auth/invitations/accept': () => problem(422, 'invitation_already_accepted') });
     renderApp('/auth/invitation?token=inv4', null);

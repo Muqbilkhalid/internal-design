@@ -38,6 +38,12 @@ export function setSessionLostHandler(handler: (() => void) | null): void {
   onSessionLost = handler;
 }
 
+let onVerifyRequired: (() => void) | null = null;
+/** The router registers here: a refresh answered 403 `email_not_verified` opens the verify-email screen. */
+export function setVerifyRequiredHandler(handler: (() => void) | null): void {
+  onVerifyRequired = handler;
+}
+
 const fetchNow: typeof fetch = (input, init) => globalThis.fetch(input, init);
 
 // credentials: 'include' sends and stores the HttpOnly refresh cookie (rt, path /api/v1/auth).
@@ -51,16 +57,21 @@ let refreshing: Promise<boolean> | null = null;
  * when there is no valid cookie or the API can't be reached.
  */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
+  const doRefresh = async (): Promise<boolean> => {
     try {
-      const { data } = await api.POST('/api/v1/auth/refresh', { body: {} as never });
-      if (!data) return false;
+      const { data, error, response } = await api.POST('/api/v1/auth/refresh', { body: {} as never });
+      if (!data) {
+        // A session from before the verify-email rule: sign out and send the user to the code screen.
+        if (response.status === 403 && (error as ProblemDetails | undefined)?.code === 'email_not_verified') onVerifyRequired?.();
+        return false;
+      }
       tokenStore.set(data);
       return true;
     } catch {
       return false;
     }
-  })().finally(() => {
+  };
+  refreshing ??= doRefresh().finally(() => {
     refreshing = null;
   });
   return refreshing;

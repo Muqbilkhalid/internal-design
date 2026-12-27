@@ -21,7 +21,6 @@ class ServiceDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final language = ref.watch(localeControllerProvider).languageCode;
     final service = ref.watch(serviceDetailProvider(serviceId));
     return Scaffold(

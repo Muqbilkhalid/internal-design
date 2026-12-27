@@ -6,7 +6,7 @@ B2-MOB-01. Until the client reports a result a case is **not run**, never "pass"
 
 ## How to run
 
-1. Follow [`src/mobile/README.md`](../../../../src/mobile/README.md): §1 prerequisites, §2 first-time project setup (app id `sa.masar.masar_client` still to confirm), §3 configuration,
+1. Follow [`src/mobile/README.md`](../../../../src/mobile/README.md): §1 prerequisites, §2 first-time project setup (app id `sa.masar.client` still to confirm), §3 configuration,
    §4 `flutter pub get` / `analyze` / `test`, §5 API and test client, §6 run with `--dart-define-from-file=env/dev.android.json` or `env/dev.ios.json`, §7 test builds.
    The new plugin `file_picker` needs `flutter pub get` (README §8c); on iOS add `NSPhotoLibraryUsageDescription` if photos are picked (text for the client to approve).
 2. The lines to follow are **§8c "B2 screens"** (10 lines) plus **§8b "CM-01 Onboarding"** (the variant A lines). The cases below number them and add the expected result.

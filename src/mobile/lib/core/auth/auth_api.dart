@@ -27,9 +27,9 @@ class AuthApi {
         return parseTokens(response.data!);
       });
 
-  /// `POST /auth/register/email`: creates the account and signs in (tokens in the body). The email code is
-  /// confirmed afterwards with [verifyEmail].
-  Future<AuthTokens> register({
+  /// `POST /auth/register/email` (p8 M7): creates the account and sends the email code. **No tokens**: the user
+  /// must confirm the email first ([verifyEmailForSession]). Returns the email the code was sent to.
+  Future<String> register({
     required String email,
     required String password,
     required ConsentInput consent,
@@ -50,15 +50,40 @@ class AuthApi {
             'marketingOptIn': consent.marketingOptIn,
           },
         );
-        return parseTokens(response.data!);
+        return (response.data?['email'] as String?) ?? email.trim();
       });
 
-  /// `POST /auth/verify-email` with the 6-digit code from the email (the link token is not used on mobile).
+  /// `POST /auth/verify-email` with the 6-digit code, for a signed-in user (no tokens come back).
   Future<void> verifyEmail({required String email, required String code}) =>
       guardApi(() async {
         await _plain.post<dynamic>(
           '/api/v1/auth/verify-email',
           data: {'token': null, 'email': email.trim(), 'code': code.trim()},
+        );
+      });
+
+  /// Same call with `clientType: mobile` (p8 M7): the right code answers with the token pair, so the user is signed in
+  /// at once after sign-up or after a 403 `email_not_verified`.
+  Future<AuthTokens> verifyEmailForSession({required String email, required String code}) =>
+      guardApi(() async {
+        final response = await _plain.post<Map<String, dynamic>>(
+          '/api/v1/auth/verify-email',
+          data: {'email': email.trim(), 'code': code.trim(), 'clientType': _clientType},
+        );
+        return parseTokens(response.data!);
+      });
+
+  /// `POST /auth/verify-email/change-email` (202): a new code goes to [newEmail]. Needs the password; 429 within
+  /// 60 s of the last code, 409 `email_already_registered` / `email_already_verified`.
+  Future<void> changeSignUpEmail({
+    required String email,
+    required String password,
+    required String newEmail,
+  }) =>
+      guardApi(() async {
+        await _plain.post<dynamic>(
+          '/api/v1/auth/verify-email/change-email',
+          data: {'email': email.trim(), 'password': password, 'newEmail': newEmail.trim()},
         );
       });
 

@@ -667,6 +667,26 @@ public sealed class B3DeliveryApiTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_replaced_freelancer_does_not_see_the_admin_reassign_reason_but_admin_and_new_freelancer_do_UAT10()
+    {
+        const string reassignReason = "First designer left the platform";
+        var s = await StartedDesignAsync();
+        await DeliverAsync(s, s.Design);
+        Assert.Equal("REVISION", await StatusOf(await Act(s.Client, s.Design, "request-revision", new { reason = Reason })));
+        await Act(s.Admin, s.Design, "hold", new { reason = "Client paused the project for a month" });
+        var (fl2, fl2Id) = await UserAsync("FREELANCER", ["DESIGNER"], s.D);
+        Assert.Equal("PENDING_ACCEPTANCE", await StatusOf(await Act(s.Admin, s.Design, "reassign", new { freelancerId = fl2Id, reason = reassignReason })));
+
+        static bool Mentions(string body, string text) => body.Contains(text, StringComparison.Ordinal);
+        var oldRows = await (await s.Fl.GetAsync($"/api/v1/services/{s.Design}/history")).Content.ReadAsStringAsync();
+        Assert.False(Mentions(oldRows, reassignReason), "the replaced freelancer must not see the reassign reason");
+        var adminRows = await (await s.Admin.GetAsync($"/api/v1/services/{s.Design}/history")).Content.ReadAsStringAsync();
+        Assert.True(Mentions(adminRows, reassignReason));
+        var newRows = await (await fl2.GetAsync($"/api/v1/services/{s.Design}/history")).Content.ReadAsStringAsync();
+        Assert.True(Mentions(newRows, "Client paused the project for a month"), "hold reason stays visible to the new freelancer");
+    }
+
+    [Fact]
     public async Task A_newly_assigned_freelancer_sees_the_admin_hold_reason_and_history()
     {
         var s = await StartedDesignAsync();
@@ -678,5 +698,47 @@ public sealed class B3DeliveryApiTests(ApiFactory factory) : IAsyncLifetime
                                    && e.GetProperty("reason").GetString() == "Client paused the project for a month");
         // the old freelancer keeps read-only access to the rounds they prepared (DA-02) only when they prepared one
         Assert.Equal(HttpStatusCode.NotFound, (await s.Fl.GetAsync($"/api/v1/services/{s.Design}/deliveries")).StatusCode);
+        // UAT-07: ... and without a delivered round the service page itself stays 404
+        Assert.Equal(HttpStatusCode.NotFound, (await s.Fl.GetAsync($"/api/v1/services/{s.Design}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await s.Fl.GetAsync($"/api/v1/projects/{s.Project}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await s.Fl.GetAsync($"/api/v1/services/{s.Design}/info-requests")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_reassigned_freelancer_who_delivered_reads_the_service_read_only_without_other_names_UAT07()
+    {
+        var s = await StartedDesignAsync();
+        await DeliverAsync(s, s.Design);
+        Assert.Equal("REVISION", await StatusOf(await Act(s.Client, s.Design, "request-revision", new { reason = Reason })));
+        var (fl2, fl2Id) = await UserAsync("FREELANCER", ["DESIGNER"], s.D);
+        Assert.Equal("PENDING_ACCEPTANCE", await StatusOf(await Act(s.Admin, s.Design, "reassign", new { freelancerId = fl2Id, reason = "First designer left the platform" })));
+
+        var page = await s.Fl.GetAsync($"/api/v1/services/{s.Design}");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var body = await J(page);
+        Assert.Equal(s.Design, body.GetProperty("id").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("currentFreelancer").ValueKind);      // BR-27: the new freelancer's name is hidden
+        Assert.Equal(0, body.GetProperty("allowedActions").GetArrayLength());            // read-only
+        Assert.Equal(HttpStatusCode.OK, (await s.Fl.GetAsync($"/api/v1/services/{s.Design}/deliveries")).StatusCode);
+        foreach (var action in new[] { "deliver", "accept", "decline", "ask", "reply" })
+        {
+            Assert.False((await Act(s.Fl, s.Design, action)).IsSuccessStatusCode, action);
+        }
+
+        // every GET the freelancer service page makes: project (own services only), info-requests, history
+        var project = await s.Fl.GetAsync($"/api/v1/projects/{s.Project}");
+        Assert.Equal(HttpStatusCode.OK, project.StatusCode);
+        var services = (await J(project)).GetProperty("services").EnumerateArray().ToList();
+        Assert.Equal([s.Design], services.Select(x => x.GetProperty("id").GetString()).ToList());   // the implementation is not theirs
+        Assert.All(services, x => Assert.Equal(JsonValueKind.Null, x.GetProperty("currentFreelancer").ValueKind));
+        Assert.Equal(HttpStatusCode.OK, (await s.Fl.GetAsync($"/api/v1/services/{s.Design}/info-requests")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await s.Fl.GetAsync($"/api/v1/services/{s.Design}/history")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await s.Fl.GetAsync($"/api/v1/services/{s.Impl}")).StatusCode);
+
+        // another freelancer who never delivered here still gets 404 everywhere
+        var (other, _) = await UserAsync("FREELANCER", ["DESIGNER"], s.D);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/v1/services/{s.Design}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/v1/projects/{s.Project}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/v1/services/{s.Design}/info-requests")).StatusCode);
     }
 }

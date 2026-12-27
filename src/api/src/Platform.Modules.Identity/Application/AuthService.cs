@@ -36,7 +36,7 @@ public sealed partial class AuthService(
 
     private readonly JwtOptions _options = options.Value;
 
-    public async Task<Result<AuthTokens>> RegisterAsync(RegisterEmailRequest request, CancellationToken ct)
+    public async Task<Result<RegisterResponse>> RegisterAsync(RegisterEmailRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         var errors = new Dictionary<string, string[]>();
@@ -86,14 +86,14 @@ public sealed partial class AuthService(
 
         if (errors.Count > 0)
         {
-            return Result.Failure<AuthTokens>(new Error("validation_failed", "One or more fields are invalid.", errors));
+            return Result.Failure<RegisterResponse>(new Error("validation_failed", "One or more fields are invalid.", errors));
         }
 
         var normalized = email.ToUpperInvariant();
         if (await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.NormalizedEmail == normalized, ct))
         {
             // P3M6-15: the same 409 for every existing email (client, freelancer or admin); never reveals a staff account.
-            return Result.Failure<AuthTokens>(EmailAlreadyRegistered);
+            return Result.Failure<RegisterResponse>(EmailAlreadyRegistered);
         }
 
         var now = clock.GetUtcNow();
@@ -122,19 +122,122 @@ public sealed partial class AuthService(
             db.Add(new Consent { Id = Guid.CreateVersion7(), UserId = id, DocumentType = "MARKETING", DocumentVersion = request.PrivacyVersion!, Language = language, Channel = channel, AcceptedAt = now });
         }
 
+        // p8 M7 rule 1 (client decision 2026-12-27): no tokens until the email is verified with the 6-digit code.
         var verification = emailAccounts.AddVerification(id);
-        var tokens = await IssueAsync(user, channel, Guid.NewGuid(), ["pwd"], ct);
         try
         {
             await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return Result.Failure<AuthTokens>(EmailAlreadyRegistered);
+            return Result.Failure<RegisterResponse>(EmailAlreadyRegistered);
         }
 
         await emailAccounts.SendVerificationAsync(user, verification, ct);
-        return Result.Success(tokens);
+        return Result.Success(new RegisterResponse(true, email));
+    }
+
+    /// <summary>
+    /// p8 M7 rule 1: an email/password account whose email is not verified may not sign in or refresh. Accounts that also
+    /// have a confirmed mobile (phone sign-in) or a Google/Apple login are not held back: they proved another way in.
+    /// </summary>
+    /// Freelancers and admins are created by an admin and set their password through the emailed invitation, so they are not held here.
+    private async Task<bool> NeedsEmailVerificationAsync(AppUser user, CancellationToken ct)
+        => user is { EmailConfirmed: false, PasswordHash: not null, MobileConfirmed: false } && user.Email is not null
+            && !await db.Set<ExternalLogin>().AsNoTracking().AnyAsync(l => l.UserId == user.Id, ct)
+            && !await db.Set<RoleGrant>().AsNoTracking().AnyAsync(g => g.UserId == user.Id && g.Role != "CLIENT" && g.RevokedAt == null, ct);
+
+    private static readonly Error EmailNotVerified = new("email_not_verified",
+        "Verify your email with the 6-digit code we sent before signing in (POST /auth/verify-email).");
+
+    /// <summary>
+    /// p8 M7 rule 1: verifies the email. With the 6-digit code and a client type, a client or freelancer account is signed
+    /// in at once (the code proves the mailbox, as a reset link does). Admins and the link never get tokens here.
+    /// </summary>
+    public async Task<Result<SignInOutcome?>> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var verified = await emailAccounts.VerifyEmailAsync(request, ct);
+        if (verified.IsFailure)
+        {
+            return Result.Failure<SignInOutcome?>(verified.Error);
+        }
+
+        if (!verified.Value.ByCode || string.IsNullOrWhiteSpace(request.ClientType) || await IsAdminAsync(verified.Value.User.Id, ct))
+        {
+            return Result.Success<SignInOutcome?>(null);
+        }
+
+        var outcome = await CompleteFirstFactorAsync(verified.Value.User, ClientType(request.ClientType), "otp", "OTP", ct);   // one-time code (by email here); the EMAIL_VERIFIED row before it tells them apart
+        return outcome.IsSuccess ? Result.Success<SignInOutcome?>(outcome.Value) : Result.Failure<SignInOutcome?>(outcome.Error);
+    }
+
+    /// <summary>p8 M7 rule 1: corrects the email of a sign-up that is not verified yet (current email + password required).</summary>
+    public async Task<Result> ChangeSignUpEmailAsync(ChangeSignUpEmailRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var newEmail = request.NewEmail?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password) || !IsPlausibleEmail(newEmail))
+        {
+            return Result.Failure(new Error("validation_failed", "Send the email, the password and a valid new email.",
+                new Dictionary<string, string[]> { ["newEmail"] = ["invalid"] }));
+        }
+
+        var now = clock.GetUtcNow();
+        var normalized = request.Email.Trim().ToUpperInvariant();
+        var user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.NormalizedEmail == normalized, ct);
+        if (user?.PasswordHash is null || user.Status != UserStatus.Active || user.LockoutEnd is { } until && until > now)
+        {
+            hasher.VerifyHashedPassword(new AppUser(), DummyHash, request.Password);
+            return Result.Failure(Unauthenticated);
+        }
+
+        if (hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        {
+            user.AccessFailedCount++;
+            if (user.LockoutEnabled && user.AccessFailedCount >= _options.MaxFailedAttempts)
+            {
+                user.LockoutEnd = now.AddMinutes(_options.LockoutMinutes);
+                user.AccessFailedCount = 0;
+            }
+
+            await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "change_email_bad_password", ct);
+            return Result.Failure(Unauthenticated);
+        }
+
+        if (!await NeedsEmailVerificationAsync(user, ct))
+        {
+            return Result.Failure(new Error("email_already_verified", "This email is already verified. Change it from your profile."));
+        }
+
+        var newNormalized = newEmail.ToUpperInvariant();
+        if (newNormalized == user.NormalizedEmail)
+        {
+            await emailAccounts.ResendVerificationAsync(new EmailOnlyRequest(user.Email), ct);
+            return Result.Success();
+        }
+
+        if (await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.NormalizedEmail == newNormalized, ct))
+        {
+            return Result.Failure(EmailAlreadyRegistered);
+        }
+
+        if (await actionTokens.IsThrottledAsync(user.Id, ActionPurposes.EmailVerification, ct))
+        {
+            return Result.Failure(new Error("rate_limited", "Wait a minute before asking for another code."));
+        }
+
+        user.AccessFailedCount = 0;
+        try
+        {
+            await emailAccounts.ChangeUnverifiedEmailAsync(user, newEmail, ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Result.Failure(EmailAlreadyRegistered);
+        }
+
+        return Result.Success();
     }
 
     /// <summary>Password sign-in. An admin gets an <see cref="MfaChallenge"/> instead of tokens (FR-08).</summary>
@@ -198,6 +301,13 @@ public sealed partial class AuthService(
 
         user.AccessFailedCount = 0;
         user.LockoutEnd = null;
+        if (await NeedsEmailVerificationAsync(user, ct))
+        {
+            // Only reached with the right password, so it reveals nothing to someone who does not know it.
+            await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "email_not_verified", ct);
+            return Result.Failure<SignInOutcome>(EmailNotVerified);
+        }
+
         return await CompleteFirstFactorAsync(user, ClientType(request.ClientType), "pwd", "PASSWORD", ct);
     }
 
@@ -214,10 +324,32 @@ public sealed partial class AuthService(
             return challenge.IsSuccess ? Result.Success(new SignInOutcome(null, challenge.Value, clientType)) : Result.Failure<SignInOutcome>(challenge.Error);
         }
 
-        user.LastSignInAt = clock.GetUtcNow();
+        // PERF-01: the user row has an xmin concurrency token, so parallel sign-ins of one account used to fail with
+        // DbUpdateConcurrencyException (HTTP 500). Last sign-in is written with a direct update (no token), and a conflict on
+        // the pending user changes (failed-count reset, rehash) is retried: those values are idempotent.
+        var signedInAt = clock.GetUtcNow();
+        await db.Set<AppUser>().Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.LastSignInAt, signedInAt), ct);
         var tokens = await IssueAsync(user, clientType, Guid.NewGuid(), [amr], ct);
         db.Add(NewEvent(user.Id, "SIGN_IN_SUCCEEDED", "SUCCESS", null, eventMethod));
-        await db.SaveChangesAsync(ct);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                break;
+            }
+            catch (DbUpdateConcurrencyException ex) when (attempt < 10 && ex.Entries.All(e => e.Entity is AppUser))
+            {
+                foreach (var entry in ex.Entries)
+                {
+                    var current = await entry.GetDatabaseValuesAsync(ct);
+                    if (current is null) { throw; }
+
+                    entry.OriginalValues.SetValues(current);   // take the new xmin; our values are the ones to write
+                }
+            }
+        }
+
         return Result.Success(new SignInOutcome(tokens, null, clientType));
     }
 
@@ -250,6 +382,11 @@ public sealed partial class AuthService(
 
             if (token.RevokedReason == "ROTATED")
             {
+                if (WithinReuseGrace(token, now) && await FamilyStillValidAsync(token.FamilyId, now, ct))
+                {
+                    return await ReissueInGraceAsync(token, ct);
+                }
+
                 await RevokeFamilyAsync(token.FamilyId, "REUSE_DETECTED", now, ct);
                 await RecordAsync(token.UserId, "REFRESH_TOKEN_REUSE", "FAILURE", "reuse_detected", ct, method: "REFRESH");
             }
@@ -274,6 +411,12 @@ public sealed partial class AuthService(
             return Result.Failure<AuthTokens>(Unauthenticated with { Message = "The refresh token is not valid." });
         }
 
+        if (await NeedsEmailVerificationAsync(user, ct))
+        {
+            // p8 M7 rule 1: sessions opened before the rule (or an email changed back to unverified) stop at the next refresh.
+            return Result.Failure<AuthTokens>(EmailNotVerified);
+        }
+
         var (replacement, newId) = await IssueWithIdAsync(user, token.ClientType, token.FamilyId, token.AuthMethods, ct);
         token.RevokedAt = now;
         token.RevokedReason = "ROTATED";
@@ -284,14 +427,46 @@ public sealed partial class AuthService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Another request rotated the same token at the same moment: treat the second use as reuse.
+            // Another request rotated the same token at the same moment (two tabs, a reload): within the grace
+            // window that is not theft (UAT-14), so this request gets its own pair in the same family.
             db.ChangeTracker.Clear();
+            if (_options.RefreshReuseGraceSeconds > 0 && await FamilyStillValidAsync(token.FamilyId, now, ct))
+            {
+                var fresh = await db.Set<RefreshToken>().AsNoTracking().FirstAsync(t => t.Id == token.Id, ct);
+                return await ReissueInGraceAsync(fresh, ct);
+            }
+
             await RevokeFamilyAsync(token.FamilyId, "REUSE_DETECTED", now, ct);
             await RecordAsync(token.UserId, "REFRESH_TOKEN_REUSE", "FAILURE", "concurrent_use", ct, method: "REFRESH");
             return Result.Failure<AuthTokens>(Unauthenticated with { Message = "The refresh token is not valid." });
         }
 
         return Result.Success(replacement);
+    }
+
+    private bool WithinReuseGrace(RefreshToken token, DateTimeOffset now) =>
+        _options.RefreshReuseGraceSeconds > 0
+        && token.RevokedAt is { } rotatedAt
+        && now - rotatedAt <= TimeSpan.FromSeconds(_options.RefreshReuseGraceSeconds);
+
+    /// <summary>The family is still alive: at least one of its tokens is neither revoked nor expired (no logout,
+    /// reuse revocation or deactivation happened in the meantime).</summary>
+    private Task<bool> FamilyStillValidAsync(Guid familyId, DateTimeOffset now, CancellationToken ct) =>
+        db.Set<RefreshToken>().AsNoTracking().AnyAsync(t => t.FamilyId == familyId && t.RevokedAt == null && t.ExpiresAt > now, ct);
+
+    /// <summary>UAT-14 grace: a new pair in the same family for a just-rotated token (only for an active user).</summary>
+    private async Task<Result<AuthTokens>> ReissueInGraceAsync(RefreshToken token, CancellationToken ct)
+    {
+        var user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.Id == token.UserId, ct);
+        if (user is null || user.Status != UserStatus.Active)
+        {
+            return Result.Failure<AuthTokens>(Unauthenticated with { Message = "The refresh token is not valid." });
+        }
+
+        var (pair, _) = await IssueWithIdAsync(user, token.ClientType, token.FamilyId, token.AuthMethods, ct);
+        await db.SaveChangesAsync(ct);
+        await RecordAsync(token.UserId, "REFRESH_TOKEN_REUSE", "SUCCESS", "grace_window", ct, method: "REFRESH");
+        return Result.Success(pair);
     }
 
     /// <summary>Revokes the whole token family of the given refresh token. Always succeeds (idempotent).</summary>

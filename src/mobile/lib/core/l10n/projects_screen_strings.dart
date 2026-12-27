@@ -113,6 +113,8 @@ extension ProjectScreenStrings on AppLocalizations {
         'wzStepServices',
         'wzStepReview',
       ][index]);
+  String get wzStepReferences => text('wzStepReferences');
+  String get wzStepServices => text('wzStepServices');
   String get wzNext => text('wzNext');
   String get wzPrevious => text('wzPrevious');
   String get wzSaveExit => text('wzSaveExit');

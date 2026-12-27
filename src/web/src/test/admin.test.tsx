@@ -205,7 +205,8 @@ describe('freelancer form', () => {
     await user.click(screen.getByLabelText('Concept design'));
     await user.click(screen.getByLabelText('Riyadh'));
     await user.click(screen.getByRole('button', { name: 'Create and send invitation' }));
-    expect(await screen.findByText('This email is already registered. Sign in instead')).toBeInTheDocument();
+    expect(await screen.findByText(/This email already has an account/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sign in instead/)).not.toBeInTheDocument();
   });
 
   it('requires at least one service and one city before sending', async () => {
@@ -256,7 +257,7 @@ describe('admins', () => {
     await user.type(within(dialog).getByLabelText('Full name'), 'New Admin');
     await user.type(within(dialog).getByLabelText('Email'), 'new@example.com');
     await user.click(within(dialog).getByRole('button', { name: 'Invite admin' }));
-    expect(await within(dialog).findByText('This email is already registered. Sign in instead')).toBeInTheDocument();
+    expect(await within(dialog).findByText(/This email already has an account/)).toBeInTheDocument();
     refuse = false;
     await user.click(within(dialog).getByRole('button', { name: 'Invite admin' }));
     expect(await screen.findByText('The invitation was sent')).toBeInTheDocument();

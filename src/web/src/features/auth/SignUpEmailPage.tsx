@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field, Input } from '../../shared/ui';
 import { applyFieldErrors, errorMessage } from '../../shared/lib/errors';
 import { setLanguage, toLanguage } from '../../shared/lib/i18n';
-import { useAuth } from './AuthContext';
 import { registerEmail } from './authService';
 import { AuthCard, AuthLink, Check, PasswordInput } from './components/parts';
 import { emailRule, fullNameRule, mustAccept, newPasswordRule } from './validation';
@@ -28,7 +27,6 @@ type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 /** AU-03: email sign-up (clients only). The API returns a session; the user then verifies the email. */
 export default function SignUpEmailPage() {
   const { t, i18n } = useTranslation();
-  const { completeSignIn } = useAuth();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
   const schema = useSchema(makeSchema);
@@ -45,9 +43,9 @@ export default function SignUpEmailPage() {
   const onSubmit = handleSubmit(async ({ email, password, language, fullName, acceptTerms, acceptPrivacy, marketingOptIn }) => {
     setFormError(null);
     try {
-      const tokens = await registerEmail({ email, password, profile: { fullName, language, acceptTerms, acceptPrivacy, marketingOptIn } });
-      await completeSignIn(tokens);
-      await navigate('/auth/verify-email', { replace: true, state: { email: email.trim() } });
+      const res = await registerEmail({ email, password, profile: { fullName, language, acceptTerms, acceptPrivacy, marketingOptIn } });
+      // No session yet: the code on the next screen verifies the email and signs the user in.
+      await navigate('/auth/verify-email', { replace: true, state: { email: res.email, signUp: true } });
     } catch (e) {
       if (!applyFieldErrors(e, setError, ['fullName', 'email', 'password', 'acceptTerms', 'acceptPrivacy'], t)) {
         setFormError(errorMessage(e, t));

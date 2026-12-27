@@ -120,6 +120,8 @@ void main() {
           pageSize: any(named: 'pageSize'),
         )).called(1);
 
+    await tester.ensureVisible(find.byKey(const Key('filter-unread'))); // the chip row scrolls sideways
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('filter-unread')));
     await tester.pumpAndSettle();
     verify(() => projects.searchProjects(

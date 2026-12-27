@@ -24,10 +24,12 @@ class AuthInterceptor extends Interceptor {
     required TokenStorage storage,
     required Future<AuthTokens> Function(String refreshToken) refresh,
     required Future<void> Function() onSessionExpired,
+    Future<void> Function()? onEmailNotVerified,
   })  : _dio = dio,
         _storage = storage,
         _refresh = refresh,
-        _onSessionExpired = onSessionExpired;
+        _onSessionExpired = onSessionExpired,
+        _onEmailNotVerified = onEmailNotVerified;
 
   static const _retriedKey = 'auth_retried';
 
@@ -35,6 +37,10 @@ class AuthInterceptor extends Interceptor {
   final TokenStorage _storage;
   final Future<AuthTokens> Function(String refreshToken) _refresh;
   final Future<void> Function() _onSessionExpired;
+
+  /// p8 M7: the refresh was refused with 403 `email_not_verified` (a session from before the rule). When set, it is
+  /// called INSTEAD of [_onSessionExpired] so the app can open the code screen.
+  final Future<void> Function()? _onEmailNotVerified;
   Future<bool>? _refreshing;
 
   @override
@@ -86,7 +92,7 @@ class AuthInterceptor extends Interceptor {
   Future<bool> _doRefresh() async {
     final refreshToken = await _storage.readRefreshToken();
     if (refreshToken == null) {
-      await _onSessionExpired();
+      // Already signed out (a parallel request found the refresh token rejected and cleared it): nothing to expire twice.
       return false;
     }
     try {
@@ -95,7 +101,11 @@ class AuthInterceptor extends Interceptor {
     } on ApiException catch (e) {
       // Offline or server trouble: keep the session, fail this request only.
       final rejected = e.status == 400 || e.status == 401 || e.status == 403;
-      if (rejected) await _onSessionExpired();
+      if (e.status == 403 && e.code == 'email_not_verified' && _onEmailNotVerified != null) {
+        await _onEmailNotVerified();
+      } else if (rejected) {
+        await _onSessionExpired();
+      }
       return false;
     }
   }

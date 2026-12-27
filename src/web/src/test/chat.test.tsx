@@ -18,7 +18,7 @@ const OTHER = 'u-other';
 const user = (role: SessionUser['role']): SessionUser => ({ role, id: ME, name: 'Me', email: 'me@example.com', language: 'en' });
 
 const msg = (seq: number, over: Partial<ChatMessage> = {}): ChatMessage => ({
-  id: `m${seq}`, seq, senderId: OTHER, senderName: 'Sara', senderRole: 'CLIENT', body: `text ${seq}`, attachments: [],
+  id: `m${seq}`, projectId: 'p1', seq, senderId: OTHER, senderName: 'Sara', senderRole: 'CLIENT', body: `text ${seq}`, attachments: [],
   createdAt: '2026-12-22T10:00:00Z', isHidden: false, hiddenReason: null, hiddenAt: null, ...over,
 });
 const page = (items: ChatMessage[], over: Record<string, unknown> = {}) => ({ items: [...items].reverse(), nextBefore: null, unread: 0, canWrite: true, ...over });

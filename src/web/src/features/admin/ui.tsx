@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import type { ReactNode, SelectHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { Alert, Button, Field, Spinner } from '../../shared/ui';
+import { Alert, Button, Field, Spinner, useDialogFocus } from '../../shared/ui';
 import { errorMessage } from '../../shared/lib/errors';
 import { formatNumber, toLanguage, INTL_LOCALE } from '../../shared/lib/i18n';
 import { PAGE_SIZE } from './adminService';
@@ -138,6 +138,7 @@ export const Td = ({ children, ltr }: { children?: ReactNode; ltr?: boolean }) =
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const id = useId();
   const { t } = useTranslation();
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
@@ -145,7 +146,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-fg/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby={id} className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-surface p-5 shadow-lg">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={id} className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-surface p-5 shadow-lg">
         <div className="mb-3 flex items-center justify-between">
           <h2 id={id} className="text-lg font-semibold">
             {title}

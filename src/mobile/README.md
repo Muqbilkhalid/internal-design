@@ -23,7 +23,7 @@ Commands below are run from `src/mobile` unless they say "repo root" (the `inter
 
 ## 2. First-time project setup (only when `android/` and `ios/` are missing)
 
-The platform folders are not in git yet. Generate them (the org gives the application id `sa.masar.masar_client`;
+The platform folders are not in git yet. Generate them (with `--org sa.masar` the generated id is `sa.masar.masar_client`, so change it to `sa.masar.client` afterwards;
 the client may choose another org **before** the first store build, because the id can't change after publishing):
 
 ```powershell
@@ -43,35 +43,37 @@ if `flutter create` replaced them). Then set the minimum versions:
 - **Android** `android/app/build.gradle` (or `.kts`): `minSdk = 26` (or `minSdkVersion 26`).
 - **iOS** `ios/Podfile`: `platform :ios, '15.0'`.
 
-### 2.1 Dev-only settings for the plain-http API URL
+> **Done (2026-12-24).** `android/` and `ios/` are in the repo (generated with
+> `flutter create --platforms=ios,android --org sa.masar --project-name masar_client`, Flutter 3.38.4), so skip the
+> commands above. Delete the machine-specific `android/local.properties` and `android/masar_client_android.iml` if they
+> are present (they are not committed).
+>
+> - **Ids (client decision 2026-12-24): the same id on both platforms, `sa.masar.client`.** That is the Android
+>   `applicationId` + namespace (Kotlin package `sa.masar.client`) and the iOS bundle id; the iOS tests use
+>   `sa.masar.client.RunnerTests`. It has no `_`, because Apple doesn't allow it.
+> - **Name:** "Masar" (English) / "مسار" (Arabic): iOS `ios/Runner/{en,ar}.lproj/InfoPlist.strings`
+>   (`CFBundleDisplayName`), Android `@string/app_name` in `res/values` and `res/values-ar`.
+> - **Minimums:** Android `minSdk = 26`; iOS 15.0 (Podfile, Xcode project, `AppFrameworkInfo.plist`).
+> - **Permissions:** iOS `NSPhotoLibraryUsageDescription` (AR/EN) for the file picker; no camera is used. Android
+>   needs only `INTERNET` (in `main`). The system file picker needs no storage permission.
+> - **Sign in with Apple / Google URL schemes and the Apple entitlement are NOT added** (no Apple/Google project yet;
+>   see §8b when they exist). Push is off: no `google-services.json`, no `GoogleService-Info.plist`, no Google
+>   Services Gradle plugin.
 
-The dev API URL is `http://` (no TLS), so allow it **in debug builds only**.
+### 2.1 Plain-http API URL: test builds only
 
-**Android.** Create `android/app/src/debug/AndroidManifest.xml` (the file usually exists with only the INTERNET
-permission; add the `application` attribute):
+The staging API for the Mac is `http://100.123.153.8:5300` (the server's Tailscale address). Plain http is allowed in
+the **Debug** build only and only for that host (plus localhost / the emulator alias for the local dev API):
 
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET" />
-    <application android:usesCleartextTraffic="true" />
-</manifest>
-```
+- **Android:** `android/app/src/debug/AndroidManifest.xml` + `android/app/src/debug/res/xml/network_security_config.xml`.
+  `main` has no cleartext permission, so release builds are https-only.
+- **iOS:** the Debug build configuration uses `ios/Runner/Info-Debug.plist` (a copy of `Info.plist` plus an ATS exception
+  for `100.123.153.8` and `NSAllowsLocalNetworking`). Profile and Release use `Info.plist`, which has no ATS entry.
+  When you change `Info.plist`, change `Info-Debug.plist` the same way.
+- **Dart:** a release build stops at start-up with a clear error if `API_BASE_URL` is not `https://`
+  (`AppConfig.assertSecureForBuild`).
 
-Also make sure `android/app/src/main/AndroidManifest.xml` has `<uses-permission android:name="android.permission.INTERNET" />`
-above `<application>` (needed by release builds; `flutter create` only adds it to debug/profile).
-
-**iOS.** In `ios/Runner/Info.plist`, inside the top-level `<dict>`, add (allows `localhost` and local network only):
-
-```xml
-<key>NSAppTransportSecurity</key>
-<dict>
-    <key>NSAllowsLocalNetworking</key>
-    <true/>
-</dict>
-```
-
-Production builds use an `https://` URL and must not keep these two settings (the Android one is debug-only by
-design; remove the iOS key before a store build).
+Store builds use an `https://` URL and need nothing removed.
 
 ## 3. Configuration
 
@@ -134,6 +136,15 @@ flutter run -d <android-emulator-id> --dart-define-from-file=env/dev.android.jso
 flutter run -d <ios-simulator-id>    --dart-define-from-file=env/dev.ios.json     # macOS only
 ```
 
+**iOS simulator against staging (the Mac, over Tailscale).** Copy `env/staging.ios.example.json` to
+`env/staging.ios.json` (git-ignored; it holds the staging URL `http://100.123.153.8:5300` and `PUSH_ENABLED=false`), then:
+
+```bash
+flutter run -d <sim> --dart-define-from-file=env/staging.ios.json
+```
+
+This must be a debug run (the plain-http exception exists only in Debug).
+
 Press `r` for hot reload, `R` for hot restart, `q` to quit.
 
 ## 7. Build commands (test builds)
@@ -177,21 +188,21 @@ Record the result (device, OS version, pass/fail per line) in `docs/build/m4-ver
 
 | Name | Value | Empty means |
 |---|---|---|
-| `GOOGLE_SERVER_CLIENT_ID` | the Google OAuth **Web** client ID; must be in the API's `Identity:GoogleClientIds` | Google button disabled, "Not set up in this build yet." |
+| `GOOGLE_SERVER_CLIENT_ID` | the Google OAuth **Web** client ID; must be in the API's `ExternalAuth:GoogleClientIds` | Google button disabled, "Not set up in this build yet." |
 | `GOOGLE_IOS_CLIENT_ID` | the Google OAuth **iOS** client ID (iOS only) | not passed to the plugin |
-| `APPLE_CLIENT_ID` | the app bundle id (`sa.masar.masar_client`, to confirm); must be in `Identity:AppleClientIds` | Apple button disabled; Apple is shown on iOS only |
+| `APPLE_CLIENT_ID` | the app bundle id (`sa.masar.client`, confirmed 2026-12-23); must be in `ExternalAuth:AppleClientIds` | Apple button disabled; Apple is shown on iOS only |
 
-Example `env/dev.ios.json`: add `"GOOGLE_SERVER_CLIENT_ID": "...apps.googleusercontent.com"`, `"GOOGLE_IOS_CLIENT_ID": "..."`, `"APPLE_CLIENT_ID": "sa.masar.masar_client"`. Never commit real files (git-ignored).
+Example `env/dev.ios.json`: add `"GOOGLE_SERVER_CLIENT_ID": "...apps.googleusercontent.com"`, `"GOOGLE_IOS_CLIENT_ID": "..."`, `"APPLE_CLIENT_ID": "sa.masar.client"`. Never commit real files (git-ignored).
 
 ### Google
 1. Google Cloud console: one OAuth consent screen, three clients: Web (the server client ID), iOS (bundle id), Android (package name + **SHA-1** of the debug key: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`, and of the release key later).
 2. iOS `ios/Runner/Info.plist`: add `GIDClientID` = the iOS client ID, and a `CFBundleURLTypes` entry whose URL scheme is the **reversed iOS client ID** (`com.googleusercontent.apps.<id>`).
 3. Android needs no file with `serverClientId` set; the SHA-1 registration is what makes it work.
-4. Put the Web client ID in the API's `Identity:GoogleClientIds` (user-secrets), or the API rejects the token.
+4. Put the Web client ID in the API's `ExternalAuth:GoogleClientIds` (user-secrets), or the API rejects the token.
 
 ### Apple (iOS only)
 1. Apple Developer: App ID with the **Sign in with Apple** capability; in Xcode (Runner target, Signing & Capabilities) add "Sign in with Apple".
-2. Put the bundle id in `Identity:AppleClientIds` of the API. The app sends the raw nonce, Apple embeds its SHA-256; the API accepts both.
+2. Put the bundle id in `ExternalAuth:AppleClientIds` of the API. The app sends the raw nonce, Apple embeds its SHA-256; the API accepts both.
 3. Needs a real device or a simulator signed in to an Apple ID.
 
 ### Fonts
@@ -252,7 +263,7 @@ The live connection uses `API_BASE_URL` (no extra setting). The Messages and Not
 Push is controlled by the build flag `PUSH_ENABLED` (default false). With it off no Firebase code runs and the app builds
 without any Firebase file. No `google-services.json`, `GoogleService-Info.plist` or key is in the repo.
 To turn it on, after the client creates the Firebase project:
-1. Android: add the app `sa.masar.masar_client`, download `google-services.json` into `android/app/` (git-ignored by the Tech Lead's rules, never commit it) and add the `com.google.gms.google-services` Gradle plugin.
+1. Android: add the app `sa.masar.client`, download `google-services.json` into `android/app/` (git-ignored by the Tech Lead's rules, never commit it) and add the `com.google.gms.google-services` Gradle plugin.
 2. iOS: add the iOS app, put `GoogleService-Info.plist` into `ios/Runner/` through Xcode, enable the Push Notifications and Background Modes (remote notifications) capabilities, and upload the APNs key in the Firebase console.
 3. Server: configure the FCM sender (Tech Lead / backend; dev senders only write files).
 4. Run or build with `--dart-define=PUSH_ENABLED=true` (and `--dart-define=APP_VERSION=0.1.0+1`).

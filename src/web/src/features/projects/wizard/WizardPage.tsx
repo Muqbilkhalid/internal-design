@@ -3,7 +3,7 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import clsx from 'clsx';
-import { Alert, Button, Card } from '../../../shared/ui';
+import { Alert, Button, Card, ModalOverlay } from '../../../shared/ui';
 import { useToast } from '../../../shared/ui/Toast';
 import { describeProblem } from '../../../shared/lib/apiProblem';
 import { LoadState, useLoad } from '../../admin/ui';
@@ -210,7 +210,7 @@ function WizardBody({ initial, choices, stepIndex }: { initial: ProjectDetail | 
         {key === 'needs' && <NeedsStep {...stepProps} />}
         {key === 'budget' && <BudgetStep {...stepProps} />}
         {key === 'references' && project && (
-          <ReferencesStep projectId={project.id} references={project.references} onBusyChange={setBusy} onChange={(references) => setProject({ ...project, references })} />
+          <ReferencesStep projectId={project.id} references={project.references} onBusyChange={setBusy} onChange={(update) => setProject((p) => (p ? { ...p, references: update(p.references) } : p))} />
         )}
         {key === 'services' && project && (
           <ServicesStep
@@ -220,8 +220,9 @@ function WizardBody({ initial, choices, stepIndex }: { initial: ProjectDetail | 
             references={project.references}
             problems={svcProblems}
             onBusyChange={setBusy}
-            onServices={(services) => { setSvcProblems({}); setProject({ ...project, services }); }}
-            onReferences={(references) => setProject({ ...project, references })}
+            // Functional updates (UAT-08/09): two changes in a row must not overwrite each other with a stale `project`.
+            onServices={(update) => { setSvcProblems({}); setProject((p) => (p ? { ...p, services: update(p.services) } : p)); }}
+            onReferences={(update) => setProject((p) => (p ? { ...p, references: update(p.references) } : p))}
           />
         )}
         {key === 'review' && project && <ReviewStep form={form} project={project} choices={choices} errors={errors} onEdit={(s) => go(project.id, STEPS.indexOf(s))} />}
@@ -246,7 +247,7 @@ function WizardBody({ initial, choices, stepIndex }: { initial: ProjectDetail | 
         </div>
       </div>
       {blocker.state === 'blocked' && (
-        <div role="alertdialog" aria-modal="true" aria-label={t('wizard.leave.title')} className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+        <ModalOverlay role="alertdialog" aria-label={t('wizard.leave.title')} className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-lg bg-surface p-4">
             <h2 className="mb-1 font-semibold">{t('wizard.leave.title')}</h2>
             <p className="mb-4 text-sm">{t('wizard.leave.body')}</p>
@@ -255,7 +256,7 @@ function WizardBody({ initial, choices, stepIndex }: { initial: ProjectDetail | 
               <Button variant="danger" onClick={() => blocker.proceed()}>{t('wizard.leave.leave')}</Button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
     </div>
   );

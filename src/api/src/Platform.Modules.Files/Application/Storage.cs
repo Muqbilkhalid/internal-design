@@ -24,8 +24,11 @@ public sealed class StorageOptions
 {
     public const string SectionName = "Storage";
 
-    /// <summary>Only <c>Local</c> exists today; S3-compatible storage is added for the cloud.</summary>
+    /// <summary><c>Local</c> (default) or <c>S3</c> (S3-compatible bucket, section <c>Storage:S3</c>).</summary>
     public string Provider { get; set; } = "Local";
+
+    /// <summary>Settings of the S3 provider (<c>Storage:S3:*</c>); used only when <see cref="Provider"/> is S3.</summary>
+    public S3StorageOptions S3 { get; set; } = new();
 
     /// <summary>Folder for local storage. It must be outside the web root and outside the repository. Empty: <c>%LOCALAPPDATA%\Platform\uploads\{environment}</c>.</summary>
     public string? LocalRootPath { get; set; }

@@ -18,6 +18,18 @@ public sealed class AuthRateLimitOptions
     public int AuthPerIdentifierPerWindow { get; set; } = 10;
 
     public int WindowSeconds { get; set; } = 60;
+
+    /// <summary>SEC-03: per signed-in user (else per IP) and window, for create/update/delete calls.</summary>
+    public int WritePerUserPerWindow { get; set; } = 60;
+
+    /// <summary>Chat messages per user per window.</summary>
+    public int ChatPerUserPerWindow { get; set; } = 30;
+
+    /// <summary>File uploads per user per window.</summary>
+    public int UploadPerUserPerWindow { get; set; } = 20;
+
+    /// <summary>Searches (GET with q or search) per user per window.</summary>
+    public int SearchPerUserPerWindow { get; set; } = 120;
 }
 
 /// <summary>ASP.NET rate limiter for the auth endpoints: per IP and per identifier, 429 as Problem Details with <c>Retry-After</c>.</summary>

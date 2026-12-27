@@ -18,7 +18,7 @@ final chatsUnreadProvider = NotifierProvider.autoDispose<ChatsUnreadController, 
 
 /// `GET /chats/unread`: the total on the Messages tab. Re-read on `unreadChanged`, after a reconnect, on a
 /// foreground push and every poll tick (same as the bell).
-class ChatsUnreadController extends Notifier<MyChatsUnread> {
+class ChatsUnreadController extends AutoDisposeNotifier<MyChatsUnread> {
   @override
   MyChatsUnread build() {
     final realtime = ref.read(realtimeClientProvider);

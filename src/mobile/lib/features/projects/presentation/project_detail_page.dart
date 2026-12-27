@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,7 +73,7 @@ class _Body extends ConsumerWidget {
       if (ok != true || !context.mounted) return;
       try {
         await ref.read(projectsApiProvider).deleteProject(project.id);
-        ref.read(projectsListProvider.notifier).refresh();
+        unawaited(ref.read(projectsListProvider.notifier).refresh());
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.pjDeleted)));
         context.go(AppRoutes.projects);

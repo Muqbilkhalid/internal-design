@@ -13,6 +13,8 @@ export interface RealtimeEvents {
   unreadNotifications?: (e: { unread: number }) => void;
   /** The connection came back after a drop: refetch what may have been missed. */
   reconnected?: () => void;
+  /** The connection started (first time or after a failed start): refetch what happened before it was open (B4-BUG-05). */
+  connected?: () => void;
 }
 
 export interface Realtime {
@@ -68,10 +70,19 @@ export function createRealtime(url?: string): Realtime {
     }
     if (conn.state === HubConnectionState.Connected) return Promise.resolve();
     const c = conn;
-    starting ??= c.start().finally(() => {
-      starting = null;
-    });
-    return starting;
+    if (starting) return starting;
+    // Clear `starting` only if it is still this start's: under dev StrictMode the first (stopped) connection's late
+    // `finally` used to wipe the second connection's promise (B4-BUG-05).
+    const p: Promise<void> = c
+      .start()
+      .then(() => {
+        if (conn === c) listeners.forEach((l) => l.connected?.());
+      })
+      .finally(() => {
+        if (starting === p) starting = null;
+      });
+    starting = p;
+    return p;
   };
 
   const closeIfIdle = () => {
@@ -90,7 +101,14 @@ export function createRealtime(url?: string): Realtime {
     subscribe(handlers) {
       listeners.add(handlers);
       try {
-        void ensure().catch(() => undefined); // REST still works; a later join retries
+        // REST still works; a later join retries. A failed start (e.g. no token yet on a fresh load) is retried a few times.
+        const attempt = (n: number): void => {
+          if (!listeners.has(handlers)) return; // unsubscribed while waiting: don't open a connection nobody closes
+          ensure().catch(() => {
+            if (n < 5 && listeners.has(handlers)) window.setTimeout(() => attempt(n + 1), 1000 * (n + 1));
+          });
+        };
+        attempt(0);
       } catch {
         /* the connection could not even be built: REST still works */
       }

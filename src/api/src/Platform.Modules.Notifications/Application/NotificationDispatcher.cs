@@ -296,12 +296,26 @@ public sealed class NotificationDispatcher(
                 }
             }
 
-            foreach (var device in devices)
+            // The outbox id collapses a repeat (same id) into the earlier banner on the device.
+            var collapseId = outbox.Id.ToString("N");
+            var result = await PushDelivery.SendToDevicesAsync(
+                push, devices.Select(d => (d.Id, new PushMessage(d.PushToken, d.Platform, outbox.EventCode, data, collapseId))),
+                (wait, token) => Task.Delay(wait, clock, token), logger, ct);
+
+            foreach (var deviceId in result.DeadDevices)
             {
-                await push.SendAsync(new PushMessage(device.PushToken, device.Platform, outbox.EventCode, data), ct);
+                // The provider says this token is dead (app uninstalled, token rotated): stop sending to it. The app registers a fresh token on its next start.
+                await db.Set<UserDevice>().Where(d => d.Id == deviceId && d.DisabledAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.DisabledAt, clock.GetUtcNow()), ct);
             }
 
-            return true;
+            if (result.Delivered == 0 && result.FirstFailure is not null)
+            {
+                // Nobody got the push, so a retry of the whole row cannot duplicate anything.
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(result.FirstFailure).Throw();
+            }
+
+            return result.Delivered > 0;
         }
 
         var audience = (await PlanAsync(outbox.EventCode, outbox.AggregateId, p, ct)).FirstOrDefault(r => r.UserId == user.Id)?.Audience;

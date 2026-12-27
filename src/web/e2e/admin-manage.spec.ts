@@ -40,7 +40,7 @@ test.describe('admin management screens', { tag: '@group6' }, () => {
     await expect(own.getByRole('button', { name: tr(lng, 'admin.deactivate'), exact: true })).toHaveCount(0);
     // Duplicate email: the 409 message.
     const dlg = await invite(email);
-    await expect(dlg.getByText(tr(lng, 'errors.email_already_registered')).first()).toBeVisible();
+    await expect(dlg.getByText(tr(lng, 'errors.admin_email_already_registered')).first()).toBeVisible();
   });
 
   test('B1-WEB-39 clients: search, filter, detail, deactivate, reactivate', async ({ page, lng }) => {

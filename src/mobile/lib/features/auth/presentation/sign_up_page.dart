@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/api/api_providers.dart';
-import 'package:masar_client/core/auth/auth_controller.dart';
+import 'package:masar_client/core/router/app_routes.dart';
+import 'package:masar_client/features/auth/presentation/verify_email_page.dart';
 import 'package:masar_client/core/l10n/account_strings.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
 import 'package:masar_client/core/l10n/locale_controller.dart';
@@ -13,8 +16,8 @@ import 'package:masar_client/features/auth/presentation/auth_error_text.dart';
 import 'package:masar_client/features/auth/presentation/auth_widgets.dart';
 import 'package:masar_client/features/auth/presentation/external_sign_in_buttons.dart';
 
-/// Email sign-up (name, email, password, consent). On success the API signs the user in; the router then opens
-/// the verify-email screen because the email is not confirmed yet.
+/// Email sign-up (name, email, password, consent). On success the API sends a code and NO tokens (p8 M7): the
+/// mandatory verify-email screen opens, and the right code signs the user in.
 class SignUpPage extends ConsumerStatefulWidget {
   const SignUpPage({super.key});
 
@@ -51,12 +54,18 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
     });
     try {
       final language = ref.read(localeControllerProvider).languageCode;
-      final tokens = await ref.read(authApiProvider).register(
+      final email = await ref.read(authApiProvider).register(
             email: _email.text.trim(),
             password: _password.text,
             consent: _consent.toInput(language),
           );
-      await ref.read(authControllerProvider.notifier).startSession(tokens);
+      // p8 M7: no session yet. The email must be confirmed with the code first (mandatory screen).
+      if (mounted) {
+        unawaited(context.push<void>(
+          AppRoutes.verifyEmail,
+          extra: VerifyEmailArgs(email: email, password: _password.text),
+        ));
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {

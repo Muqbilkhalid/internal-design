@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Apple } from 'lucide-react';
-import { Alert, Button, Field, Input } from '../../shared/ui';
+import { Alert, Button, Field, Input, useDialogFocus } from '../../shared/ui';
 import { errorMessage } from '../../shared/lib/errors';
 import { toLanguage } from '../../shared/lib/i18n';
 import { appleClientId, appleSignIn, googleClientId, renderGoogleButton } from '../auth/externalProviders';
@@ -46,6 +46,7 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleId = useId();
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   const googleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex w-full max-w-md flex-col gap-4 rounded-lg bg-surface p-6 shadow-lg">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex w-full max-w-md flex-col gap-4 rounded-lg bg-surface p-6 shadow-lg">
         <h2 id={titleId} className="text-lg font-semibold">
           {title}
         </h2>

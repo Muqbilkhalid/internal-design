@@ -219,7 +219,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ref-r1')), findsOneWidget);
 
-    await tester.tap(find.descendant(of: find.byKey(const Key('ref-r1')), matching: find.byType(IconButton)));
+    final removeButton = find.descendant(of: find.byKey(const Key('ref-r1')), matching: find.byType(IconButton));
+    await tester.ensureVisible(removeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(removeButton);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ref-r1')), findsNothing);
   });
@@ -254,7 +257,10 @@ void main() {
     expect(find.text('Requires a design'), findsOneWidget);
 
     // Choosing the design picked above links the implementation to it.
-    await tester.tap(find.descendant(of: find.byKey(const Key('source-I-01')), matching: find.text('Link to a design service in this project')));
+    final linkOption = find.descendant(of: find.byKey(const Key('source-I-01')), matching: find.text('Link to a design service in this project'));
+    await tester.ensureVisible(linkOption);
+    await tester.pumpAndSettle();
+    await tester.tap(linkOption);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('link-I-01')), findsOneWidget);
 

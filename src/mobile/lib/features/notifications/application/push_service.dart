@@ -106,15 +106,13 @@ class FirebasePushService implements PushService {
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
       final messaging = FirebaseMessaging.instance;
-      _tapSubscription = FirebaseMessaging.onMessageOpenedApp.listen(_open);
+      _subscriptions.add(FirebaseMessaging.onMessageOpenedApp.listen(_open));
       final initial = await messaging.getInitialMessage(); // the app was closed and a push opened it
       if (initial != null) _open(initial);
     } catch (_) {
       _listeningForTaps = false; // retried at the next sign-in (init calls this again)
     }
   }
-
-  StreamSubscription<Object?>? _tapSubscription;
 
   Future<void> _register(String token) async {
     _token = token;

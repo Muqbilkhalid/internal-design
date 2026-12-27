@@ -42,10 +42,9 @@ describe('email sign-up (AU-03)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('registers as a web client with consent versions, signs in and goes to verify email', async () => {
+  it('registers as a web client with consent versions (no session) and goes to verify email', async () => {
     const calls = mockApi({
-      'POST /api/v1/auth/register/email': () => json(tokens, 201),
-      'GET /api/v1/me': () => json(me(['Client'], { preferredLanguage: 'EN', emailVerified: false })),
+      'POST /api/v1/auth/register/email': () => json({ verificationRequired: true, email: 'sara@example.com' }, 201),
     });
     const router = renderApp('/auth/sign-up/email', null);
     const user = userEvent.setup();

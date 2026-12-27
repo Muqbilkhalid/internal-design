@@ -36,7 +36,9 @@ export default function QueuePage() {
   const { t, i18n } = useTranslation();
   const age = useAge();
   const f = useUrlFilters();
-  const filters = { status: f.get('status'), reminderDue: f.get('reminderDue') === 'true', q: f.get('q'), page: f.page };
+  // UAT-01: an unknown ?status= is ignored (treated as "all").
+  const rawStatus = f.get('status');
+  const filters = { status: rawStatus && i18n.exists(`status.service.${rawStatus}`) ? rawStatus : '', reminderDue: f.get('reminderDue') === 'true', q: f.get('q'), page: f.page };
   const [search, setSearch] = useState(filters.q);
   const [now] = useState(() => Date.now());
   const { data, error, loading, reload } = useLoad(

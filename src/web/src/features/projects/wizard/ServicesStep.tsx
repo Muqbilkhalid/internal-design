@@ -30,8 +30,9 @@ interface Props {
   catalog: PublicService[];
   services: ServiceSummary[];
   references: ReferenceItem[];
-  onServices: (s: ServiceSummary[]) => void;
-  onReferences: (r: ReferenceItem[]) => void;
+  /** Functional updates, so two quick changes never overwrite each other (UAT-08/09). */
+  onServices: (update: (prev: ServiceSummary[]) => ServiceSummary[]) => void;
+  onReferences: (update: (prev: ReferenceItem[]) => ReferenceItem[]) => void;
   onBusyChange: (busy: boolean) => void;
   /** Problems to show (set by the page when Next/Submit is blocked). */
   problems: Record<string, string>;
@@ -45,7 +46,7 @@ export function ServicesStep({ projectId, catalog, services, references, onServi
   const [modes, setModes] = useState<Record<string, Mode>>({});
   const name = (c: { nameAr: string; nameEn: string }) => (lng === 'ar' ? c.nameAr : c.nameEn);
   const fail = (e: unknown) => toast.show(describeProblem(e, t).message, 'error');
-  const replace = (s: ServiceSummary) => onServices(services.map((x) => (x.id === s.id ? s : x)));
+  const replace = (s: ServiceSummary) => onServices((prev) => prev.map((x) => (x.id === s.id ? s : x)));
 
   const selectedIds = new Set(services.map((s) => s.catalogService.id));
   const designs = services.filter((s) => s.catalogService.type === 'Design');
@@ -60,10 +61,11 @@ export function ServicesStep({ projectId, catalog, services, references, onServi
       const existing = services.find((s) => s.catalogService.id === c.id);
       if (existing) {
         await removeService(projectId, existing.id);
-        onServices(services.filter((s) => s.id !== existing.id));
-        onReferences(references.filter((r) => r.serviceId !== existing.id));
+        onServices((prev) => prev.filter((s) => s.id !== existing.id));
+        onReferences((prev) => prev.filter((r) => r.serviceId !== existing.id));
       } else {
-        onServices([...services, await addService(projectId, { catalogServiceId: c.id }, newIdempotencyKey())]);
+        const created = await addService(projectId, { catalogServiceId: c.id }, newIdempotencyKey());
+        onServices((prev) => [...prev, created]);
       }
     } catch (e) {
       fail(e);
@@ -159,13 +161,16 @@ export function ServicesStep({ projectId, catalog, services, references, onServi
                       purpose="CLIENT_DESIGN"
                       label={t('wizard.services.ownFiles')}
                       onBusyChange={onBusyChange}
-                      onUploaded={async (f) => onReferences([...references, await addReference(projectId, { fileId: f.id, serviceId: s.id })])}
+                      onUploaded={async (f) => {
+                        const created = await addReference(projectId, { fileId: f.id, serviceId: s.id });
+                        onReferences((prev) => [...prev, created]);
+                      }}
                     />
                     <ul className="text-xs">
                       {own.map((r) => (
                         <li key={r.id} className="flex items-center justify-between">
                           <span dir="ltr">{r.fileName ?? r.title}</span>
-                          <Button type="button" variant="tertiary" size="sm" onClick={() => void removeReference(projectId, r.id).then(() => onReferences(references.filter((x) => x.id !== r.id)), fail)}>
+                          <Button type="button" variant="tertiary" size="sm" onClick={() => void removeReference(projectId, r.id).then(() => onReferences((prev) => prev.filter((x) => x.id !== r.id)), fail)}>
                             {t('wizard.references.remove')}
                           </Button>
                         </li>

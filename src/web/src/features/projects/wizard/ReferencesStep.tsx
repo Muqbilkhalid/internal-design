@@ -12,7 +12,8 @@ import { LINK_RE } from './model';
 interface Props {
   projectId: string;
   references: ReferenceItem[];
-  onChange: (refs: ReferenceItem[]) => void;
+  /** Functional update: several uploads can finish together. */
+  onChange: (update: (prev: ReferenceItem[]) => ReferenceItem[]) => void;
   onBusyChange: (busy: boolean) => void;
 }
 
@@ -25,9 +26,10 @@ export function ReferencesStep({ projectId, references, onChange, onBusyChange }
   const [errors, setErrors] = useState<{ title?: string; url?: string }>({});
   const [refs, setRefs] = useState(references);
   const shown = refs.filter((r) => r.purpose !== 'CLIENT_DESIGN');
-  const update = (next: ReferenceItem[]) => {
-    setRefs(next);
-    onChange(next);
+  // UAT-09: never build the next list from a render-time copy; two files finishing together would drop one.
+  const update = (fn: (prev: ReferenceItem[]) => ReferenceItem[]) => {
+    setRefs(fn);
+    onChange(fn);
   };
 
   const addLink = async () => {
@@ -38,7 +40,7 @@ export function ReferencesStep({ projectId, references, onChange, onBusyChange }
     if (e.title || e.url) return;
     try {
       const created = await addReference(projectId, { url: url.trim(), title: title.trim() });
-      update([...refs, created]);
+      update((prev) => [...prev, created]);
       setTitle('');
       setUrl('');
     } catch (err) {
@@ -49,7 +51,7 @@ export function ReferencesStep({ projectId, references, onChange, onBusyChange }
   const remove = async (id: string) => {
     try {
       await removeReference(projectId, id);
-      update(refs.filter((r) => r.id !== id));
+      update((prev) => prev.filter((r) => r.id !== id));
     } catch (err) {
       toast.show(describeProblem(err, t).message, 'error');
     }
@@ -61,7 +63,10 @@ export function ReferencesStep({ projectId, references, onChange, onBusyChange }
       <FileUploader
         purpose="PROJECT_REFERENCE"
         onBusyChange={onBusyChange}
-        onUploaded={async (file) => update([...refs, await addReference(projectId, { fileId: file.id })])}
+        onUploaded={async (file) => {
+          const created = await addReference(projectId, { fileId: file.id });
+          update((prev) => [...prev, created]);
+        }}
       />
       <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <Field label={t('wizard.references.linkTitle')} error={errors.title}>

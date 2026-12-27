@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:masar_client/core/api/api_exception.dart';
+import 'package:masar_client/features/chat/presentation/messages_page.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'support/test_support.dart';
@@ -137,14 +138,14 @@ void main() {
       expect(currentDirection(tester), TextDirection.ltr);
     });
 
-    testWidgets('other tabs show the coming-soon placeholder', (tester) async {
+    testWidgets('the Messages tab is a real screen since B4 (no coming-soon placeholder)', (tester) async {
       await pumpApp(tester, storage: storage, api: api);
 
-      // Projects is a real screen since p5 M4 (see test/features/projects); Messages is still a placeholder.
       await tester.tap(find.text('الرسائل'));
       await tester.pumpAndSettle();
 
-      expect(find.text('قريبًا'), findsOneWidget);
+      expect(find.byType(MessagesPage), findsOneWidget);
+      expect(find.text('قريبًا'), findsNothing);
     });
 
     testWidgets('sign-out calls logout, clears storage and shows sign-in', (tester) async {

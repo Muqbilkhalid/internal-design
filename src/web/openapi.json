@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost/"
+      "url": "http://localhost:5300/"
     }
   ],
   "paths": {
@@ -90,7 +90,7 @@
             "name": "ratingMin",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
               "type": [
                 "number",
                 "string"
@@ -196,7 +196,7 @@
                 "$ref": "#/components/schemas/FreelancerRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/FreelancerRequest"
               }
@@ -344,7 +344,7 @@
                 "$ref": "#/components/schemas/FreelancerRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/FreelancerRequest"
               }
@@ -423,7 +423,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -528,7 +528,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -710,7 +710,7 @@
                 "$ref": "#/components/schemas/AdminInviteRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/AdminInviteRequest"
               }
@@ -809,7 +809,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -914,7 +914,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -1208,7 +1208,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -1293,7 +1293,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -1353,7 +1353,7 @@
                 "$ref": "#/components/schemas/RegisterEmailRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/RegisterEmailRequest"
               }
@@ -1367,17 +1367,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
+                  "$ref": "#/components/schemas/RegisterResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
+                  "$ref": "#/components/schemas/RegisterResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
+                  "$ref": "#/components/schemas/RegisterResponse"
                 }
               }
             }
@@ -1462,7 +1462,7 @@
                 "$ref": "#/components/schemas/LoginEmailRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/LoginEmailRequest"
               }
@@ -1551,7 +1551,7 @@
                 "$ref": "#/components/schemas/OtpRequestBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/OtpRequestBody"
               }
@@ -1640,7 +1640,7 @@
                 "$ref": "#/components/schemas/OtpVerifyBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/OtpVerifyBody"
               }
@@ -1749,7 +1749,7 @@
                 "$ref": "#/components/schemas/ExternalSignInBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ExternalSignInBody"
               }
@@ -1858,7 +1858,7 @@
                 "$ref": "#/components/schemas/ExternalSignInBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ExternalSignInBody"
               }
@@ -1967,7 +1967,7 @@
                 "$ref": "#/components/schemas/MfaVerifyBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/MfaVerifyBody"
               }
@@ -2076,7 +2076,7 @@
                 "$ref": "#/components/schemas/MfaSendBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/MfaSendBody"
               }
@@ -2185,7 +2185,7 @@
                 "$ref": "#/components/schemas/AcceptInvitationBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/AcceptInvitationBody"
               }
@@ -2308,7 +2308,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -2417,7 +2417,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -2455,7 +2455,7 @@
                 "$ref": "#/components/schemas/VerifyEmailRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/VerifyEmailRequest"
               }
@@ -2469,17 +2469,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifiedResponse"
+                  "$ref": "#/components/schemas/AuthTokens"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifiedResponse"
+                  "$ref": "#/components/schemas/AuthTokens"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifiedResponse"
+                  "$ref": "#/components/schemas/AuthTokens"
                 }
               }
             }
@@ -2547,6 +2547,118 @@
         }
       }
     },
+    "/api/v1/auth/verify-email/change-email": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSignUpEmailRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSignUpEmailRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSignUpEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/verify-email/resend": {
       "post": {
         "tags": [
@@ -2564,7 +2676,7 @@
                 "$ref": "#/components/schemas/EmailOnlyRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/EmailOnlyRequest"
               }
@@ -2616,7 +2728,7 @@
                 "$ref": "#/components/schemas/EmailOnlyRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/EmailOnlyRequest"
               }
@@ -2668,7 +2780,7 @@
                 "$ref": "#/components/schemas/ResetPasswordRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ResetPasswordRequest"
               }
@@ -2960,7 +3072,7 @@
                 "$ref": "#/components/schemas/CatalogServiceRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/CatalogServiceRequest"
               }
@@ -3128,7 +3240,7 @@
                 "$ref": "#/components/schemas/CatalogServiceRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/CatalogServiceRequest"
               }
@@ -3377,7 +3489,7 @@
                 "$ref": "#/components/schemas/LookupRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/LookupRequest"
               }
@@ -3521,7 +3633,7 @@
                 "$ref": "#/components/schemas/LookupRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/LookupRequest"
               }
@@ -3947,7 +4059,7 @@
                 "$ref": "#/components/schemas/SendMessageRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/SendMessageRequest"
               }
@@ -4086,7 +4198,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -4211,7 +4323,7 @@
                 "$ref": "#/components/schemas/HideMessageRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/HideMessageRequest"
               }
@@ -4520,7 +4632,7 @@
                 "$ref": "#/components/schemas/AskRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/AskRequest"
               }
@@ -4612,7 +4724,7 @@
                 "$ref": "#/components/schemas/ReplyRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ReplyRequest"
               }
@@ -4805,7 +4917,7 @@
                 "$ref": "#/components/schemas/AddDeliverableRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/AddDeliverableRequest"
               }
@@ -4988,7 +5100,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -5106,7 +5218,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -5212,7 +5324,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -5324,7 +5436,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -5422,7 +5534,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -5505,7 +5617,7 @@
                 "$ref": "#/components/schemas/BatchApproveRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/BatchApproveRequest"
               }
@@ -5597,7 +5709,7 @@
                 "$ref": "#/components/schemas/GrantRevisionsRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/GrantRevisionsRequest"
               }
@@ -5702,7 +5814,7 @@
                 "$ref": "#/components/schemas/RateRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/RateRequest"
               }
@@ -5942,7 +6054,7 @@
                 "$ref": "#/components/schemas/HideCommentRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/HideCommentRequest"
               }
@@ -6402,7 +6514,7 @@
                 "$ref": "#/components/schemas/UpdateProfileBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateProfileBody"
               }
@@ -6608,7 +6720,7 @@
                 "$ref": "#/components/schemas/ReauthBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ReauthBody"
               }
@@ -6773,7 +6885,7 @@
                 "$ref": "#/components/schemas/LinkLoginBody"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/LinkLoginBody"
               }
@@ -7176,7 +7288,7 @@
                 "$ref": "#/components/schemas/RegisterDeviceRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/RegisterDeviceRequest"
               }
@@ -7329,7 +7441,7 @@
                 "$ref": "#/components/schemas/UpdatePreferencesRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdatePreferencesRequest"
               }
@@ -7589,7 +7701,7 @@
                 "$ref": "#/components/schemas/ProjectRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ProjectRequest"
               }
@@ -7737,7 +7849,7 @@
                 "$ref": "#/components/schemas/ProjectRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ProjectRequest"
               }
@@ -8027,7 +8139,7 @@
                 "$ref": "#/components/schemas/AddServiceRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/AddServiceRequest"
               }
@@ -8141,7 +8253,7 @@
                 "$ref": "#/components/schemas/UpdateServiceRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateServiceRequest"
               }
@@ -8301,7 +8413,7 @@
                 "$ref": "#/components/schemas/AddReferenceRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/AddReferenceRequest"
               }
@@ -9161,7 +9273,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -9273,7 +9385,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -9385,7 +9497,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -9491,7 +9603,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -9589,7 +9701,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -9681,7 +9793,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -9869,7 +9981,7 @@
                 ]
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "oneOf": [
                   {
@@ -9967,7 +10079,7 @@
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
             },
-            "application/*\u002Bjson": {
+            "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/ServiceActionRequest"
               }
@@ -10718,7 +10830,7 @@
             "format": "int32"
           },
           "avgRating": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -10916,6 +11028,34 @@
           }
         }
       },
+      "ChangeSignUpEmailRequest": {
+        "required": [
+          "email",
+          "password",
+          "newEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ChatAttachmentDto": {
         "required": [
           "fileId",
@@ -10957,7 +11097,8 @@
           "createdAt",
           "isHidden",
           "hiddenReason",
-          "hiddenAt"
+          "hiddenAt",
+          "projectId"
         ],
         "type": "object",
         "properties": {
@@ -11017,6 +11158,10 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -12061,7 +12206,7 @@
             "format": "int32"
           },
           "averageRating": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -12185,7 +12330,7 @@
             "format": "int32"
           },
           "averageRating": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13607,7 +13752,7 @@
             ]
           },
           "locationLat": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13616,7 +13761,7 @@
             "format": "double"
           },
           "locationLng": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13625,7 +13770,7 @@
             "format": "double"
           },
           "totalAreaM2": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13661,7 +13806,7 @@
             ]
           },
           "budgetFromSar": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13670,7 +13815,7 @@
             "format": "double"
           },
           "budgetToSar": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13772,7 +13917,7 @@
             ]
           },
           "locationLat": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13781,7 +13926,7 @@
             "format": "double"
           },
           "locationLng": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13790,7 +13935,7 @@
             "format": "double"
           },
           "totalAreaM2": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13826,7 +13971,7 @@
             ]
           },
           "budgetFromSar": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -13835,7 +13980,7 @@
             "format": "double"
           },
           "budgetToSar": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -14414,6 +14559,21 @@
           }
         }
       },
+      "RegisterResponse": {
+        "required": [
+          "verificationRequired",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
       "ReplyRequest": {
         "type": "object",
         "properties": {
@@ -14753,7 +14913,7 @@
             "format": "int32"
           },
           "areaM2": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -14789,7 +14949,7 @@
             "default": 1
           },
           "areaM2": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",
@@ -15007,17 +15167,6 @@
           }
         }
       },
-      "VerifiedResponse": {
-        "required": [
-          "emailVerified"
-        ],
-        "type": "object",
-        "properties": {
-          "emailVerified": {
-            "type": "boolean"
-          }
-        }
-      },
       "VerifyEmailRequest": {
         "required": [
           "token",
@@ -15039,6 +15188,12 @@
             ]
           },
           "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientType": {
             "type": [
               "null",
               "string"
@@ -15088,7 +15243,7 @@
             "format": "int32"
           },
           "averageRating": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
               "number",

@@ -12,6 +12,8 @@ public sealed partial class AuthService
     private static readonly Error ReauthRequired = new("reauth_required", "Confirm your identity again first (POST /me/reauth).");
     private static readonly Error InvalidInvitation = new("invalid_or_expired_token", "The invitation link is not valid or has expired.");
 
+    private static readonly Error InvitationAlreadyUsed = new("invitation_already_used", "This invitation was already used. Sign in instead.");
+
     private static string? ProviderOf(string? route) => route?.ToLowerInvariant() switch
     {
         "google" => ExternalProviders.Google,
@@ -40,6 +42,7 @@ public sealed partial class AuthService
         var clientType = ClientType(request.ClientType);
         var login = await db.Set<ExternalLogin>().FirstOrDefaultAsync(l => l.LoginProvider == provider && l.ProviderKey == identity.Subject, ct);
         AppUser? user;
+        var linkedToExisting = false;
         if (login is not null)
         {
             user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.Id == login.UserId, ct);
@@ -47,6 +50,13 @@ public sealed partial class AuthService
             {
                 await RecordAsync(user?.Id, "SIGN_IN_FAILED", "FAILURE", "deactivated", ct, method: method);
                 return Result.Failure<SignInOutcome>(user?.Status == UserStatus.Deactivated ? Deactivated : Unauthenticated);
+            }
+
+            if (await IsAdminAsync(user.Id, ct))
+            {
+                // p8 M7 rule 4: admins never sign in with Google/Apple (an identity linked before the rule is refused too).
+                await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "external_not_allowed_admin", ct, method: method);
+                return Result.Failure<SignInOutcome>(ExternalNotAllowed);
             }
 
             login.LastUsedAt = now;
@@ -65,9 +75,27 @@ public sealed partial class AuthService
                     return Result.Failure<SignInOutcome>(user.Status == UserStatus.Deactivated ? Deactivated : Unauthenticated);
                 }
 
+                if (await IsAdminAsync(user.Id, ct))
+                {
+                    await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "external_not_allowed_admin", ct, method: method);
+                    return Result.Failure<SignInOutcome>(ExternalNotAllowed);
+                }
+
+                if (!user.EmailConfirmed && user.PasswordHash is null)
+                {
+                    // p8 M7 rule 4: a phone-only account (its email, if any, never verified and no password) is never taken
+                    // over by email. The person signs in with the mobile code and links Google/Apple from the profile.
+                    await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "email_match_not_allowed", ct, method: method);
+                    return Result.Failure<SignInOutcome>(EmailAlreadyRegistered with
+                    {
+                        Message = "An account with this email exists. Sign in with your mobile number, then add this sign-in method from your profile.",
+                    });
+                }
+
                 AddLogin(user.Id, identity, now);
                 await ConfirmEmailByProviderAsync(user, now, ct);
                 db.Add(NewEvent(user.Id, "LOGIN_LINKED", "SUCCESS", "email_match", method));
+                linkedToExisting = true;
             }
             else
             {
@@ -86,15 +114,26 @@ public sealed partial class AuthService
             }
         }
 
+        Result<SignInOutcome> outcome;
         try
         {
-            return await CompleteFirstFactorAsync(user, clientType, provider.ToLowerInvariant(), method, ct);
+            outcome = await CompleteFirstFactorAsync(user, clientType, provider.ToLowerInvariant(), method, ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return Result.Failure<SignInOutcome>(EmailAlreadyRegistered);
         }
+
+        if (outcome.IsSuccess && linkedToExisting)
+        {
+            await emailAccounts.SendLoginAddedAsync(user, provider, ct);   // p8 M7 rule 5
+        }
+
+        return outcome;
     }
+
+    private static readonly Error ExternalNotAllowed = new("external_sign_in_not_allowed",
+        "Google and Apple sign-in are not available for platform team accounts. Sign in with your email and password.");
 
     private void AddLogin(Guid userId, ExternalIdentity identity, DateTimeOffset now)
         => db.Add(new ExternalLogin
@@ -120,6 +159,13 @@ public sealed partial class AuthService
         }
 
         user.EmailConfirmed = true;
+        db.Add(NewEvent(user.Id, "EMAIL_VERIFIED", "SUCCESS", "provider", null));
+        if (user.PasswordHash is not null)
+        {
+            // p8 M7 rule 2: the unverified email/password sign-up is taken over; audited apart from the link itself.
+            db.Add(NewEvent(user.Id, "PASSWORD_CHANGED", "SUCCESS", "provider_takeover", null));
+        }
+
         user.PasswordHash = null;
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         await db.Set<RefreshToken>().Where(t => t.UserId == user.Id && t.RevokedAt == null)
@@ -225,6 +271,11 @@ public sealed partial class AuthService
             return Result.Failure<LoginMethodsResponse>(ReauthRequired);
         }
 
+        if (await IsAdminAsync(userId, ct))
+        {
+            return Result.Failure<LoginMethodsResponse>(ExternalNotAllowed);   // p8 M7 rule 4
+        }
+
         var identity = await externalVerifier.VerifyAsync(provider, request.IdToken ?? string.Empty, request.Nonce, ct);
         if (identity is null)
         {
@@ -254,6 +305,11 @@ public sealed partial class AuthService
             {
                 // The identity was linked to another user meanwhile (PK login_provider + provider_key).
                 return Result.Failure<LoginMethodsResponse>(new Error("provider_already_linked", "Unlink the current account of this provider first."));
+            }
+
+            if (await db.Set<AppUser>().AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct) is { } owner)
+            {
+                await emailAccounts.SendLoginAddedAsync(owner, provider, ct);   // p8 M7 rule 5
             }
         }
 
@@ -321,6 +377,13 @@ public sealed partial class AuthService
         var token = await actionTokens.FindByTokenAsync(request.Token!.Trim(), ActionPurposes.Invitation, ct);
         if (token is null || !actionTokens.IsUsable(token))
         {
+            // UAT-06: a link that was used to set the password says so; expired, replaced (resend) or unknown links keep the generic answer.
+            if (token?.ConsumedAt is not null
+                && await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.Id == token.UserId && u.PasswordHash != null, ct))
+            {
+                return Result.Failure<SignInOutcome>(InvitationAlreadyUsed);
+            }
+
             return Result.Failure<SignInOutcome>(InvalidInvitation);
         }
 

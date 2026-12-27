@@ -115,9 +115,12 @@ public sealed class TimelineService(AppDbContext db, ProjectsService projects)
         foreach (var h in assignmentRows)
         {
             if (role == StatusActor.FreelancerRole && !TimelineRules.FreelancerSeesAssignmentEvent(h.FromFreelancerId, h.ToFreelancerId, me)) { continue; }
+            // UAT-10: the admin's reassign reason (T-21) goes to the freelancer who gets the service only; the replaced one (the WITHDRAWN row names them as "to") never sees it
+            var isReassign = h.StatusHistoryId is { } sid && statusRows.Any(r => r.Id == sid && r.TransitionCode == ServiceTransitions.T21);
+            var assignmentReason = role == StatusActor.FreelancerRole && isReassign && !(h.EventType == "OFFERED" && TimelineRules.FreelancerSeesAssignmentReason(h.ToFreelancerId, me)) ? null : h.Reason;
             events.Add((h.Seq, 1, new TimelineEventDto(
                 h.Id, "ASSIGNMENT", h.OccurredAt, h.ProjectServiceId, references.GetValueOrDefault(h.ProjectServiceId, string.Empty), null, h.EventType,
-                null, null, h.ActorType, h.ActorRole, role == StatusActor.AdminRole ? Name(h.ActorUserId) : null, h.Reason,
+                null, null, h.ActorType, h.ActorRole, role == StatusActor.AdminRole ? Name(h.ActorUserId) : null, assignmentReason,
                 h.ToFreelancerId, Name(h.ToFreelancerId), h.AssignmentType, h.TriggerEvent)));
         }
 

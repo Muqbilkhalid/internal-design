@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import 'package:masar_client/core/validation/validators.dart';
 import 'package:masar_client/features/auth/presentation/auth_error_text.dart';
 import 'package:masar_client/features/auth/presentation/auth_widgets.dart';
 import 'package:masar_client/features/auth/presentation/external_sign_in_buttons.dart';
+import 'package:masar_client/features/auth/presentation/verify_email_page.dart';
 
 /// Email + password sign-in, with links to mobile-OTP sign-in, sign-up and password reset, and the Google /
 /// Apple buttons. On success the router redirect moves to /home (or the verify-email / wrong-role screen).
@@ -46,7 +49,17 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           .read(authControllerProvider.notifier)
           .signIn(_email.text.trim(), _password.text);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (e.status == 403 && e.code == 'email_not_verified') {
+        // p8 M7: right password, email not confirmed yet -> the code screen (resend + change email are there).
+        if (mounted) {
+          unawaited(context.push<void>(
+            AppRoutes.verifyEmail,
+            extra: VerifyEmailArgs(email: _email.text.trim(), password: _password.text, fromSignIn: true),
+          ));
+        }
+      } else if (mounted) {
+        setState(() => _error = e);
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -76,7 +89,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                 textDirection: TextDirection.ltr,
                 autocorrect: false,
                 decoration: InputDecoration(labelText: l10n.emailLabel),
-                validator: fieldValidator(l10n, Validators.email),
+                validator: (v) => Validators.email(v) == FieldError.required
+                    ? l10n.emailRequired
+                    : fieldValidator(l10n, Validators.email)(v),
               ),
               const SizedBox(height: AppTokens.space4),
               PasswordField(

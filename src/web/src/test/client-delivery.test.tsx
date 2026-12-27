@@ -142,6 +142,13 @@ describe('CW-10 review a delivery', () => {
   const delivered = (over: Record<string, unknown> = {}) => svc('s1', DESIGN, 'DELIVERED', ['accept-delivery', 'request-revision'], over);
   const rounds = [round(1, 'DELIVERED', [item('plan'), item('tour', { kind: 'LINK', fileId: null, fileName: null, url: 'https://tour.example.com', title: '3D tour' })], { note: 'Final colors' })];
 
+  it('UAT-05: a round waiting for review is not followed by "Nothing delivered yet"', async () => {
+    serviceApi(delivered(), rounds, []);
+    renderApp(page('s1'), client);
+    expect(await screen.findByText('Final colors')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing delivered yet.')).not.toBeInTheDocument();
+  });
+
   it('shows files, links, note and the revisions left; accept sends the action after a confirmation', async () => {
     const s = delivered();
     const all = serviceApi(s, rounds, [], { 'POST /api/v1/services/s1/actions/accept-delivery': () => json({ ...s, status: 'COMPLETED', allowedActions: ['rate'] }) });

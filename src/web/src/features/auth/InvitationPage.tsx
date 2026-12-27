@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field } from '../../shared/ui';
 import { ApiError } from '../../api/client';
@@ -42,7 +42,8 @@ export default function InvitationPage() {
       await finish(await acceptInvitation({ token, password, acceptTerms, acceptPrivacy }));
     } catch (e) {
       if (e instanceof ApiError && e.code === 'invalid_or_expired_token') setState('expired');
-      else if (e instanceof ApiError && e.code === 'invitation_already_accepted') setState('used');
+      // UAT-06: 409 invitation_already_used (older builds: 422 invitation_already_accepted).
+      else if (e instanceof ApiError && (e.code === 'invitation_already_used' || e.code === 'invitation_already_accepted')) setState('used');
       else if (!applyFieldErrors(e, setError, ['password', 'acceptTerms', 'acceptPrivacy'], t)) setFormError(errorMessage(e, t));
     }
   });
@@ -59,7 +60,12 @@ export default function InvitationPage() {
     return (
       <AuthCard title={t('auth.invitationUsedTitle')}>
         <Alert variant="info">{t('auth.invitationUsedBody')}</Alert>
-        <AuthLink to="/auth/sign-in">{t('auth.signInLink')}</AuthLink>
+        <Link
+          to="/auth/sign-in"
+          className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 font-medium text-on-action hover:bg-primary-hover"
+        >
+          {t('auth.signInLink')}
+        </Link>
       </AuthCard>
     );
   }

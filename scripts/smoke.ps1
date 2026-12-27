@@ -159,8 +159,19 @@ $clientToken = $null; $clientRefresh = $null
 Test-Case 'SMK-10' 'signup-client' {
   $body = @{ fullName = 'QA Smoke Client'; email = $clientEmail; password = $clientPw; preferredLanguage = 'AR'; clientType = 'web'
              acceptTerms = $true; acceptPrivacy = $true; termsVersion = '1.0'; privacyVersion = '1.0'; marketingOptIn = $false }
+  $since = Get-Date
   $r = Invoke-Api POST '/api/v1/auth/register/email' $body
-  if ($r.Status -eq 201) { return '201 (new account)' }
+  if ($r.Status -eq 201) {
+    # p8 M7: no tokens at sign-up; sign-in is refused until the emailed 6-digit code is verified
+    if (Get-Prop $r.Body 'accessToken') { Fail 'sign-up returned tokens' }
+    $early = Invoke-Api POST '/api/v1/auth/login/email' @{ email = $clientEmail; password = $clientPw; clientType = 'mobile' }
+    if ($early.Status -ne 403 -or (Get-Prop $early.Body 'code') -ne 'email_not_verified') { Fail "unverified sign-in got $($early.Status)" }
+    $mail = Get-OutboxMail $clientEmail 'email-verification' $since
+    if (-not $mail) { Fail 'no verification email in the dev outbox' }
+    $v = Invoke-Api POST '/api/v1/auth/verify-email' @{ email = $clientEmail; code = $mail.Data.code }
+    if ($v.Status -ne 200) { Fail "verify-email got $($v.Status)" }
+    return '201 (new account), 403 before the code, code verified'
+  }
   # Fixed test account from an earlier run: reset its password and go on.
   if ($r.Status -in 400, 409, 422 -and (Set-AccountPassword $clientEmail $clientPw)) { return "register $($r.Status) (account exists from an earlier run; password reset)" }
   "register got $($r.Status) $($r.Text)"
@@ -168,6 +179,15 @@ Test-Case 'SMK-10' 'signup-client' {
 Test-Case 'SMK-10' 'signin-client' {
   # clientType 'mobile': a web sign-in puts the refresh token in an HttpOnly cookie (B1), this script needs it in the body.
   $r = Invoke-Api POST '/api/v1/auth/login/email' @{ email = $clientEmail; password = $clientPw; clientType = 'mobile' }
+  if ($r.Status -eq 403 -and (Get-Prop $r.Body 'code') -eq 'email_not_verified') {
+    # p8 M7: the fixed test account from before the rule may be unverified: verify it with a fresh code
+    $since = Get-Date
+    $null = Invoke-Api POST '/api/v1/auth/verify-email/resend' @{ email = $clientEmail }
+    $mail = Get-OutboxMail $clientEmail 'email-verification' $since
+    if (-not $mail) { Fail 'login 403 email_not_verified and no new code in the dev outbox' }
+    $null = Invoke-Api POST '/api/v1/auth/verify-email' @{ email = $clientEmail; code = $mail.Data.code }
+    $r = Invoke-Api POST '/api/v1/auth/login/email' @{ email = $clientEmail; password = $clientPw; clientType = 'mobile' }
+  }
   if ($r.Status -ne 200) { Fail "login got $($r.Status)" }
   $script:clientToken = Get-Prop $r.Body 'accessToken'; $script:clientRefresh = Get-Prop $r.Body 'refreshToken'
   $me = Invoke-Api GET '/api/v1/me' -Token $script:clientToken

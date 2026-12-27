@@ -1,7 +1,6 @@
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/l10n/account_strings.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
-import 'package:masar_client/core/l10n/projects_strings.dart';
 import 'package:masar_client/features/auth/presentation/auth_error_text.dart';
 
 /// Problem Details `code` -> l10n key (contract §11.5.8). Null when the code is not a B2 code.

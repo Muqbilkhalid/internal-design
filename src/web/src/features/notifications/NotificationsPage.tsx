@@ -117,7 +117,9 @@ export default function NotificationsPage() {
         <ul className="divide-y divide-line rounded-md border border-line bg-surface">
           {items.map((n) => (
             <li key={n.id} data-unread={!n.isRead} className={`flex items-start gap-3 p-3 ${n.isRead ? '' : 'bg-selected'}`}>
-              {!n.isRead && <span aria-label={t('notifications.unread')} className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" />}
+              {!n.isRead && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary">
+                  <span className="sr-only">{t('notifications.unread')}</span>
+                </span>}
               <button type="button" onClick={() => void open(n)} className="min-w-0 flex-1 text-start">
                 <span className={`block ${n.isRead ? '' : 'font-semibold'}`}>{n.title}</span>
                 <span className="block text-sm text-fg-secondary">{n.body}</span>

@@ -48,6 +48,12 @@ try
             return await SmokeAsync(args);
         case "gen-jwt-key":
             return GenerateJwtKey(args);
+        case "storage-copy":
+            {
+                var secrets = ReadSecrets();
+                return await StorageCopyCommand.RunAsync(args, key =>
+                    Environment.GetEnvironmentVariable(key.Replace(":", "__")) is { Length: > 0 } v ? v : secrets.GetValueOrDefault(key), RequireConnection("Default"));
+            }
         case "reset-dev":
             return await ResetDevAsync();
         default:
@@ -55,7 +61,7 @@ try
             return 2;
     }
 }
-catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or IOException)
+catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or IOException or Amazon.Runtime.AmazonServiceException)
 {
     Console.Error.WriteLine("FAILED: " + ex.Message);
     return 1;

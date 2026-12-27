@@ -1,11 +1,20 @@
-# FOR THE FUTURE CLOUD DEPLOYMENT ONLY – not run on the dev server (no Docker here). Never built or tested yet.
-# Single-VM style deployment: web (nginx) -> api -> managed/own PostgreSQL. With managed Redis / S3 remove the
-# `redis` and `minio` services and point the .env values at the managed endpoints.
+# FOR THE FUTURE CLOUD DEPLOYMENT ONLY – not run on the dev server (no Docker here). The images are UNBUILT and the
+# file is untested (`docker compose config` has not been run). Provider not chosen yet (Saudi region).
+# Single-VM style deployment: web (nginx) -> api (+ worker) -> managed/own PostgreSQL. With managed Redis / S3 remove
+# the `redis` and `minio` services and point the .env values at the managed endpoints. PostgreSQL is never part of
+# this file and never published: the connection strings point at the managed/own database in the private network.
 # Secrets: copy .env.example to .env on the VM (not committed) or inject from the provider's secret store.
 #   docker compose --env-file .env -f infra/cloud/docker-compose.yml up -d --build
 # Run from the repository root (build contexts are relative to this file).
 
 name: dsr
+
+x-dotnet-env: &dotnet-env
+  ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+  DOTNET_gcServer: "0"
+  ConnectionStrings__Default: ${API_DB_CONNECTION:?set API_DB_CONNECTION}
+  ConnectionStrings__Retention: ${RETENTION_DB_CONNECTION:?set RETENTION_DB_CONNECTION}
+  Jwt__PrivateKey: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY}
 
 services:
   api:
@@ -13,27 +22,57 @@ services:
       context: ../../src/api
       dockerfile: Dockerfile
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Staging}
-      ConnectionStrings__Default: ${API_DB_CONNECTION:?set API_DB_CONNECTION}
-      ConnectionStrings__Retention: ${RETENTION_DB_CONNECTION:-}
-      Jwt__PrivateKey: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY}
-      Redis__ConnectionString: ${REDIS_CONNECTION:-redis:6379,password=${REDIS_PASSWORD:-}}
-      Storage__Endpoint: ${S3_ENDPOINT:-http://minio:9000}
-      Storage__Bucket: ${S3_BUCKET:-dsr-files}
-      Storage__AccessKey: ${S3_ACCESS_KEY:-}
-      Storage__SecretKey: ${S3_SECRET_KEY:-}
+      <<: *dotnet-env
+      # Key read by the code (M5 review fix; was Redis__ConnectionString, which the API ignores).
+      SignalR__Redis__ConnectionString: ${REDIS_CONNECTION:-redis:6379,password=${REDIS_PASSWORD:-}}
+      Auth__CodePepper: ${AUTH_CODE_PEPPER:?set AUTH_CODE_PEPPER}
+      # Phase 1 code has local-disk storage only (no S3 provider yet): uploads live on the persistent `uploads`
+      # volume, so run ONE api instance until an S3 storage provider is built (see production-readiness 01 §7).
+      Storage__Provider: ${STORAGE_PROVIDER:-Local}
+      Storage__LocalRootPath: /var/lib/dsr/uploads
+      Scanner__Provider: ClamAv
+      Scanner__ClamAvHost: ${CLAMAV_HOST:-clamav}
+      Scanner__ClamAvPort: ${CLAMAV_PORT:-3310}
+      Uploads__SigningKey: ${UPLOADS_SIGNING_KEY:?set UPLOADS_SIGNING_KEY}
+      ForwardedHeaders__KnownProxies__0: ${FORWARDED_KNOWN_PROXY:-}
+      ForwardedHeaders__KnownNetworks__0: ${FORWARDED_KNOWN_NETWORK:-}
+      AllowedHosts: ${ALLOWED_HOSTS:?set ALLOWED_HOSTS}
+      Cors__AllowedOrigins__0: ${CORS_ORIGIN:-}
+    volumes:
+      - uploads:/var/lib/dsr/uploads   # back up with the database at the same point in time (production-readiness 04)
     depends_on:
       - redis
-      - minio
+      - clamav
     expose:
       - "8080"
     healthcheck:
-      # The aspnet image has no curl: use dotnet-free bash TCP check; the load balancer should probe /health/ready.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 || exit 1"]
+      # The aspnet image has no curl: bash TCP request to /health/ready (the load balancer probes the same path).
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 40s
+    networks: [internal]
+
+  worker:
+    build:
+      context: ../../src/api
+      dockerfile: Dockerfile.worker
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # No listening port, so no HTTP check: the container is healthy while the dotnet process (PID 1) is alive;
+    # `restart: unless-stopped` restarts it if it exits (ProductionStartupGuard exits on bad config). Watch the
+    # worker's log lines instead (backups-monitoring plan).
+    environment:
+      <<: *dotnet-env
     networks: [internal]
 
   web:
@@ -41,35 +80,59 @@ services:
       context: ../../src/web
       dockerfile: Dockerfile
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, /var/cache/nginx]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       - api
     ports:
       # TLS is terminated by the provider's load balancer or a reverse proxy in front (domain-ssl-email.md, later).
-      - "${WEB_PORT:-80}:80"
+      - "${WEB_PORT:-80}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks: [internal]
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    read_only: true
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     networks: [internal]
 
-  minio:
-    image: minio/minio:latest   # pin a release tag before use
+  # Malware scanner for uploads (Scanner:Provider=ClamAv; the API refuses DevStub in Production). Pin a tag before use.
+  # MinIO was removed in the M5 review: the Phase 1 code has no S3 storage provider yet (local volume `uploads`).
+  clamav:
+    image: clamav/clamav:stable
     restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
     volumes:
-      - minio-data:/data
-    networks: [internal]   # no published ports: reachable only by the api; presigned URLs need a public endpoint (decide with the cloud)
+      - clamav-db:/var/lib/clamav
+    expose:
+      - "3310"
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 300s   # first signature download takes minutes
+    networks: [internal]
 
 volumes:
   redis-data:
-  minio-data:
+  uploads:
+  clamav-db:
 
 networks:
   internal:

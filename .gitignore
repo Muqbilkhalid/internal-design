@@ -103,6 +103,10 @@ dump.rdb
 # Browsers live in the Windows profile (%LOCALAPPDATA%\ms-playwright), never here.
 # test-results/ is listed above.
 playwright-report/
+# axe a11y scan output (p8 M4)
+a11y-out/
+# UAT dry-run screenshots/JSON (p8 M6)
+uat-out/
 blob-report/
 playwright/.cache/
 .playwright/

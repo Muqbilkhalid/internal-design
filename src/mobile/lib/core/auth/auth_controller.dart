@@ -19,8 +19,15 @@ final class AuthUnknown extends AuthState {
 }
 
 final class AuthSignedOut extends AuthState {
-  const AuthSignedOut();
+  const AuthSignedOut({this.unverifiedEmail});
+
+  /// p8 M7: set when a token refresh was refused with 403 `email_not_verified`: the router opens the code screen
+  /// for this email. Null = plain sign-out.
+  final String? unverifiedEmail;
 }
+
+/// Last signed-in client email (not a secret), kept so a refresh refused for an unverified email knows whom to ask.
+const String lastSessionEmailKey = 'last_session_email';
 
 final class AuthSignedIn extends AuthState {
   const AuthSignedIn(this.me);
@@ -43,6 +50,14 @@ class AuthController extends Notifier<AuthState> {
     ref.listen<int>(sessionExpiredProvider, (_, __) {
       state = const AuthSignedOut();
     });
+    ref.listen<int>(emailNotVerifiedProvider, (_, __) {
+      final current = state;
+      final email = current is AuthSignedIn
+          ? current.me.email
+          : ref.read(sharedPreferencesProvider).getString(lastSessionEmailKey);
+      // Unknown email: the plain sign-out (the sign-in page then meets the 403 itself).
+      state = AuthSignedOut(unverifiedEmail: (email ?? '').isEmpty ? null : email);
+    });
     Future<void>.microtask(_restore);
     return const AuthUnknown();
   }
@@ -62,7 +77,8 @@ class AuthController extends Notifier<AuthState> {
     } on ApiException catch (e) {
       // Offline at start: keep the tokens and show sign-in; a rejected session is already cleared.
       if (e.status == 401) await storage.clear();
-      state = const AuthSignedOut();
+      // The interceptor may already have moved to "signed out, verify this email" (403 email_not_verified).
+      if (state is! AuthSignedOut) state = const AuthSignedOut();
     }
   }
 
@@ -99,10 +115,15 @@ class AuthController extends Notifier<AuthState> {
 
   /// Local sign-out without calling the server: after account deletion the session is already gone.
   Future<void> clearLocalSession() async {
+    final prefs = ref.read(sharedPreferencesProvider);
     await ref.read(tokenStorageProvider).clear();
     await ref.read(pendingLinkStoreProvider).forgetUser(); // the account is gone: nothing to open for it
+    unawaited(prefs.remove(lastSessionEmailKey));
     state = const AuthSignedOut();
   }
+
+  /// Leaves the forced code screen (the user chose "back to sign in").
+  void dismissUnverified() => state = const AuthSignedOut();
 
   /// Saves a pending device language with `PATCH /me {preferredLanguage}`. Returns true when a pending language
   /// existed (so the device language stays, even if the save failed: it is retried on the next start).
@@ -140,6 +161,7 @@ class AuthController extends Notifier<AuthState> {
 
   /// Revokes the refresh token on the server (best effort), clears storage and goes to sign-in.
   Future<void> signOut() async {
+    final prefs = ref.read(sharedPreferencesProvider); // read before any await (the container may be gone later)
     // p7 M5 (decision 2026-12-22): delete the push token while the session is still valid. A no-op when push is off.
     try {
       await ref.read(pushServiceProvider).unregister();
@@ -156,11 +178,16 @@ class AuthController extends Notifier<AuthState> {
       }
     }
     await storage.clear();
+    unawaited(prefs.remove(lastSessionEmailKey));
     state = const AuthSignedOut();
   }
 
   AuthState _gate(Me me) {
     if (me.isClient) {
+      final email = me.email;
+      if (email != null && email.isNotEmpty) {
+        unawaited(ref.read(sharedPreferencesProvider).setString(lastSessionEmailKey, email));
+      }
       // p7 M7: remember who is signed in, so a push tap made later while signed out can be tied to this account.
       unawaited(ref.read(pendingLinkStoreProvider).rememberUser(me.id));
       return AuthSignedIn(me);

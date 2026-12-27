@@ -93,6 +93,44 @@ describe('project wizard', () => {
     expect(await screen.findByText('Choose how this service gets its design.')).toBeInTheDocument();
   });
 
+  it('UAT-08: un-selecting a service removes it from the checkbox and the Selected list at once', async () => {
+    const calls = mockApi({
+      ...choices,
+      'GET /api/v1/projects/p1': () => json(project({ services: [svc('s1', catalog[0])] })),
+      'DELETE /api/v1/projects/p1/services/s1': () => empty(204),
+    });
+    const user = userEvent.setup();
+    renderApp('/client/projects/p1/wizard/6', client);
+    const box = await screen.findByRole('checkbox', { name: /Interior design/ });
+    await waitFor(() => expect(box).toBeChecked());
+    await user.click(box);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Interior design/ })).not.toBeChecked());
+    expect(screen.queryByRole('button', { name: /Remove.*Interior design/ })).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+  });
+
+  it('UAT-09: two files chosen together are both listed', async () => {
+    let n = 0;
+    upload.mockImplementation(async (f: File) => ({ id: `f-${f.name}` }));
+    mockApi({
+      ...choices,
+      'GET /api/v1/projects/p1': () => json(project()),
+      'POST /api/v1/projects/p1/references': (c) => {
+        const id = (c.body as { fileId: string }).fileId;
+        return json({ id: `r${++n}`, kind: 'FILE', purpose: 'PROJECT_REFERENCE', fileId: id, fileName: id.slice(2), url: null, title: null, serviceId: null }, 201);
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/client/projects/p1/wizard/5', client);
+    await screen.findByText('No references yet');
+    await user.upload(screen.getByTestId('upload-PROJECT_REFERENCE'), [
+      new File(['x'], 'a.pdf', { type: 'application/pdf' }),
+      new File(['y'], 'b.pdf', { type: 'application/pdf' }),
+    ]);
+    expect(await screen.findByText('a.pdf')).toBeInTheDocument();
+    expect(await screen.findByText('b.pdf')).toBeInTheDocument();
+  });
+
   it('shows an upload rejected by the scanner and keeps the file out of the list', async () => {
     const { ApiError } = await import('../api/client');
     upload.mockRejectedValue(new ApiError(422, { status: 422, code: 'file_infected', title: 'x' } as never));

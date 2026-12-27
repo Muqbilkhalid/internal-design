@@ -53,6 +53,13 @@ locks files in `node_modules` and `npm ci` then fails halfway.
    keeps `web-prev`, serves on 5301.
 5. **Check**: open `http://localhost:5301`, sign in, `http://localhost:5300/health/ready`.
 
+**Mobile access over Tailscale (staging only, p8 M6, client decision 2026-12-24):** staging's API listens on
+`http://localhost:5300` **and** this server's Tailscale address `http://100.123.153.8:5300`. The list is
+`ApiExtraHosts` of the staging entry in `scripts/_env.ps1`, and `deploy-api.ps1` turns it into `ASPNETCORE_URLS`.
+There is no firewall change, because Tailscale's own inbound rule covers it. Dev and production never get this
+setting. The iOS/Android **debug** builds allow plain http to that host only. Check it from the client's Mac:
+`curl http://100.123.153.8:5300/health/ready` should answer `Healthy`. Details: `docs/testing/b5-mobile-mac.md`.
+
 **Roll back the code:** `deploy-api.ps1 -Environment staging -Rollback` and/or `deploy-web.ps1 ... -Rollback`
 (restarts the previous build; the failed one is kept as `api-failed`). Migrations are not reversed by this: if a
 migration must be undone, restore the pre-deploy backup (section 5).
@@ -93,13 +100,16 @@ background processes and **do not survive a reboot**: after a restart run `deplo
 
 ## 6. Redis and S3-compatible storage
 
-Neither is used by the code yet (SignalR backplane, OTP rate-limit counters and file storage come in later
-builds; `tech-stack.md`). **Nothing is installed now.** Assumptions:
+Redis is still not used by the code (SignalR backplane and shared counters fall back to memory on a single instance; `tech-stack.md`).
+**Nothing is installed for it.** File storage now has two providers (p9 M1 t3): `Storage__Provider=Local` (default, the folder
+`%LOCALAPPDATA%\Platform\uploads\<environment>` or `Storage__LocalRootPath`) and `S3` (`AWSSDK.S3`, settings `Storage__S3__*` in
+`production-readiness/01-config-secrets-checklist.md` §5). Downloads always stream through the API's signed links, so the bucket stays private
+and needs no CORS.
 
-| | Local without Docker (when the code needs it) | Cloud |
+| | Local without Docker | Cloud |
 |---|---|---|
-| Redis 7 | Preferred: the code falls back to in-memory implementations (single instance needs no backplane or shared counters). If a real Redis is needed: Memurai (native Windows, Redis-compatible) or Redis on another machine | managed Redis 7 in the Saudi region, TLS on, private network only |
-| S3 storage | Preferred: a filesystem implementation of the storage interface under `%LOCALAPPDATA%\dsr\<env>\files` (presigned URL flow stubbed by the API). If real S3 behaviour is needed: MinIO native Windows binary on a local port | S3-compatible bucket of a Saudi provider (private bucket, presigned URLs, server-side encryption), via `AWSSDK.S3` |
+| Redis 7 | The code falls back to in-memory implementations (single instance needs no backplane or shared counters). If a real Redis is needed: Memurai (native Windows, Redis-compatible) or Redis on another machine | managed Redis 7 in the Saudi region, TLS on, private network only |
+| S3 storage | `Local` provider for normal dev and staging. To test the S3 code: `pwsh -NoProfile -File scripts/test-s3-local.ps1` starts **versitygw** (POSIX backend, `%LOCALAPPDATA%\dsr\tools\versitygw`, 127.0.0.1:9100, random keys per run) and runs the integration test. MinIO's community binaries are no longer served (HTTP 410, project archived), so `scripts/test-s3-minio.ps1` no longer works. `scripts/test-storage-copy.ps1` tries the local-disk to S3 copy tool the same way | S3-compatible bucket of a Saudi provider (private bucket, versioning, SSE, least-privilege policy on the prefix), `Storage__Provider=S3` |
 
 The Backend Developer decides the fallbacks behind the interfaces; this document is updated then. The cloud compose
 file includes `redis` and `minio` only for a single-VM deployment; with managed services remove them and point the
@@ -156,3 +166,49 @@ How to try a protected call (admin example):
 Endpoints that need no sign-in (sign-up, sign-in, health) have no lock icon. Use only dev/staging accounts. The
 document declares the scheme `Bearer` (HTTP, JWT); the web client types (`src/web/openapi.json`, `npm run api:gen`)
 are generated from the same document.
+
+## 9a. Test-support endpoint (staging/dev, for automated tests)
+
+`GET /api/test-support/outbox/latest?to=<email|phone>&kind=otp|email` returns the newest code from the dev outbox
+(`%LOCALAPPDATA%\Platform\dev-outbox`) as `{ code, link, token, template, sentAt }`; `kind=otp` reads the SMS files, `kind=email`
+the email files (sign-up code/link, password reset, invitation, admin MFA). Rules:
+
+- Exists only in Development or Staging **and** `TestSupport:Enabled=true` **and** `TestSupport:ApiKey` set. Otherwise the route is not
+  mapped. In Production `TestSupport__Enabled=true` makes the API and the Worker refuse to start (`ProductionStartupGuard`).
+- Header `X-Test-Support-Key: <key>` (constant-time compare). Missing/wrong key, unknown `kind`, nothing sent, or a recipient that is
+  not a test recipient all answer **404**. Test recipients: emails starting `uat-` or `qa-`, any `*@dsr.local`, and phones listed in
+  `TestSupport:AllowedPhones:0..n` (exact E.164). Anonymous otherwise; not in Scalar/openapi.
+- The key is never in the repo: `scripts/deploy-api.ps1` reads `%LOCALAPPDATA%\dsr\secrets\test-support-key.txt` (generates a random one
+  if missing) and passes it to the staging API as `TestSupport__ApiKey`. Tests read the same file, or the environment variable
+  `DSR_TEST_SUPPORT_KEY` (set it from that file; on the Mac, copy the value into the shell, not into a file in the repo).
+  Phone numbers used by tests are added in staging with `TestSupport__AllowedPhones__0`.
+- Staging test phone (t27, 2026-12-24): `scripts/deploy-api.ps1` sets `TestSupport__AllowedPhones__0` to a fake KSA number
+  (`+966500000099`, not a real line, not a secret) and the same number is the confirmed mobile of `uat-client-en@dsr.local` on staging.
+  Mobile OTP tests: request the code for that number, then read it with `GET /api/test-support/outbox/latest?to=%2B966500000099&kind=otp`
+  (header `X-Test-Support-Key`). Checked: request 202, test-support 200 with a 6-digit code.
+- Over Tailscale (Mac): `http://100.123.153.8:5300/api/test-support/outbox/latest?...` (http, staging only).
+
+## 10. Required production settings (names only)
+
+In `Production` the API and the Worker check these at start-up (`ProductionStartupGuard`, B5 M1) and refuse to start with one
+error that lists every problem (setting names, never values). Set them through the secret store or environment variables
+(`:` becomes `__`). Other environments (Development, Staging) are not checked. Scalar and the OpenAPI document are always off in
+Production, whatever `ApiDocs:Enabled` says.
+
+| Process | Setting | Rule |
+|---|---|---|
+| API + Worker | `ConnectionStrings__Default` | required |
+| API | `Jwt__PrivateKey` | required (ES256 key, PKCS#8 base64) |
+| API | `Uploads__SigningKey` | required, at least 32 characters |
+| API | `Scanner__Provider` | must be `ClamAv` (`DevStub` and empty are refused) |
+| API | `Senders__Email__Provider`, `Senders__Sms__Provider`, `Senders__Push__Provider` | must name a real provider (empty, `Dev`, `DevStub`, `Fake`, `Logging`, `None` are refused); Email must be `Smtp`, Push must be `Fcm`; SMS: any real name until p9 M2 |
+| API (and Worker with the dispatcher) | `Senders__Email__Smtp__Host`, `__FromAddress`; `__Security` not `None`; `__Password` when `__Username` is set | required when Email is `Smtp` |
+| API (and Worker with the dispatcher) | `Senders__Push__Fcm__CredentialsJson` or `__CredentialsPath` (file must exist); `__ValidateOnly` | credentials required; `ValidateOnly=true` refused |
+| API | `Storage__Provider` | `Local` (default) or `S3`; anything else refused |
+| API | `Storage__S3__Bucket`; `__AccessKey` + `__SecretKey` together or neither; `__ServiceUrl` an absolute URL when set | required when Storage is `S3` |
+| API + Worker | `TestSupport__Enabled` | must not be `true` (test outbox endpoint is staging/dev only) |
+| Worker | `ConnectionStrings__Retention` | required (purge login) |
+| Worker | `Senders__Email__Provider`, `Senders__Push__Provider` | required only when `Notifications__DispatcherHost` = `Worker` |
+
+Email (`Smtp`) and push (`Fcm`) are implemented (p9 M1); until the SMS provider (Msegat, p9 M2) exists the SMS name cannot be a real one in
+practice. A new provider's implementation must be registered in `Platform.Api/Program.cs` (and the Worker) and added to the guard before it can be named here.

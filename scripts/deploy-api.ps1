@@ -10,7 +10,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][ValidateSet('staging')][string]$Environment,
-  [switch]$Rollback, [switch]$Stop, [switch]$StartOnly
+  [switch]$Rollback, [switch]$Stop, [switch]$StartOnly, [switch]$DevPush
 )
 . (Join-Path $PSScriptRoot '_env.ps1')
 $e = Get-DsrEnvironment $Environment
@@ -46,13 +46,40 @@ foreach ($k in 'ConnectionStrings:Default', 'Jwt:PrivateKey') {
   if (-not $s.ContainsKey($k)) { Write-Host "$k missing in user-secrets '$($e.SecretsId)': run scripts/migrate.ps1 -Environment $Environment" -ForegroundColor Red; exit 1 }
 }
 # The API gets only what it needs at run time (no migrator credentials).
+$urls = @("http://localhost:$($e.ApiPort)")
+if ($e.PSObject.Properties['ApiExtraHosts']) { $urls += $e.ApiExtraHosts | ForEach-Object { "http://$($_):$($e.ApiPort)" } }
+Write-Step "[$Environment] listen on $($urls -join ', ')"
 $runEnv = @{
   ASPNETCORE_ENVIRONMENT        = $e.AspNetEnv
-  ASPNETCORE_URLS               = "http://localhost:$($e.ApiPort)"
+  ASPNETCORE_URLS               = ($urls -join ';')
   ConnectionStrings__Default    = $s['ConnectionStrings:Default']
   Jwt__PrivateKey               = $s['Jwt:PrivateKey']
 }
 if ($s.ContainsKey('ConnectionStrings:Retention')) { $runEnv['ConnectionStrings__Retention'] = $s['ConnectionStrings:Retention'] }
+# Test-support endpoint (staging only; p8 M6 t17): the key lives in %LOCALAPPDATA%\dsr\secrets\test-support-key.txt
+# (generated here when missing, never printed or committed). Tests read it from there or from DSR_TEST_SUPPORT_KEY.
+$tsDir = Join-Path $env:LOCALAPPDATA 'dsr\secrets'
+$tsFile = Join-Path $tsDir 'test-support-key.txt'
+if (-not (Test-Path $tsFile)) {
+  New-Item -ItemType Directory -Force $tsDir | Out-Null
+  $bytes = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+  Set-Content -Path $tsFile -Value ([Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')) -NoNewline
+  Write-Host "generated a new test-support key file: $tsFile" -ForegroundColor Yellow
+}
+$runEnv['TestSupport__Enabled'] = 'true'
+$runEnv['TestSupport__ApiKey'] = (Get-Content $tsFile -Raw).Trim()
+# Fake KSA test phone for the mobile OTP tests (not a real number, not a secret): linked to uat-client-en@dsr.local on staging.
+$runEnv['TestSupport__AllowedPhones__0'] = '+966500000099'
+# p9 M1: real push through FCM when the Firebase service-account key is on this server (outside the repo, never printed).
+# Email stays Dev and storage stays Local (disk) until the client has an SMTP account / bucket. -DevPush keeps the dev push sender.
+$fcmKey = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'dsr\firebase') -Filter '*-firebase-adminsdk-*.json' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($fcmKey -and -not $DevPush) {
+  $runEnv['Senders__Push__Provider'] = 'Fcm'
+  $runEnv['Senders__Push__Fcm__CredentialsPath'] = $fcmKey.FullName
+  Write-Step "[$Environment] push: Fcm (service-account key file found)"
+} else {
+  Write-Step "[$Environment] push: Dev sender"
+}
 $api = Start-DsrProcess 'dotnet' @('Platform.Api.dll') $current $runEnv (Join-Path $e.Root 'logs/api')
 Save-Pid $e 'api' $api.Id
 if (-not (Wait-Http "http://localhost:$($e.ApiPort)/health/ready" 90)) {

@@ -2,7 +2,7 @@
 // Accounts are named `qa-p5m3-<tag>-<run>-<n>@dsr.local`; the client removes them before go-live.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { api, activeServices, adminToken, cityIds, e164, expect, outbox, qaMobile, qaPassword } from './support';
+import { api, activeServices, adminToken, cityIds, e164, expect, outbox, qaMobile, qaPassword, registerVerified } from './support';
 import type { ApiResult, Lang, Person } from './support';
 
 export * from './support';
@@ -56,11 +56,7 @@ export const must = (r: ApiResult, what: string, ok: number[] = [200, 201, 204])
 export interface Client extends Person { token: string }
 export async function newClient(tag: string, lng: Lang): Promise<Client> {
   const e = email(tag), password = qaPassword(), name = `QA P5M3 ${tag}`;
-  const r = await (await api()).post('/api/v1/auth/register/email', {
-    data: { fullName: name, email: e, password, preferredLanguage: lng.toUpperCase(), clientType: 'mobile', acceptTerms: true, acceptPrivacy: true, termsVersion: '1.0', privacyVersion: '1.0', marketingOptIn: false },
-  });
-  if (r.status() !== 201) throw new Error(`register ${tag}: ${r.status()}`);
-  const token = ((await r.json()) as { accessToken: string }).accessToken;
+  const token = await registerVerified({ fullName: name, email: e, password, preferredLanguage: lng.toUpperCase(), clientType: 'mobile', acceptTerms: true, acceptPrivacy: true, termsVersion: '1.0', privacyVersion: '1.0', marketingOptIn: false });
   const me = await req('GET', '/api/v1/me', token);
   return { id: me.json.id as string, email: e, password, name, token };
 }

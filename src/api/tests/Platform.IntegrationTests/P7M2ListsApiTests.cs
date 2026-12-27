@@ -364,14 +364,16 @@ public sealed class P7M2ListsApiTests(ApiFactory factory) : IAsyncLifetime
         var offer = await OfferedAsync(await StartAsync());
         var limit = await AcceptedAsync(await StartAsync());
         var before = (await J(await offer.Admin.GetAsync("/api/v1/admin/dashboard"))).GetProperty("tiles");
-        await SqlAsync("update app.project_services set status_changed_at = now() - interval '3 days' where id = @id", ("id", Guid.Parse(offer.Design)));
+        // Far in the past: the list is oldest first and capped, and the shared test database keeps older QA offers (t24 F-1).
+        await SqlAsync("update app.project_services set status_changed_at = now() - interval '3650 days' where id = @id", ("id", Guid.Parse(offer.Design)));
         await SqlAsync("update app.project_services set status = 'DELIVERED', revisions_used = 3, revisions_allowed = 3, status_changed_at = now() - interval '4 days' where id = @id", ("id", Guid.Parse(limit.Design)));
 
         var dash = await J(await offer.Admin.GetAsync("/api/v1/admin/dashboard"));
         var tiles = dash.GetProperty("tiles");
-        Assert.Equal(before.GetProperty("offersOlderThan48h").GetInt32() + 1, tiles.GetProperty("offersOlderThan48h").GetInt32());
-        Assert.Equal(before.GetProperty("revisionLimitCases").GetInt32() + 1, tiles.GetProperty("revisionLimitCases").GetInt32());
-        Assert.Equal(before.GetProperty("clientsInactiveOver3Days").GetInt32() + 1, tiles.GetProperty("clientsInactiveOver3Days").GetInt32());
+        // At least +1: other test classes run at the same time on the shared test database and can add their own cases.
+        Assert.True(tiles.GetProperty("offersOlderThan48h").GetInt32() >= before.GetProperty("offersOlderThan48h").GetInt32() + 1);
+        Assert.True(tiles.GetProperty("revisionLimitCases").GetInt32() >= before.GetProperty("revisionLimitCases").GetInt32() + 1);
+        Assert.True(tiles.GetProperty("clientsInactiveOver3Days").GetInt32() >= before.GetProperty("clientsInactiveOver3Days").GetInt32() + 1);
         Assert.Contains(dash.GetProperty("offersOlderThan48h").EnumerateArray(), i => i.GetProperty("id").GetString() == offer.Design);
         Assert.Contains(dash.GetProperty("revisionLimitCases").EnumerateArray(), i => i.GetProperty("id").GetString() == limit.Design);
 

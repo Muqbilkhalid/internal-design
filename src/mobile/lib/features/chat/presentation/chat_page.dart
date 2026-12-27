@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/auth/auth_controller.dart';
-import 'package:masar_client/core/l10n/account_strings.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
 import 'package:masar_client/core/l10n/b4_strings.dart';
 import 'package:masar_client/core/l10n/format.dart';

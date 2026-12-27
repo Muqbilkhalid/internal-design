@@ -1,4 +1,4 @@
-# FOR THE FUTURE CLOUD DEPLOYMENT ONLY. Local development and tests run without Docker (no Docker on the dev server).
+# FOR THE FUTURE CLOUD DEPLOYMENT ONLY (never built here: no Docker on the dev server).
 # Build context: src/web   ->   docker build -t platform-web -f Dockerfile .
 FROM node:22-alpine AS build
 WORKDIR /app
@@ -9,7 +9,9 @@ COPY . .
 ENV VITE_API_BASE_URL=""
 RUN npm run build
 
-FROM nginx:1.27-alpine AS final
+# Non-root nginx (uid 101) on port 8080. The root filesystem can be read-only (compose gives it tmpfs for caches).
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS final
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
+EXPOSE 8080

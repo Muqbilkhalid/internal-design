@@ -174,7 +174,9 @@ void main() {
       );
 
       await tester.tap(find.text('English'));
-      await tester.pumpAndSettle();
+      // Not pumpAndSettle: it would run past the snackbar's 4 s and dismiss it.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(currentDirection(tester), TextDirection.ltr);
       expect(
@@ -421,7 +423,10 @@ void main() {
       await tester.tap(find.byKey(const Key('delete-confirm')));
       await tester.pump();
       await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
+      // The Delete button shows a spinner while the re-auth sheet is open, so pumpAndSettle would never finish.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.enterText(_passwordField('reauth-password'), 'my-password');
       await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
       await tester.pumpAndSettle();
@@ -444,10 +449,15 @@ void main() {
       await tester.tap(find.byKey(const Key('delete-confirm')));
       await tester.pump();
       await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
+      // The Delete button shows a spinner while the re-auth sheet is open, so pumpAndSettle would never finish.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.byKey(const Key('reauth-send-code')));
-      await tester.pumpAndSettle();
+      // Still no pumpAndSettle: the Delete button behind the sheet keeps its spinner.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       verify(() => account.requestReauthOtp()).called(1);
       expect(find.text('We sent the code to your mobile.'), findsOneWidget);
 
@@ -467,11 +477,18 @@ void main() {
       when(() => account.deleteAccount(reauthToken: 'rt-3'))
           .thenThrow(_http(409, 'account_has_active_services'));
       final handle = await open(tester);
+      // The page never reads the auth state before the end: start the session restore now.
+      handle.container.listen(authControllerProvider, (_, __) {});
+      await tester.pump();
+      await tester.pump();
 
       await tester.tap(find.byKey(const Key('delete-confirm')));
       await tester.pump();
       await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
+      // The Delete button shows a spinner while the re-auth sheet is open, so pumpAndSettle would never finish.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.enterText(_passwordField('reauth-password'), 'pw');
       await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
       await tester.pumpAndSettle();
@@ -489,7 +506,10 @@ void main() {
       await tester.tap(find.byKey(const Key('delete-confirm')));
       await tester.pump();
       await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
+      // The Delete button shows a spinner while the re-auth sheet is open, so pumpAndSettle would never finish.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
       // Tap outside the sheet to dismiss it.
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();

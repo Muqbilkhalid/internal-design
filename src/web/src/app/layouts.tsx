@@ -5,15 +5,34 @@ import { useAuth } from '../features/auth/AuthContext';
 import { Button, LanguageSwitch } from '../shared/ui';
 import { NotificationBell } from '../features/notifications/NotificationBell';
 import { AdminSearchBox } from '../features/dashboard/AdminSearch';
+import { usePageTitle } from '../shared/ui/usePageTitle';
 import { ToastProvider } from '../shared/ui/Toast';
 
+function SkipLink() {
+  const { t } = useTranslation();
+  return (
+    <a
+      href="#main-content"
+      onClick={(e) => {
+        e.preventDefault();
+        document.getElementById('main-content')?.focus();
+      }}
+      className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-primary focus:shadow-lg"
+    >
+      {t('skipToContent')}
+    </a>
+  );
+}
+
 export function AuthLayout() {
+  usePageTitle();
   return (
     <div className="flex min-h-screen flex-col">
+      <SkipLink />
       <header className="flex justify-end p-4">
         <LanguageSwitch />
       </header>
-      <main className="flex flex-1 items-start justify-center p-4 md:items-center">
+      <main id="main-content" tabIndex={-1} className="outline-none flex flex-1 items-start justify-center p-4 md:items-center">
         <Outlet />
       </main>
     </div>
@@ -24,8 +43,10 @@ export function AuthLayout() {
 export function AppLayout() {
   const { t } = useTranslation();
   const { user, signOut } = useAuth();
+  usePageTitle();
   return (
     <div className="min-h-screen">
+      <SkipLink />
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2">
         <span className="text-lg font-semibold text-primary">{t('appName')}</span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -89,7 +110,7 @@ export function AppLayout() {
           ))}
         </nav>
       )}
-      <main className="mx-auto max-w-6xl p-4 md:p-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto outline-none max-w-6xl p-4 md:p-6">
         <ToastProvider>
           <Outlet />
         </ToastProvider>

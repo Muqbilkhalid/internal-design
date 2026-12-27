@@ -84,7 +84,13 @@ public sealed class AuthApiTests(ApiFactory factory) : IAsyncLifetime
         var email = NewEmail();
         var response = await client.PostAsJsonAsync("/api/v1/auth/register/email", RegisterBody(email));
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        var tokens = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False((await response.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("accessToken", out _));   // p8 M7: no tokens before the code
+
+        // p8 M7: the emailed 6-digit code verifies the email and signs the client in
+        var code = factory.LastEmail(email, "email-verification")!.Data!["code"];
+        var verified = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email, code, clientType = "mobile" });
+        Assert.True(verified.StatusCode == HttpStatusCode.OK, await verified.Content.ReadAsStringAsync());
+        var tokens = await verified.Content.ReadFromJsonAsync<JsonElement>();
         var me = await GetMeAsync(client, tokens.GetProperty("accessToken").GetString()!);
         _userIds.Add(me.GetProperty("id").GetGuid());
         return (email, tokens);
@@ -138,6 +144,21 @@ public sealed class AuthApiTests(ApiFactory factory) : IAsyncLifetime
         var verify = await client.PostAsJsonAsync("/api/v1/auth/mfa/verify", new { mfaToken = body.GetProperty("mfaToken").GetString(), code });
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
         return (await verify.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    [Fact]
+    public async Task Parallel_sign_ins_of_one_account_all_succeed()   // PERF-01: used to give 500 (xmin concurrency on the user row)
+    {
+        using var client = factory.CreateClient();
+        var (email, _) = await RegisterAsync(client);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+            client.PostAsJsonAsync("/api/v1/auth/login/email", new { email, password = Password })));
+
+        foreach (var r in responses)
+        {
+            Assert.True(r.StatusCode == HttpStatusCode.OK, $"{(int)r.StatusCode}: {await r.Content.ReadAsStringAsync()}");
+        }
     }
 
     [Fact]
@@ -311,11 +332,76 @@ public sealed class AuthApiTests(ApiFactory factory) : IAsyncLifetime
         var refresh2 = second.GetProperty("refreshToken").GetString()!;
         Assert.NotEqual(refresh1, refresh2);
 
+        // Reuse after the grace window (UAT-14) = theft: 401 and the whole family is revoked.
+        await BackdateRotationAsync(refresh1, seconds: 120);
         var reuse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh1 });
         Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
 
         var afterReuse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh2 });
         Assert.Equal(HttpStatusCode.Unauthorized, afterReuse.StatusCode);
+    }
+
+    [Fact]
+    public async Task UAT14_a_just_rotated_token_used_again_within_the_grace_window_keeps_the_session()
+    {
+        using var client = factory.CreateClient();
+        var (_, first) = await RegisterAsync(client);
+        var refresh1 = first.GetProperty("refreshToken").GetString()!;
+
+        var rotated = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh1 });
+        var refresh2 = (await rotated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refreshToken").GetString()!;
+
+        // A reload aborted the answer that carried refresh2, so the browser sends refresh1 again a moment later.
+        var again = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh1 });
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        var refresh3 = (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refreshToken").GetString()!;
+        Assert.NotEqual(refresh2, refresh3);
+
+        // Both successors still work: the family was not revoked.
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh3 })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh2 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task UAT14_concurrent_refreshes_with_the_same_token_all_succeed()
+    {
+        using var client = factory.CreateClient();
+        var (_, first) = await RegisterAsync(client);
+        var refresh1 = first.GetProperty("refreshToken").GetString()!;
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4)
+            .Select(_ => client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh1 })));
+        Assert.All(answers, a => Assert.Equal(HttpStatusCode.OK, a.StatusCode));
+
+        foreach (var a in answers)
+        {
+            var next = (await a.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refreshToken").GetString()!;
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = next })).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task UAT14_no_grace_after_logout()
+    {
+        using var client = factory.CreateClient();
+        var (_, first) = await RegisterAsync(client);
+        var refresh1 = first.GetProperty("refreshToken").GetString()!;
+        var rotated = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh1 });
+        var refresh2 = (await rotated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refreshToken").GetString()!;
+        await client.PostAsJsonAsync("/api/v1/auth/logout", new { refreshToken = refresh2 });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = refresh1 })).StatusCode);
+    }
+
+    /// <summary>Moves the rotation of a refresh token into the past (outside the UAT-14 grace window).</summary>
+    private async Task BackdateRotationAsync(string rawToken, int seconds)
+    {
+        await using var connection = await OpenAsync("Migrator");
+        await using var command = new NpgsqlCommand(
+            "update app.refresh_tokens set revoked_at = revoked_at - make_interval(secs => @s) where token_hash = @h", connection);
+        command.Parameters.AddWithValue("s", (double)seconds);
+        command.Parameters.AddWithValue("h", Platform.Modules.Identity.Application.JwtTokenService.HashRefreshToken(rawToken));
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
     }
 
     [Fact]

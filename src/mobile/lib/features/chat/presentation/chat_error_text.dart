@@ -1,5 +1,4 @@
 import 'package:masar_client/core/api/api_exception.dart';
-import 'package:masar_client/core/l10n/account_strings.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
 import 'package:masar_client/core/l10n/b4_strings.dart';
 import 'package:masar_client/features/projects/application/file_upload_service.dart';

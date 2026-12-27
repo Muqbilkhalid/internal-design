@@ -66,6 +66,7 @@ export default function AdminSearchPage() {
   };
   const total = data ? data.projects.length + data.services.length + data.clients.length + data.freelancers.length : 0;
   const status = (s: string) => t(`status.service.${s}`, { defaultValue: s });
+  const account = (s: string) => t(`admin.status.${s}`, { defaultValue: s });
 
   return (
     <div>
@@ -105,7 +106,7 @@ export default function AdminSearchPage() {
             <Section title={t('search.clients')}>
               <List>
                 {data.clients.map((c) => (
-                  <Hit key={c.id} to={`/admin/clients/${c.id}`} meta={c.status}>
+                  <Hit key={c.id} to={`/admin/clients/${c.id}`} meta={account(c.status)}>
                     <span dir="auto">{c.fullName}</span>
                   </Hit>
                 ))}
@@ -116,7 +117,7 @@ export default function AdminSearchPage() {
             <Section title={t('search.freelancers')}>
               <List>
                 {data.freelancers.map((f) => (
-                  <Hit key={f.id} to={`/admin/freelancers/${f.id}`} meta={f.status}>
+                  <Hit key={f.id} to={`/admin/freelancers/${f.id}`} meta={account(f.status)}>
                     <span dir="auto">{f.fullName}</span>
                   </Hit>
                 ))}

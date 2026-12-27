@@ -26,6 +26,7 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger()
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+    ProductionStartupGuard.EnsureValid(builder.Configuration, builder.Environment.IsProduction(), StartupHost.Api);   // Production: no dev senders/scanner, keys present
 
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
@@ -114,10 +115,17 @@ try
     });
     });
     builder.Services.Configure<SendersOptions>(builder.Configuration.GetSection(SendersOptions.SectionName));
-    builder.Services.AddSingleton<IEmailSender, DevEmailSender>();   // dev senders until the client chooses providers
+    if (Platform.Modules.Notifications.Senders.EmailSenderExtensions.UsesSmtp(builder.Configuration))   // Senders:Email:Provider = Smtp
+        Platform.Modules.Notifications.Senders.EmailSenderExtensions.AddSmtpEmailSender(builder.Services,builder.Configuration, builder.Environment.IsProduction());
+    else
+        builder.Services.AddSingleton<IEmailSender, DevEmailSender>();   // dev senders until the client chooses providers
     builder.Services.AddSingleton<ISmsSender, DevSmsSender>();
-    builder.Services.AddSingleton<IPushSender, DevPushSender>();
+    if (Platform.Modules.Notifications.Senders.PushSenderExtensions.UsesFcm(builder.Configuration))   // Senders:Push:Provider = Fcm
+        Platform.Modules.Notifications.Senders.PushSenderExtensions.AddFcmPushSender(builder.Services, builder.Configuration);
+    else
+        builder.Services.AddSingleton<IPushSender, DevPushSender>();
     builder.Services.AddAuthRateLimiting(builder.Configuration);
+    builder.Services.AddForwardedHeadersFromConfiguration(builder.Configuration);   // SEC-04: only the listed proxies are trusted
     builder.Services.AddPersistence(
         builder.Configuration,
         IdentityModule.Assembly,
@@ -149,7 +157,8 @@ try
     builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, Platform.Api.Hubs.SubUserIdProvider>();
     builder.Services.AddSingleton<Platform.Api.Hubs.SignalRChatEvents>();
     builder.Services.AddSingleton<Platform.Modules.Chat.Application.IChatEvents>(sp => new Platform.Api.Hubs.CompositeChatEvents(
-        sp.GetRequiredService<Platform.Api.Hubs.SignalRChatEvents>(), sp.GetRequiredService<Platform.Modules.Notifications.NotificationChatEvents>()));   // hub + N-19; replaces the no-op default
+        new Platform.Api.Hubs.BackgroundChatEvents(sp.GetRequiredService<Platform.Api.Hubs.SignalRChatEvents>(),
+            sp.GetRequiredService<ILogger<Platform.Api.Hubs.BackgroundChatEvents>>()), sp.GetRequiredService<Platform.Modules.Notifications.NotificationChatEvents>()));   // hub + N-19; replaces the no-op default
     builder.Services.AddSingleton<Platform.Modules.Notifications.Application.INotificationRealtime, Platform.Api.Hubs.SignalRNotificationRealtime>();
     builder.Services.AddNotificationHost(builder.Configuration, "Api");   // Notifications:DispatcherHost = Api (default) | Worker
 
@@ -242,16 +251,47 @@ try
 
     var app = builder.Build();
 
+    app.UseForwardedHeadersFromConfiguration(app.Configuration);   // first: later steps (limiter, logs) see the real client IP
     app.UseSerilogRequestLogging();
     app.UseExceptionHandler();
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHsts();   // SEC-01: Strict-Transport-Security (the API is JSON only; TLS ends at the proxy or Kestrel)
+    }
+
+    // SEC-01 (ASVS 14.4): defensive headers on every answer. The API serves JSON and files, never pages, so the CSP is closed;
+    // the Scalar docs (dev/staging only) load scripts and are left without a CSP.
+    app.Use(async (context, next) =>
+    {
+        context.Response.OnStarting(() =>
+        {
+            var headers = context.Response.Headers;
+            headers["X-Content-Type-Options"] = "nosniff";
+            headers["Referrer-Policy"] = "no-referrer";
+            headers["X-Frame-Options"] = "DENY";
+            if (!context.Request.Path.StartsWithSegments("/scalar") && !context.Request.Path.StartsWithSegments("/openapi"))
+            {
+                headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+            }
+
+            if (context.Request.Path.StartsWithSegments("/api/v1/auth"))
+            {
+                headers.CacheControl = "no-store";   // tokens in the answer must not be cached
+            }
+
+            return Task.CompletedTask;
+        });
+        await next();
+    });
     app.UseStatusCodePages();
     app.UseAuthRateLimiting();
     app.UseCors();
     app.UseAuthentication();
+    app.UseUserRateLimiting();   // SEC-03: after authentication, so the partition is the user id
     app.UseAuthorization();
 
     // Interactive API docs (Scalar) and the OpenAPI document: only when ApiDocs:Enabled is true (Development, Staging).
-    if (app.Configuration.GetValue<bool>("ApiDocs:Enabled"))
+    if (ProductionStartupGuard.ApiDocsEnabled(app.Configuration, app.Environment.IsProduction()))   // never in Production
     {
         app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
         app.MapScalarApiReference().AllowAnonymous();   // /scalar/v1
@@ -266,6 +306,11 @@ try
     // Liveness: the process is up (no dependencies). Readiness: the database answers. Both are public.
     app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
     app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
+
+    if (Platform.Api.TestSupport.TestSupportEndpoints.IsActive(app.Configuration, app.Environment))   // staging/dev tests only; never Production
+    {
+        Platform.Api.TestSupport.TestSupportEndpoints.Map(app);
+    }
 
     app.MapControllers();
     app.MapHub<Platform.Api.Hubs.RealtimeHub>(Platform.Api.Hubs.RealtimeHub.Path);

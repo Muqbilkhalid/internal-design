@@ -24,20 +24,25 @@ public sealed class AuthController(
 {
     private static bool IsWeb(string? clientType) => string.Equals(clientType, "web", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Client sign-up with consent. Returns the tokens of the new account and sends the verification email.</summary>
-    /// <remarks>Duplicate email: always 409 <c>email_already_registered</c>, whoever owns the email (client, freelancer or admin; P3M6-15).</remarks>
+    /// <summary>Client sign-up with consent. Sends the 6-digit verification code; returns no tokens (p8 M7).</summary>
+    /// <remarks>
+    /// Duplicate email: always 409 <c>email_already_registered</c>, whoever owns the email (client, freelancer or admin; P3M6-15).
+    /// Continue with <c>POST /auth/verify-email</c> (<c>email</c>, <c>code</c>, <c>clientType</c>): that signs the client in.
+    /// Accounts not verified within <c>Auth:UnverifiedAccountDays</c> (7) are closed by the Worker.
+    /// </remarks>
     [HttpPost("register/email")]
-    [ProducesResponseType<AuthTokens>(StatusCodes.Status201Created)]
+    [ProducesResponseType<RegisterResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Register([FromBody] RegisterEmailRequest request, CancellationToken cancellationToken)
     {
         var result = await auth.RegisterAsync(request, cancellationToken);
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, Shape(result.Value, IsWeb(request.ClientType))) : this.ToResult(result.Error);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToResult(result.Error);
     }
 
     /// <summary>Email + password sign-in. A wrong password returns 401 <c>unauthenticated</c>; repeated failures lock the account.</summary>
+    /// <remarks>p8 M7: the right password on an unverified sign-up returns 403 <c>email_not_verified</c> (no tokens): show the code screen.</remarks>
     /// <remarks>An admin gets <c>200 { mfaRequired: true, mfaToken, ... }</c> and no tokens: continue with <c>POST /auth/mfa/verify</c>.</remarks>
     [HttpPost("login/email")]
     [ProducesResponseType<AuthTokens>(StatusCodes.Status200OK)]
@@ -165,15 +170,40 @@ public sealed class AuthController(
     }
 
     /// <summary>Verifies the email with the link <c>token</c>, or with <c>email</c> + the 6-digit <c>code</c> (max 5 wrong tries per code).</summary>
+    /// <remarks>
+    /// p8 M7: with <c>email</c> + <c>code</c> + <c>clientType</c> (web|mobile) a client or freelancer is signed in and the
+    /// response is the token pair (as <c>POST /auth/login/email</c>; web: refresh token in the cookie). Without
+    /// <c>clientType</c>, with the link token or for an admin the response stays <c>{ emailVerified: true }</c>.
+    /// </remarks>
     [HttpPost("verify-email")]
     [ProducesResponseType<VerifiedResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<AuthTokens>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request, CancellationToken cancellationToken)
     {
-        var result = await emailAccounts.VerifyEmailAsync(request, cancellationToken);
-        return result.IsSuccess ? Ok(new VerifiedResponse(true)) : this.ToResult(result.Error);
+        var result = await auth.VerifyEmailAsync(request, cancellationToken);
+        if (result.IsFailure)
+        {
+            return this.ToResult(result.Error);
+        }
+
+        return result.Value is { } outcome ? Respond(Result.Success(outcome)) : Ok(new VerifiedResponse(true));
+    }
+
+    /// <summary>p8 M7: corrects the email of a sign-up that is not verified yet. Needs the current email and password; a new code goes to <c>newEmail</c>.</summary>
+    /// <remarks>401 wrong email/password, 409 <c>email_already_registered</c> (new email taken) or <c>email_already_verified</c>, 429 within 60 s of the last code.</remarks>
+    [HttpPost("verify-email/change-email")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ChangeSignUpEmail([FromBody] ChangeSignUpEmailRequest request, CancellationToken cancellationToken)
+    {
+        var result = await auth.ChangeSignUpEmailAsync(request, cancellationToken);
+        return result.IsSuccess ? Accepted() : this.ToResult(result.Error);
     }
 
     /// <summary>Sends a new verification email. Always 202 (no account enumeration); 60 s between emails, 5 per day.</summary>

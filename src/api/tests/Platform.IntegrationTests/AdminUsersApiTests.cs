@@ -213,6 +213,26 @@ public sealed class AdminUsersApiTests(ApiFactory factory) : IAsyncLifetime
     // ---------------------------------------------------------------- freelancers: create, invitation, accept
 
     [Fact]
+    public async Task A_used_invitation_link_says_already_used_while_unknown_or_replaced_links_stay_invalid_UAT06()
+    {
+        var (admin, _) = await AdminClientAsync();
+        var email = NewEmail();
+        var created = await CreateFreelancerAsync(admin, await FreelancerBodyAsync(email));
+        var token = factory.LastEmail(email, "invitation")!.Data!["token"];
+        using var anonymous = ClientWith(null);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.PostAsJsonAsync(Auth + "invitations/accept", AcceptBody(token))).StatusCode);
+
+        var again = await anonymous.PostAsJsonAsync(Auth + "invitations/accept", AcceptBody(token));
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal("invitation_already_used", await ErrorCode(again));
+
+        var unknown = await anonymous.PostAsJsonAsync(Auth + "invitations/accept", AcceptBody("not-a-real-token-" + Guid.NewGuid().ToString("N")));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, unknown.StatusCode);
+        Assert.Equal("invalid_or_expired_token", await ErrorCode(unknown));
+        Assert.NotEqual(Guid.Empty, created.GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task Creating_a_freelancer_sends_the_invitation_and_accepting_it_activates_the_account()
     {
         var (admin, adminId) = await AdminClientAsync();

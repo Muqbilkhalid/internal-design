@@ -1,0 +1,60 @@
+// UAT t10: settle the accept-404 after UI Assign / Reassign. Data prefix qa-p8m6-.
+import { expect, test, uatSignIn } from './uat-support';
+import { qaClient, qaFreelancer, qaProject } from './uat-data';
+import { t, req } from '../b2-support';
+import { writeFileSync, mkdirSync } from 'node:fs';
+
+const dlg = (p: import('@playwright/test').Page) => p.getByRole('dialog');
+test('accept 404 probe', async ({ page, lng }) => {
+  test.setTimeout(240_000);
+  const out: string[] = [];
+  mkdirSync('uat-out', { recursive: true });
+  const cl = await qaClient('t10', lng);
+  const p1 = await qaProject(cl, 'T10-1');
+  const a = await qaFreelancer('t10a', lng), b = await qaFreelancer('t10b', lng);
+  await uatSignIn(page, lng, 'uat-admin@dsr.local');
+  const probe = async (who: string, tok: string, label: string) => {
+    const g = await req('GET', `/api/v1/services/${p1.designId}`, tok);
+    out.push(`${label} ${who}: GET service ${g.status} ${g.status < 300 ? 'status=' + g.json.status + ' version=' + g.json.version : JSON.stringify(g.json).slice(0, 120)}`);
+    const offers = await req('GET', `/api/v1/freelancer/offers`, tok);
+    out.push(`${label} ${who}: offers ${offers.status} ${JSON.stringify(offers.json).slice(0, 200)}`);
+  };
+  const ui = async (action: string, who: string, withReason: boolean) => {
+    await page.goto(`/admin/services/${p1.designId}`);
+    await page.getByRole('button', { name: t(lng, `adminSvc.action.${action}`), exact: true }).click();
+    const d = dlg(page); await expect(d).toBeVisible();
+    out.push(`${action} dialog: ` + (await d.innerText()).replace(/\s+/g, ' ').slice(0, 300));
+    out.push(`select ${await d.locator('select').count()} radios ${await d.getByRole('radio').count()}`);
+    const sel = d.locator('select');
+    if (await sel.count()) await sel.selectOption({ label: who });
+    if (withReason) await d.getByRole('textbox').fill('qa-p8m6 reassign probe t10');
+    await d.locator('button[type=submit], button').last().click(); await page.waitForTimeout(1500);
+    out.push(`after ${action} main: ` + (await page.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 250));
+  };
+  await ui('assign', a.name, false);
+  await probe('A', a.token, 'assign'); await probe('B', b.token, 'assign');
+  const v = (await req('GET', `/api/v1/services/${p1.designId}`, a.token)).json.version;
+  const acc = await req('POST', `/api/v1/services/${p1.designId}/actions/accept`, a.token, { version: v }, true);
+  out.push(`accept by A: ${acc.status} ${JSON.stringify(acc.json).slice(0, 200)}`);
+  await page.goto(`/admin/services/${p1.designId}`); await page.waitForTimeout(1500);
+  out.push('api status after accept: ' + (await req('GET', `/api/v1/services/${p1.designId}`, a.token)).json.status);
+  out.push('buttons: ' + (await page.locator('main button').allInnerTexts()).join(' | ').slice(0, 300));
+  const mt = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  out.push(`expected A=${a.name} B=${b.name} ids ${a.id} ${b.id}`);
+  out.push('main: ' + mt.slice(mt.indexOf('Freelancer', 400) > 0 ? mt.length - 900 : 0));
+  writeFileSync(`uat-out/t10-accept-${lng}.txt`, out.join('\n'));
+  await page.getByRole('button', { name: t(lng, 'adminSvc.action.hold'), exact: true }).click();
+  const h = dlg(page); await expect(h).toBeVisible();
+  await h.getByRole('textbox').fill('12345'); await h.getByRole('button').last().click(); await page.waitForTimeout(700);
+  await h.getByRole('textbox').fill('qa-p8m6 on hold t10'); await h.getByRole('button').last().click(); await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: t(lng, 'adminSvc.action.resume'), exact: true }).click();
+  await dlg(page).getByRole('button').last().click(); await page.waitForTimeout(1500);
+  out.push('status after hold/resume: ' + (await req('GET', `/api/v1/services/${p1.designId}`, a.token)).json.status);
+  await ui('reassign', b.name, true);
+  await probe('A', a.token, 'reassign'); await probe('B', b.token, 'reassign');
+  const v2 = (await req('GET', `/api/v1/services/${p1.designId}`, b.token)).json.version;
+  const acc2 = await req('POST', `/api/v1/services/${p1.designId}/actions/accept`, b.token, { version: v2 }, true);
+  out.push(`accept by B: ${acc2.status} ${JSON.stringify(acc2.json).slice(0, 200)}`);
+  mkdirSync('uat-out', { recursive: true });
+  writeFileSync(`uat-out/t10-accept-${lng}.txt`, out.join('\n'));
+});

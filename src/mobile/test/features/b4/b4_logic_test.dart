@@ -65,7 +65,7 @@ void main() {
 
   group('chat api matches the contract', () {
     test('messages, send, read and unread use the contract paths and bodies', () async {
-      final page = {'items': [], 'nextBefore': null, 'unread': 0, 'canWrite': true};
+      final page = {'items': <Object?>[], 'nextBefore': null, 'unread': 0, 'canWrite': true};
       var a = _Adapter(200, page);
       await ChatApi(_dio(a)).messages('p1', before: 9, limit: 30);
       expect(a.requests.single.path, '/api/v1/projects/p1/messages');
@@ -81,7 +81,7 @@ void main() {
       expect(a.requests.single.path, '/api/v1/projects/p1/messages/read');
       expect(a.requests.single.data, {'messageId': 'm1'});
 
-      a = _Adapter(200, {'totalUnread': 2, 'items': []});
+      a = _Adapter(200, {'totalUnread': 2, 'items': <Object?>[]});
       expect((await ChatApi(_dio(a)).unread()).totalUnread, 2);
       expect(a.requests.single.path, '/api/v1/chats/unread');
     });
@@ -98,7 +98,7 @@ void main() {
 
   group('notifications api matches the contract', () {
     test('list, count, read, read-all, devices, preferences', () async {
-      var a = _Adapter(200, {'items': [], 'page': 1, 'pageSize': 20, 'total': 0});
+      var a = _Adapter(200, {'items': <Object?>[], 'page': 1, 'pageSize': 20, 'total': 0});
       await NotificationsApi(_dio(a)).list(unreadOnly: true);
       expect(a.requests.single.queryParameters, {'page': 1, 'pageSize': 20, 'unreadOnly': true});
 
@@ -163,9 +163,9 @@ void main() {
 
     test('dashboard parses; empty detection', () {
       final d = ClientDashboard.fromJson({
-        'needsMyAction': [],
+        'needsMyAction': <Object?>[],
         'drafts': [{'projectId': 'p', 'title': 'T', 'updatedAt': '2026-12-22T10:00:00Z', 'completedSteps': '2'}],
-        'toRate': [],
+        'toRate': <Object?>[],
         'counts': {'activeProjects': 1, 'servicesInProgress': 2, 'completedServices': 3},
         'projectsByStatus': {'ACTIVE': 1},
         'servicesAwaitingClient': 0,

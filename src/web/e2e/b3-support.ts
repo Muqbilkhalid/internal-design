@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { activeServices, adminToken, api, cityIds, e164, outbox, qaMobile, qaPassword, serviceList, nameOf } from './b2-support';
+import { activeServices, adminToken, api, cityIds, e164, outbox, qaMobile, qaPassword, registerVerified, serviceList, nameOf } from './b2-support';
 import type { ApiResult, Client, Freelancer, Lang } from './b2-support';
 import { expect, key, must, req, serviceOf } from './b2-support';
 
@@ -46,11 +46,7 @@ const email = (tag: string): string => `qa-p6m3-${tag}-${RUN}-${++seq}@dsr.local
 
 export async function newClient3(tag: string, lng: Lang): Promise<Client> {
   const e = email(tag), password = qaPassword(), name = `QA P6M3 ${tag}`;
-  const r = await (await api()).post('/api/v1/auth/register/email', {
-    data: { fullName: name, email: e, password, preferredLanguage: lng.toUpperCase(), clientType: 'mobile', acceptTerms: true, acceptPrivacy: true, termsVersion: '1.0', privacyVersion: '1.0', marketingOptIn: false },
-  });
-  if (r.status() !== 201) throw new Error(`register ${tag}: ${r.status()}`);
-  const token = ((await r.json()) as { accessToken: string }).accessToken;
+  const token = await registerVerified({ fullName: name, email: e, password, preferredLanguage: lng.toUpperCase(), clientType: 'mobile', acceptTerms: true, acceptPrivacy: true, termsVersion: '1.0', privacyVersion: '1.0', marketingOptIn: false });
   const me = await req('GET', '/api/v1/me', token);
   return { id: me.json.id as string, email: e, password, name, token };
 }

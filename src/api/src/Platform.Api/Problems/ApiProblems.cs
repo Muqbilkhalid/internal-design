@@ -13,7 +13,8 @@ public static class ApiProblems
     {
         "validation_failed" or "body_or_attachment_required" =>StatusCodes.Status400BadRequest,
         "unauthenticated" or "token_expired" => StatusCodes.Status401Unauthorized,
-        "forbidden" or "chat_read_only" or "account_deactivated" or "mfa_required" or "reauth_required" => StatusCodes.Status403Forbidden,
+        "forbidden" or "chat_read_only" or "account_deactivated" or "mfa_required" or "reauth_required"
+            or "email_not_verified" or "external_sign_in_not_allowed" => StatusCodes.Status403Forbidden,
         "not_found" => StatusCodes.Status404NotFound,
         "status_changed" or "transition_not_allowed" or "email_already_registered" or "account_has_active_services" or "provider_already_linked"
             or "mobile_already_registered" or "freelancer_has_active_assignments" or "last_active_admin" or "cannot_deactivate_self"
@@ -24,7 +25,7 @@ public static class ApiProblems
             or "service_not_waiting_for_design" or "approval_not_pending" or "service_not_askable" or "service_not_awaiting_client"
             or "service_not_in_progress" or "service_not_in_revision" or "service_not_delivered" or "revision_limit_reached"
             or "service_not_deliverable" or "deliverable_frozen" or "service_not_completed" or "already_rated" or "no_comment"
-            or "already_hidden" or "service_not_started" => StatusCodes.Status409Conflict,
+            or "already_hidden" or "service_not_started" or "invitation_already_used" or "email_already_verified" => StatusCodes.Status409Conflict,
         "scanner_unavailable" => StatusCodes.Status503ServiceUnavailable,
         "rate_limited" => StatusCodes.Status429TooManyRequests,
         "internal_error" => StatusCodes.Status500InternalServerError,

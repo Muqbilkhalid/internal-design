@@ -778,9 +778,9 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["AuthTokens"];
-                        "application/json": components["schemas"]["AuthTokens"];
-                        "text/json": components["schemas"]["AuthTokens"];
+                        "text/plain": components["schemas"]["RegisterResponse"];
+                        "application/json": components["schemas"]["RegisterResponse"];
+                        "text/json": components["schemas"]["RegisterResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -1544,9 +1544,9 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["VerifiedResponse"];
-                        "application/json": components["schemas"]["VerifiedResponse"];
-                        "text/json": components["schemas"]["VerifiedResponse"];
+                        "text/plain": components["schemas"]["AuthTokens"];
+                        "application/json": components["schemas"]["AuthTokens"];
+                        "text/json": components["schemas"]["AuthTokens"];
                     };
                 };
                 /** @description Bad Request */
@@ -1562,6 +1562,89 @@ export interface paths {
                 };
                 /** @description Unprocessable Entity */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeSignUpEmailRequest"];
+                    "text/json": components["schemas"]["ChangeSignUpEmailRequest"];
+                    "application/*+json": components["schemas"]["ChangeSignUpEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6526,6 +6609,11 @@ export interface components {
             /** Format: int32 */
             displayOrder: null | number | string;
         };
+        ChangeSignUpEmailRequest: {
+            email: null | string;
+            password: null | string;
+            newEmail: null | string;
+        };
         ChatAttachmentDto: {
             /** Format: uuid */
             fileId: string;
@@ -6551,6 +6639,8 @@ export interface components {
             hiddenReason: null | string;
             /** Format: date-time */
             hiddenAt: null | string;
+            /** Format: uuid */
+            projectId: string;
         };
         ChatPageDto: {
             items: components["schemas"]["ChatMessageDto"][];
@@ -7333,6 +7423,10 @@ export interface components {
             privacyVersion: null | string;
             marketingOptIn: boolean;
         };
+        RegisterResponse: {
+            verificationRequired: boolean;
+            email: string;
+        };
         ReplyRequest: {
             text?: null | string;
             version?: null | string;
@@ -7476,13 +7570,11 @@ export interface components {
             /** Format: uuid */
             linkedDesignServiceId?: null | string;
         };
-        VerifiedResponse: {
-            emailVerified: boolean;
-        };
         VerifyEmailRequest: {
             token: null | string;
             email: null | string;
             code: null | string;
+            clientType?: null | string;
         };
         WorkloadItemDto: {
             /** Format: uuid */

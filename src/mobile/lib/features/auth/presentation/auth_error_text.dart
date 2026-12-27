@@ -36,6 +36,10 @@ String apiErrorText(
       return l10n.errorActiveServices;
     case 'no_confirmed_mobile':
       return l10n.errorNoConfirmedMobile;
+    case 'external_sign_in_not_allowed': // 403, admin accounts (p8 M7)
+      return l10n.errorExternalNotAllowed;
+    case 'email_already_verified': // 409, change email on a verified account
+      return l10n.errorEmailAlreadyVerified;
     case 'rate_limited':
       return l10n.errorTooManyAttempts;
     case 'update_required':

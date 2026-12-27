@@ -40,17 +40,19 @@ public sealed class EmailAccountService(
             new Dictionary<string, string> { ["code"] = issued.Code!, ["token"] = issued.Token, ["link"] = link }), ct);
     }
 
-    public async Task<Result> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct)
+    /// <summary>Verifies the email; returns the account and whether the 6-digit code (not the link) was used.</summary>
+    public async Task<Result<VerifiedEmail>> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         var now = clock.GetUtcNow();
         UserActionToken? token;
+        var byCode = false;
         if (!string.IsNullOrWhiteSpace(request.Token))
         {
             token = await tokens.FindByTokenAsync(request.Token.Trim(), ActionPurposes.EmailVerification, ct);
             if (token is null || !tokens.IsUsable(token))
             {
-                return Result.Failure(InvalidCode);
+                return Result.Failure<VerifiedEmail>(InvalidCode);
             }
         }
         else if (!string.IsNullOrWhiteSpace(request.Email) && request.Code is { Length: 6 } code && code.All(char.IsAsciiDigit))
@@ -61,12 +63,12 @@ public sealed class EmailAccountService(
             if (token is null)
             {
                 _ = tokens.HashCode(userId ?? Guid.Empty, code);   // same work for unknown accounts
-                return Result.Failure(InvalidCode);
+                return Result.Failure<VerifiedEmail>(InvalidCode);
             }
 
             if (token.Attempts >= _options.CodeMaxAttempts)
             {
-                return Result.Failure(InvalidCode);
+                return Result.Failure<VerifiedEmail>(InvalidCode);
             }
 
             if (!CryptographicOperations.FixedTimeEquals(tokens.HashCode(token.UserId, code), token.CodeHash!))
@@ -74,19 +76,21 @@ public sealed class EmailAccountService(
                 token.Attempts++;
                 db.Add(NewEvent(token.UserId, "EMAIL_VERIFICATION_FAILED", "FAILURE", "bad_code", null));
                 await db.SaveChangesAsync(ct);
-                return Result.Failure(InvalidCode);
+                return Result.Failure<VerifiedEmail>(InvalidCode);
             }
+
+            byCode = true;
         }
         else
         {
-            return Result.Failure(new Error("validation_failed", "Send a token, or an email with a 6-digit code.",
+            return Result.Failure<VerifiedEmail>(new Error("validation_failed", "Send a token, or an email with a 6-digit code.",
                 new Dictionary<string, string[]> { ["token"] = ["required"], ["code"] = ["required"] }));
         }
 
         var user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.Id == token.UserId, ct);
         if (user is null || user.Status != UserStatus.Active)
         {
-            return Result.Failure(InvalidCode);
+            return Result.Failure<VerifiedEmail>(InvalidCode);
         }
 
         token.ConsumedAt = now;
@@ -98,7 +102,39 @@ public sealed class EmailAccountService(
 
         await db.SaveChangesAsync(ct);
         await tokens.InvalidateOpenAsync(user.Id, ActionPurposes.EmailVerification, ct);
-        return Result.Success();
+        return Result.Success(new VerifiedEmail(user, byCode));
+    }
+
+    /// <summary>
+    /// p8 M7: corrects the email of an unverified sign-up. The caller already proved the password (AuthService). Old codes
+    /// die, a new code goes to the new address, and the change is audited (no addresses in the audit row).
+    /// </summary>
+    public async Task ChangeUnverifiedEmailAsync(AppUser user, string newEmail, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        user.Email = newEmail;
+        user.NormalizedEmail = newEmail.ToUpperInvariant();
+        user.EmailConfirmed = false;
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
+        await tokens.InvalidateOpenAsync(user.Id, ActionPurposes.EmailVerification, ct);
+        var issued = AddVerification(user.Id);
+        db.Add(NewEvent(user.Id, "EMAIL_VERIFICATION_REQUESTED", "SUCCESS", "email_changed", null));
+        await db.SaveChangesAsync(ct);
+        await SendVerificationAsync(user, issued, ct);
+    }
+
+    /// <summary>p8 M7 rule 5: tells the account owner that a Google/Apple sign-in was added (sign-in, auto-link or profile).</summary>
+    public async Task SendLoginAddedAsync(AppUser user, string provider, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (string.IsNullOrWhiteSpace(user.Email) || !user.EmailConfirmed)
+        {
+            return;
+        }
+
+        var (subject, body) = EmailTemplates.LoginAdded(user.PreferredLanguage, user.FullName, provider, clock.GetUtcNow());
+        await TrySendAsync(new EmailMessage(user.Email, "login-added", user.PreferredLanguage, subject, body,
+            new Dictionary<string, string> { ["provider"] = provider }), ct);
     }
 
     /// <summary>Always succeeds from the caller's view (no account enumeration). Sends only for an unverified account that is not throttled.</summary>
@@ -220,9 +256,23 @@ public sealed class EmailAccountService(
         };
 }
 
+/// <summary>A verified email: the account and whether the 6-digit code (true) or the link (false) was used.</summary>
+public sealed record VerifiedEmail(AppUser User, bool ByCode);
+
 /// <summary>Email texts in Arabic and English (the Arabic labels are drafts until the client approves them).</summary>
 internal static class EmailTemplates
 {
+    public static (string Subject, string Body) LoginAdded(string language, string name, string provider, DateTimeOffset at)
+    {
+        var name2 = provider == ExternalProviders.Apple ? "Apple" : "Google";
+        var when = at.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+        return language == "AR"
+            ? ($"تمت إضافة تسجيل الدخول عبر {name2} إلى حسابك في مسار",
+                $"مرحباً {name}،\n\nتمت إضافة تسجيل الدخول عبر {name2} إلى حسابك في مسار ({when}).\n\nإذا لم تقم بذلك فغيّر كلمة المرور وأزل هذه الطريقة من صفحة الحساب، أو تواصل مع فريق المنصة.")
+            : ($"{name2} sign-in was added to your Masar account",
+                $"Hello {name},\n\n{name2} sign-in was added to your Masar account ({when}).\n\nIf this was not you, change your password and remove this method from your account page, or contact the platform team.");
+    }
+
     public static (string Subject, string Body) Verification(string language, string name, string code, string link, int hours)
         => language == "AR"
             ? ("تأكيد بريدك الإلكتروني",

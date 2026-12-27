@@ -6,3 +6,4 @@ export { Input } from './Input';
 export { Label } from './Label';
 export { LanguageSwitch } from './LanguageSwitch';
 export { Spinner } from './Spinner';
+export { ModalOverlay, useDialogFocus } from './useDialogFocus';

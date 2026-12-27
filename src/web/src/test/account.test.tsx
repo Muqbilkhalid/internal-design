@@ -70,7 +70,7 @@ describe('account page', () => {
       'PATCH /api/v1/me': () => json(profile({ preferredLanguage: 'AR' })),
     });
     renderApp('/client/account', client);
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'العربية' }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'العربية', pressed: false }));
     await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ fullName: 'Sara Ali', preferredLanguage: 'AR' });
     expect(await screen.findByText('حسابي', { selector: 'h1' })).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('account page', () => {
   it('keeps the language when the server refuses', async () => {
     mockApi({ 'GET /api/v1/me/logins': () => json(logins()), 'PATCH /api/v1/me': () => problem(500, 'internal_error') });
     renderApp('/client/account', client);
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'العربية' }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'العربية', pressed: false }));
     expect(await screen.findByText('The server had a problem. Try again later')).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('ltr');
   });

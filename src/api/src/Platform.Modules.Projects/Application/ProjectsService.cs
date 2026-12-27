@@ -177,6 +177,11 @@ public sealed class ProjectsService(AppDbContext db, ServiceStatusChanger change
     {
         ArgumentNullException.ThrowIfNull(user);
         var project = await ScopeProjects(user).FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (project is null && IsFreelancerOnly(user) && (await FormerServiceIdsAsync(user.Id, id, ct)).Count > 0)
+        {
+            project = await db.Set<Project>().AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);   // UAT-07: read-only, own services only
+        }
+
         return project is null ? Result.Failure<ProjectDetailDto>(ProjectErrors.NotFound) : Result.Success(await BuildDetailAsync(project, ct, ServiceViewer.From(user)));
     }
 
@@ -185,21 +190,35 @@ public sealed class ProjectsService(AppDbContext db, ServiceStatusChanger change
     public async Task<bool> ProjectVisibleAsync(CurrentUser user, Guid projectId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return await ScopeProjects(user).AnyAsync(p => p.Id == projectId, ct);
+        return await ScopeProjects(user).AnyAsync(p => p.Id == projectId, ct)
+            || IsFreelancerOnly(user) && (await FormerServiceIdsAsync(user.Id, projectId, ct)).Count > 0;
     }
+
+    private static bool IsFreelancerOnly(CurrentUser user) => !user.IsInRole(Roles.Admin) && user.IsInRole(Roles.Freelancer);
+
+    /// <summary>
+    /// UAT-07 (decision 2026-12-22): services of the project on which the freelancer prepared a delivered (non-draft) round but is no longer assigned.
+    /// The rounds table belongs to Assignments, so it is read with parameterized SQL (as the ratings are).
+    /// </summary>
+    private async Task<List<Guid>> FormerServiceIdsAsync(Guid userId, Guid projectId, CancellationToken ct)
+        => await db.Database.SqlQuery<Guid>($"""
+            select distinct r.project_service_id as "Value" from app.delivery_rounds r join app.project_services s on s.id = r.project_service_id
+            where s.project_id = {projectId} and r.freelancer_id = {userId} and r.status <> 'DRAFT' and s.status <> 'DRAFT'
+            """).ToListAsync(ct);
 
     public async Task<IReadOnlyList<Guid>> VisibleServiceIdsAsync(CurrentUser user, Guid projectId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(user);
-        if (!await ScopeProjects(user).AnyAsync(p => p.Id == projectId, ct))
+        var userId = user.Id;
+        var onlyMine = IsFreelancerOnly(user);
+        var former = onlyMine ? await FormerServiceIdsAsync(userId, projectId, ct) : [];
+        if (!await ScopeProjects(user).AnyAsync(p => p.Id == projectId, ct) && former.Count == 0)
         {
             return [];
         }
 
-        var userId = user.Id;
-        var onlyMine = !user.IsInRole(Roles.Admin) && user.IsInRole(Roles.Freelancer);
         return await db.Set<ProjectServiceItem>().AsNoTracking()
-            .Where(s => s.ProjectId == projectId && s.Status != ServiceStatuses.Draft && (!onlyMine || s.CurrentFreelancerId == userId))
+            .Where(s => s.ProjectId == projectId && s.Status != ServiceStatuses.Draft && (!onlyMine || s.CurrentFreelancerId == userId || former.Contains(s.Id)))
             .Select(s => s.Id).ToListAsync(ct);
     }
 
@@ -974,9 +993,10 @@ public sealed class ProjectsService(AppDbContext db, ServiceStatusChanger change
         viewer ??= ServiceViewer.Client;
         var viewerId = viewer.UserId;
         var onlyMine = viewer.Role == StatusActor.FreelancerRole;
+        var former = onlyMine && only == null ? await FormerServiceIdsAsync(viewerId, p.Id, ct) : [];
         var rows = await (from s in db.Set<ProjectServiceItem>().AsNoTracking()
                           join c in db.Set<CatalogServiceItem>() on s.CatalogServiceId equals c.Id
-                          where s.ProjectId == p.Id && (only == null || s.Id == only) && (!onlyMine || s.CurrentFreelancerId == viewerId)
+                          where s.ProjectId == p.Id && (only == null || s.Id == only) && (!onlyMine || only != null || s.CurrentFreelancerId == viewerId || former.Contains(s.Id))
                           orderby s.ServiceNo
                           select new { s, c, Version = EF.Property<uint>(s, "xmin") }).ToListAsync(ct);
         return (await ToDtosAsync(rows.Select(r => (r.s, r.c, p, r.Version)).ToList(), viewer, ct));
@@ -1047,9 +1067,27 @@ public sealed class ProjectsService(AppDbContext db, ServiceStatusChanger change
         ArgumentNullException.ThrowIfNull(user);
         var viewer = ServiceViewer.From(user);
         var service = await db.Set<ProjectServiceItem>().AsNoTracking().FirstOrDefaultAsync(s => s.Id == serviceId, ct);
-        if (service is null || await ScopeProjects(user).FirstOrDefaultAsync(p => p.Id == service.ProjectId, ct) is not { } project
-            || viewer.Role == StatusActor.FreelancerRole && service.CurrentFreelancerId != user.Id
-            || service.Status == ServiceStatuses.Draft)
+        if (service is null || service.Status == ServiceStatuses.Draft)
+        {
+            return Result.Failure<ServiceSummaryDto>(ProjectErrors.ServiceNotFound);
+        }
+
+        Project? project;
+        if (viewer.Role == StatusActor.FreelancerRole && service.CurrentFreelancerId != user.Id)
+        {
+            // UAT-07 / decision 2026-12-22: a reassigned freelancer keeps read-only access while they have a delivered (non-draft) round here.
+            // The table belongs to Assignments, so it is read with parameterized SQL (as the ratings are). Actions stay refused by the workflow (404).
+            var formerId = user.Id;
+            var hadRounds = await db.Database.SqlQuery<Guid>($"select id as \"Value\" from app.delivery_rounds where project_service_id = {serviceId} and freelancer_id = {formerId} and status <> 'DRAFT'")
+                .AnyAsync(ct);
+            project = hadRounds ? await db.Set<Project>().AsNoTracking().FirstOrDefaultAsync(p => p.Id == service.ProjectId, ct) : null;
+        }
+        else
+        {
+            project = await ScopeProjects(user).FirstOrDefaultAsync(p => p.Id == service.ProjectId, ct);
+        }
+
+        if (project is null)
         {
             return Result.Failure<ServiceSummaryDto>(ProjectErrors.ServiceNotFound);
         }

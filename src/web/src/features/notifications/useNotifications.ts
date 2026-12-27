@@ -12,7 +12,7 @@ export function useUnreadCount(): { unread: number; refresh: () => void } {
   }, []);
   useEffect(() => {
     refresh();
-    const off = getRealtime().subscribe({ unreadNotifications: (e) => setUnread(Number(e.unread)), reconnected: refresh });
+    const off = getRealtime().subscribe({ unreadNotifications: (e) => setUnread(Number(e.unread)), reconnected: refresh, connected: refresh });
     const timer = window.setInterval(refresh, POLL_MS);
     return () => {
       off();

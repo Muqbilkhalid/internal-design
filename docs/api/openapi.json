@@ -1367,17 +1367,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
+                  "$ref": "#/components/schemas/RegisterResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
+                  "$ref": "#/components/schemas/RegisterResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokens"
+                  "$ref": "#/components/schemas/RegisterResponse"
                 }
               }
             }
@@ -2469,17 +2469,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifiedResponse"
+                  "$ref": "#/components/schemas/AuthTokens"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifiedResponse"
+                  "$ref": "#/components/schemas/AuthTokens"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifiedResponse"
+                  "$ref": "#/components/schemas/AuthTokens"
                 }
               }
             }
@@ -2506,6 +2506,118 @@
           },
           "422": {
             "description": "Unprocessable Entity",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email/change-email": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSignUpEmailRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSignUpEmailRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSignUpEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "text/plain": {
                 "schema": {
@@ -10916,6 +11028,34 @@
           }
         }
       },
+      "ChangeSignUpEmailRequest": {
+        "required": [
+          "email",
+          "password",
+          "newEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ChatAttachmentDto": {
         "required": [
           "fileId",
@@ -14419,6 +14559,21 @@
           }
         }
       },
+      "RegisterResponse": {
+        "required": [
+          "verificationRequired",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
       "ReplyRequest": {
         "type": "object",
         "properties": {
@@ -15012,17 +15167,6 @@
           }
         }
       },
-      "VerifiedResponse": {
-        "required": [
-          "emailVerified"
-        ],
-        "type": "object",
-        "properties": {
-          "emailVerified": {
-            "type": "boolean"
-          }
-        }
-      },
       "VerifyEmailRequest": {
         "required": [
           "token",
@@ -15044,6 +15188,12 @@
             ]
           },
           "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientType": {
             "type": [
               "null",
               "string"

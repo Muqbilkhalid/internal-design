@@ -256,6 +256,7 @@ class CatalogServiceRef {
   final String type;
 
   bool get isDesign => sameCode(type, CatalogTypes.design);
+  bool get isImplementation => sameCode(type, CatalogTypes.implementation);
   String name(String languageCode) => languageCode == 'ar' ? nameAr : nameEn;
 }
 

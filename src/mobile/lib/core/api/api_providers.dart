@@ -26,6 +26,11 @@ final sessionExpiredProvider = NotifierProvider<SessionExpiredSignal, int>(
   SessionExpiredSignal.new,
 );
 
+/// p8 M7: a token refresh was refused with 403 `email_not_verified`; the tokens are already cleared.
+final emailNotVerifiedProvider = NotifierProvider<SessionExpiredSignal, int>(
+  SessionExpiredSignal.new,
+);
+
 final tokenStorageProvider = Provider<TokenStorage>((ref) => SecureTokenStorage());
 
 Dio _newDio(Ref ref) {
@@ -50,7 +55,7 @@ Dio _newDio(Ref ref) {
 final plainDioProvider = Provider<Dio>(_newDio);
 
 /// Dio with Bearer token, single-flight refresh on 401 and one retry.
-final apiDioProvider = Provider<Dio>((ref) {
+final Provider<Dio> apiDioProvider = Provider<Dio>((ref) {
   final dio = _newDio(ref);
   dio.interceptors.add(
     AuthInterceptor(
@@ -60,6 +65,10 @@ final apiDioProvider = Provider<Dio>((ref) {
       onSessionExpired: () async {
         await ref.read(tokenStorageProvider).clear();
         ref.read(sessionExpiredProvider.notifier).fire();
+      },
+      onEmailNotVerified: () async {
+        await ref.read(tokenStorageProvider).clear();
+        ref.read(emailNotVerifiedProvider.notifier).fire();
       },
     ),
   );
@@ -97,7 +106,7 @@ final externalProvidersProvider = Provider<Map<String, ExternalIdentityProvider>
   },
 );
 
-final authApiProvider = Provider<AuthApi>(
+final Provider<AuthApi> authApiProvider = Provider<AuthApi>(
   (ref) => AuthApi(
     plain: ref.read(plainDioProvider),
     authed: ref.read(apiDioProvider),

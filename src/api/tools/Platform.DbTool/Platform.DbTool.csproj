@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Platform.Persistence\Platform.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Modules.Files\Platform.Modules.Files.csproj" />
   </ItemGroup>
 
 </Project>

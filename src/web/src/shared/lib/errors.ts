@@ -19,6 +19,12 @@ export function errorMessage(e: unknown, t: TFunction): string {
   return t('errors.generic');
 }
 
+/** Like `errorMessage`, but for an admin creating an account for someone else: "sign in instead" would be wrong advice (UAT-03). */
+export function adminErrorMessage(e: unknown, t: TFunction): string {
+  if (e instanceof ApiError && e.code === 'email_already_registered') return t('errors.admin_email_already_registered');
+  return errorMessage(e, t);
+}
+
 /** Text for one server field code (`required`, `too_short`, `needs_digit`, ...). */
 export function fieldMessage(code: string, t: TFunction): string {
   return i18n.exists(`fieldErrors.${code}`) ? t(`fieldErrors.${code}`) : t('fieldErrors.invalid');

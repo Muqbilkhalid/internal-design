@@ -41,7 +41,11 @@ String? redirectForAuth(AuthState auth, String location, {bool onboardingDone = 
   switch (auth) {
     case AuthUnknown():
       return location == AppRoutes.splash ? null : AppRoutes.splash;
-    case AuthSignedOut():
+    case AuthSignedOut(:final unverifiedEmail):
+      // p8 M7: the refresh was refused because the email is not verified -> the code screen.
+      if (unverifiedEmail != null) {
+        return location == AppRoutes.verifyEmail ? null : AppRoutes.verifyEmail;
+      }
       if (!onboardingDone) {
         return location == AppRoutes.onboarding ? null : AppRoutes.onboarding;
       }
@@ -107,7 +111,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.verifyEmail,
-        builder: (context, state) => const VerifyEmailPage(),
+        builder: (context, state) => VerifyEmailPage(
+          args: state.extra is VerifyEmailArgs ? state.extra as VerifyEmailArgs : null,
+        ),
       ),
       GoRoute(
         path: AppRoutes.wrongRole,

@@ -33,6 +33,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+uat-out/
 blob-report/
 playwright/.cache/
 .vitest/

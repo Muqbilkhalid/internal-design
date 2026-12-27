@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import clsx from 'clsx';
-import { Button, Input } from '../../shared/ui';
+import { Button, Input, ModalOverlay } from '../../shared/ui';
 import { useToast } from '../../shared/ui/Toast';
 import { describeProblem } from '../../shared/lib/apiProblem';
 import { toLanguage } from '../../shared/lib/i18n';
@@ -157,7 +157,7 @@ export default function ProjectsListPage() {
         )}
       </LoadState>
       {confirm && (
-        <div role="alertdialog" aria-modal="true" aria-label={t('list.deleteDraft')} className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+        <ModalOverlay role="alertdialog" aria-label={t('list.deleteDraft')} className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-lg bg-surface p-4">
             <p className="mb-4">{t('list.deleteConfirm', { title: confirm.title || t('list.untitled') })}</p>
             <div className="flex justify-end gap-2">
@@ -165,7 +165,7 @@ export default function ProjectsListPage() {
               <Button variant="danger" onClick={() => void remove(confirm)}>{t('list.deleteYes')}</Button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
     </div>
   );

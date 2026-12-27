@@ -20,7 +20,10 @@ function Get-DsrEnvironment([ValidateSet('dev', 'staging')][string]$Name) {
     }
     'staging' {
       [pscustomobject]@{ Name = 'staging'; Database = 'dsr_staging'; SecretsId = 'dsr-platform-api-staging'; AspNetEnv = 'Staging'
-        ApiPort = 5300; WebPort = 5301; Root = Join-Path $base 'staging' }
+        ApiPort = 5300; WebPort = 5301; Root = Join-Path $base 'staging'
+        # p8 M6 (client, 2026-12-24): the API also listens on this server's Tailscale address so the client's Mac
+        # (iOS simulator test build) can reach it. Staging only; never production. localhost stays.
+        ApiExtraHosts = @('100.123.153.8') }
     }
   }
 }

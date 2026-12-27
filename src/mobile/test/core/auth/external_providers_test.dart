@@ -27,7 +27,7 @@ void main() {
     expect(GoogleIdentityProvider(serverClientId: '').isConfigured, isFalse);
     expect(GoogleIdentityProvider(serverClientId: 'web-client-id').isConfigured, isTrue);
     expect(AppleIdentityProvider(clientId: '').isConfigured, isFalse);
-    expect(AppleIdentityProvider(clientId: 'sa.masar.masar_client').isConfigured, isTrue);
+    expect(AppleIdentityProvider(clientId: 'sa.masar.client').isConfigured, isTrue);
   });
 
   test('authenticate on an unconfigured provider throws notConfigured, not a plugin error', () {

@@ -24,7 +24,7 @@ bundle ids and the Team ID are not secrets.
 
 ## 1. Decide the app id first
 
-- Working value: `sa.masar.masar_client`, used as both the Android package name and the iOS bundle id.
+- Working value: `sa.masar.client`, used as both the Android package name and the iOS bundle id.
 - It **cannot be changed** after the app is published, and Google/Apple ids are created for it. Pick the final one
   now, for example `sa.<company>.client`, and tell the PM.
 - Also decide the app's public name, in Arabic and English.

@@ -1,5 +1,6 @@
 {
   "appName": "Masar",
+  "skipToContent": "Skip to main content",
   "language": {
     "switch": "العربية",
     "label": "Language"
@@ -62,6 +63,14 @@
     "verifiedTitle": "Email verified",
     "verifiedBody": "Your email address is verified.",
     "verifyLater": "Verify later",
+    "verifyRequiredNote": "Verify your email to continue. We sent a code to your inbox.",
+    "changeEmail": "Wrong email? Change it",
+    "changeEmailTitle": "Change your email",
+    "newEmail": "New email",
+    "currentPassword": "Your password",
+    "changeEmailSubmit": "Send a new code",
+    "changeEmailCancel": "Back to the code",
+    "emailChanged": "We sent a new code to {{email}}.",
     "mfaTitle": "Second step",
     "mfaLead": "Enter the code we sent to {{target}}.",
     "forgotTitle": "Reset your password",
@@ -83,7 +92,7 @@
     "invitationExpiredTitle": "This invitation has expired",
     "invitationExpiredBody": "The invitation link is invalid or has expired. Ask the platform team to send a new one.",
     "invitationUsedTitle": "Invitation already used",
-    "invitationUsedBody": "This account is already active. Sign in with your password.",
+    "invitationUsedBody": "This invitation has already been used – please sign in",
     "validation": {
       "emailRequired": "Enter your email",
       "emailInvalid": "Enter a valid email address",
@@ -109,6 +118,10 @@
     "rate_limited": "Too many attempts. Try again later",
     "account_deactivated": "This account is deactivated. Contact the platform team",
     "email_already_registered": "This email is already registered. Sign in instead",
+    "email_already_verified": "This email is already verified. Sign in instead",
+    "email_not_verified": "Verify your email first. Enter the code we sent you",
+    "external_sign_in_not_allowed": "Admin accounts cannot sign in with Google or Apple. Use your email and password",
+    "admin_email_already_registered": "This email already has an account (a client or another user), so it cannot be used here. Use another email.",
     "mobile_already_registered": "This mobile number is already registered",
     "invalid_or_expired_code": "The code is wrong or has expired",
     "invalid_or_expired_token": "The link is invalid or has expired",
@@ -133,7 +146,6 @@
     "code_already_exists": "This code already exists",
     "name_already_exists": "This name already exists",
     "service_role_mismatch": "A selected service does not match the freelancer's work roles",
-    "cannot_change_own_account": "You cannot change your own account",
     "cannot_deactivate_self": "You cannot deactivate your own account"
   },
   "fieldErrors": {

@@ -47,7 +47,7 @@ final notificationPreferencesProvider =
 
 /// Email preferences (`GET` / `PUT /me/notification-preferences`). Only chat and reminders can be switched; the
 /// workflow notifications are always on and shown locked by the screen.
-class PreferencesController extends Notifier<PreferencesState> {
+class PreferencesController extends AutoDisposeNotifier<PreferencesState> {
   @override
   PreferencesState build() {
     Future<void>.microtask(load);

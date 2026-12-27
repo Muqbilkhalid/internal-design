@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getRealtime } from '../chat/realtime';
 import type { ReactNode } from 'react';
-import { api, refreshSession, setSessionLostHandler } from '../../api/client';
+import { api, refreshSession, setSessionLostHandler, setVerifyRequiredHandler } from '../../api/client';
 import { tokenStore } from '../../api/tokens';
 import { clearUnsavedPick, setLanguage, toApiLanguage, unsavedPick } from '../../shared/lib/i18n';
 import { loadMe, logout } from './authService';
@@ -99,7 +99,15 @@ export function AuthProvider({ initialUser, children }: { initialUser?: SessionU
 
   useEffect(() => {
     setSessionLostHandler(() => setUser(null));
-    return () => setSessionLostHandler(null);
+    // 403 email_not_verified on refresh: the user is signed out and goes to the code screen (not looped from /auth pages).
+    setVerifyRequiredHandler(() => {
+      setUser(null);
+      if (!window.location.pathname.startsWith('/auth')) window.location.assign('/auth/verify-email');
+    });
+    return () => {
+      setSessionLostHandler(null);
+      setVerifyRequiredHandler(null);
+    };
   }, []);
 
   const value = useMemo<AuthState>(

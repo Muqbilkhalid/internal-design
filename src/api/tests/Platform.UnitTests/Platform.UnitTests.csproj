@@ -8,15 +8,19 @@
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Platform.SharedKernel\Platform.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Persistence\Platform.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Platform.Modules.Identity\Platform.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\src\Platform.Modules.Catalog\Platform.Modules.Catalog.csproj" />
     <ProjectReference Include="..\..\src\Platform.Modules.Projects\Platform.Modules.Projects.csproj" />
     <ProjectReference Include="..\..\src\Platform.Modules.Chat\Platform.Modules.Chat.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Modules.Files\Platform.Modules.Files.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Modules.Notifications\Platform.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

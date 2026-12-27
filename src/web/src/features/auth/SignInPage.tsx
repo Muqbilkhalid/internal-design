@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field, Input } from '../../shared/ui';
 import { applyFieldErrors, errorMessage } from '../../shared/lib/errors';
@@ -21,6 +21,7 @@ type FormValues = { email: string; password: string };
 export default function SignInPage() {
   const { t } = useTranslation();
   const { finish } = useAuthFlow();
+  const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
   const schema = useSchema(makeSchema);
   const {
@@ -35,7 +36,9 @@ export default function SignInPage() {
     try {
       await finish(await loginEmail(email.trim(), password));
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) setFormError(t('auth.invalidCredentials'));
+      if (e instanceof ApiError && e.status === 403 && e.code === 'email_not_verified') {
+        await navigate('/auth/verify-email', { replace: true, state: { email: email.trim(), notVerified: true } });
+      } else if (e instanceof ApiError && e.status === 401) setFormError(t('auth.invalidCredentials'));
       else if (!applyFieldErrors(e, setError, ['email', 'password'], t)) setFormError(errorMessage(e, t));
     }
   });

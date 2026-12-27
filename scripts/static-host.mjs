@@ -29,8 +29,15 @@ function proxy(req, res) {
   req.pipe(upstream);
 }
 
+// Same headers as src/web/security-headers.conf (SEC-10), minus HSTS (this local host is plain http).
+const securityHeaders = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://accounts.google.com https://appleid.cdn-apple.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: https://accounts.google.com https://appleid.apple.com; frame-src https://accounts.google.com https://appleid.apple.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()', 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+};
+
 function serveFile(res, file, cache) {
-  res.writeHead(200, { 'Content-Type': types[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': cache });
+  res.writeHead(200, { ...securityHeaders, 'Content-Type': types[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': cache });
   fs.createReadStream(file).pipe(res);
 }
 

@@ -155,8 +155,7 @@ class ServicesEditor extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppTokens.space2),
           child: DropdownButtonFormField<String>(
             key: Key('link-${selection.catalog.code}'),
-            // `value` (not `initialValue`): the pinned Flutter 3.32 has no `initialValue` on this widget.
-            value: targets.any((t) => t.value == linkValue) ? linkValue : null,
+            initialValue: targets.any((t) => t.value == linkValue) ? linkValue : null,
             decoration: InputDecoration(labelText: l10n.wzPickDesign),
             items: [for (final t in targets) DropdownMenuItem(value: t.value, child: Text(t.label))],
             onChanged: busy

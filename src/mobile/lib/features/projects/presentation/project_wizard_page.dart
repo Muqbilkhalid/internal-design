@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -94,7 +96,7 @@ class _WizardBody extends ConsumerWidget {
 
     Future<void> saveExit() async {
       if (!await controller.saveDraft()) return;
-      ref.read(projectsListProvider.notifier).refresh();
+      unawaited(ref.read(projectsListProvider.notifier).refresh());
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.wzSaved)));
       context.canPop() ? context.pop() : context.go(AppRoutes.projects);
@@ -103,7 +105,7 @@ class _WizardBody extends ConsumerWidget {
     Future<void> submit() async {
       final project = await controller.submit();
       if (project == null || !context.mounted) return;
-      ref.read(projectsListProvider.notifier).refresh();
+      unawaited(ref.read(projectsListProvider.notifier).refresh());
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.wzSubmitted)));
       context.go(AppRoutes.projectDetail(project.id));
     }
@@ -137,14 +139,17 @@ class _WizardBody extends ConsumerWidget {
                   child: Text(l10n.wzPrevious),
                 ),
               const Spacer(),
-              OutlinedButton(
-                key: const Key('wizard-save-exit'),
-                onPressed: state.busy ? null : saveExit,
-                child: Text(state.saving ? l10n.wzSaving : l10n.wzSaveExit),
+              // Flexible + minimum width (not fixed): large text wraps instead of overflowing the bar.
+              Flexible(
+                child: OutlinedButton(
+                  key: const Key('wizard-save-exit'),
+                  onPressed: state.busy ? null : saveExit,
+                  child: Text(state.saving ? l10n.wzSaving : l10n.wzSaveExit),
+                ),
               ),
               const SizedBox(width: AppTokens.space2),
-              SizedBox(
-                width: 150,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 150),
                 child: isReview
                     ? SubmitButton(
                         key: const Key('wizard-submit'),
@@ -264,7 +269,7 @@ class _LookupDropdown extends ConsumerWidget {
           final sorted = [...items]..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
           return DropdownButtonFormField<String>(
             key: Key('wz-$fieldKey'),
-            value: sorted.any((i) => i.id == value) ? value : null,
+            initialValue: sorted.any((i) => i.id == value) ? value : null,
             isExpanded: true,
             decoration: InputDecoration(labelText: label, errorText: errorText),
             hint: Text(l10n.wzChoose),
@@ -753,8 +758,9 @@ class _ReviewStep extends ConsumerWidget {
                 ),
               ],
             ),
-            if (errorKey != null && _fieldError(context, state, errorKey) case final message?)
-              Text(message, key: Key('review-error-$errorKey'), style: const TextStyle(color: AppTokens.error)),
+            if (errorKey != null)
+              if (_fieldError(context, state, errorKey) case final message?)
+                Text(message, key: Key('review-error-$errorKey'), style: const TextStyle(color: AppTokens.error)),
           ],
         );
 

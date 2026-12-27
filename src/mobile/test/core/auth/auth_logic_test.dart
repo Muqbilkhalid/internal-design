@@ -51,7 +51,18 @@ void main() {
     }
     expect(redirectForAuth(const AuthSignedOut(), AppRoutes.account), AppRoutes.signIn);
     expect(redirectForAuth(const AuthSignedOut(), AppRoutes.deleteAccount), AppRoutes.signIn);
-    expect(redirectForAuth(const AuthSignedOut(), AppRoutes.verifyEmail), AppRoutes.signIn);
+    // p8 M7: the verify-email screen is opened before a session exists (after sign-up / a 403 email_not_verified).
+    expect(AppRoutes.publicRoutes, contains(AppRoutes.verifyEmail));
+    expect(redirectForAuth(const AuthSignedOut(), AppRoutes.verifyEmail), isNull);
+  });
+
+  test('signed out with an unverified email (refresh refused): everything goes to the code screen (p8 M7)', () {
+    const state = AuthSignedOut(unverifiedEmail: 'n@example.com');
+    expect(redirectForAuth(state, AppRoutes.home), AppRoutes.verifyEmail);
+    expect(redirectForAuth(state, AppRoutes.signIn), AppRoutes.verifyEmail);
+    expect(redirectForAuth(state, AppRoutes.verifyEmail), isNull);
+    // Without an email: the current behaviour (sign-in).
+    expect(redirectForAuth(const AuthSignedOut(), AppRoutes.home), AppRoutes.signIn);
   });
 
   test('signed-in users leave the auth screens; an unverified email goes to verification', () {

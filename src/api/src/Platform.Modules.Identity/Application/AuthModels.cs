@@ -54,6 +54,11 @@ public sealed class JwtOptions
 
     public int RefreshTokenDays { get; set; } = 30;
 
+    /// <summary>UAT-14: a refresh token used again within this many seconds of its rotation (a page reload aborted the
+    /// response that carried the new cookie, or two tabs refreshed together) gets a new pair in the same family instead
+    /// of revoking the family. Later reuse is still treated as theft. 0 turns the grace off.</summary>
+    public int RefreshReuseGraceSeconds { get; set; } = 30;
+
     public int MaxFailedAttempts { get; set; } = 5;
 
     public int LockoutMinutes { get; set; } = 15;

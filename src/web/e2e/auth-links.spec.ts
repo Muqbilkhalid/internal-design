@@ -1,10 +1,10 @@
 // Group "auth-links": email links, codes and recovery (B1-WEB-03, 04, 07, 08, 11, 23, 24, 25). About 1.5 min per language.
-import { adminToken, button, call, createFreelancer, e164, expect, expectCleanText, go, outbox, qaEmail, qaMobile, qaPassword, registerClient, resendRe, test, tr } from './support';
+import { adminToken, button, call, createFreelancer, e164, expect, expectCleanText, go, outbox, qaEmail, qaMobile, qaPassword, registerClient, registerUnverified, resendRe, test, tr } from './support';
 
 test.describe('auth links and codes', { tag: '@group1' }, () => {
   test('B1-WEB-03 verification link: valid, used, invalid', async ({ page, lng }) => {
     const since = Date.now();
-    const c = await registerClient('w03', lng);
+    const c = await registerUnverified('w03', lng);
     const token = (await outbox(c.email, 'email-verification', since)).data.token;
     await go(page, lng, `/auth/verify-email?token=${encodeURIComponent(token)}`);
     await expect(page.getByRole('heading', { name: tr(lng, 'auth.verifiedTitle') })).toBeVisible();
@@ -38,14 +38,54 @@ test.describe('auth links and codes', { tag: '@group1' }, () => {
     await button(page, lng, 'auth.verify').click();
     await expect(page.getByText(tr(lng, 'errors.invalid_or_expired_code'))).toBeVisible();
     await expect(codeField).not.toHaveValue('');
-    // Resend: success text and a disabled button with the countdown.
-    await page.getByRole('button', { name: tr(lng, 'auth.resend'), exact: true }).click();
-    await expect(page.getByText(tr(lng, 'auth.codeResent'))).toBeVisible();
+    // Change email (needs the password; the API allows it 60 s after the last code, so before any resend):
+    // new code to the new address.
+    const email2 = qaEmail('w04b');
+    test.setTimeout(150_000);
+    await page.waitForTimeout(61_000); // the API limits a new code to one per 60 s (429 rate_limited otherwise)
+    const since2 = Date.now();
+    await button(page, lng, 'auth.changeEmail').click();
+    await page.getByLabel(tr(lng, 'auth.newEmail'), { exact: true }).fill(email2);
+    await page.getByLabel(tr(lng, 'auth.currentPassword'), { exact: true }).fill(password);
+    await button(page, lng, 'auth.changeEmailSubmit').click();
+    await expect(page.getByText(tr(lng, 'auth.emailChanged', { email: email2 }))).toBeVisible();
+    await expectCleanText(page);
+    // The resend button now shows the countdown.
     await expect(page.getByRole('button', { name: resendRe(lng) })).toBeDisabled();
-    // Later keeps the user signed in (client area).
-    await page.getByRole('link', { name: tr(lng, 'auth.verifyLater') }).click();
+    // The right code from the new address signs the user in (no password asked) and opens the client area.
+    const code2 = (await outbox(email2, 'email-verification', since2)).data.code;
+    await page.getByLabel(tr(lng, 'auth.code'), { exact: true }).fill(code2);
+    await button(page, lng, 'auth.verify').click();
     await expect(page).toHaveURL(/\/client/);
     await expectCleanText(page);
+  });
+
+  test('P8M7-WEB-01 sign-in of an unverified sign-up opens the code screen; the code signs in', async ({ page, lng }) => {
+    const c = await registerUnverified('p8a', lng);
+    const since = Date.now();
+    await go(page, lng, '/auth/sign-in');
+    await page.getByLabel(tr(lng, 'auth.email'), { exact: true }).fill(c.email);
+    await page.getByLabel(tr(lng, 'auth.password'), { exact: true }).fill(c.password);
+    await button(page, lng, 'auth.submit').click();
+    await expect(page).toHaveURL(/\/auth\/verify-email/);
+    await expect(page.getByText(tr(lng, 'auth.verifyRequiredNote'))).toBeVisible();
+    await expect(page.getByLabel(tr(lng, 'auth.email'), { exact: true })).toHaveValue(c.email);
+    await expectCleanText(page);
+    await page.getByRole('button', { name: tr(lng, 'auth.resend'), exact: true }).click();
+    const code = (await outbox(c.email, 'email-verification', since)).data.code;
+    await page.getByLabel(tr(lng, 'auth.code'), { exact: true }).fill(code);
+    await button(page, lng, 'auth.verify').click();
+    await expect(page).toHaveURL(/\/client/);
+  });
+
+  test('P8M7-WEB-02 a wrong password of an unverified sign-up is a plain sign-in error (nothing leaks)', async ({ page, lng }) => {
+    const c = await registerUnverified('p8b', lng);
+    await go(page, lng, '/auth/sign-in');
+    await page.getByLabel(tr(lng, 'auth.email'), { exact: true }).fill(c.email);
+    await page.getByLabel(tr(lng, 'auth.password'), { exact: true }).fill(c.password + 'x');
+    await button(page, lng, 'auth.submit').click();
+    await expect(page.getByText(tr(lng, 'auth.invalidCredentials'))).toBeVisible();
+    await expect(page).toHaveURL(/\/auth\/sign-in/);
   });
 
   test('B1-WEB-07 mobile sign-in: existing number, new number', async ({ page, lng }) => {

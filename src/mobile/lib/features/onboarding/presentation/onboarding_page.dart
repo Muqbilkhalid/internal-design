@@ -85,19 +85,27 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                       onPressed: () => _finish(AppRoutes.signIn),
                       child: Text(l10n.onboardingSkip),
                     ),
-                  const Spacer(),
-                  Semantics(
-                    label: l10n.onboardingLanguageLabel,
-                    child: SegmentedButton<String>(
-                      key: const Key('onboarding-language'),
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: 'ar', label: Text('العربية')),
-                        ButtonSegment(value: 'en', label: Text('English')),
-                      ],
-                      selected: {locale.languageCode},
-                      onSelectionChanged: (value) =>
-                          ref.read(languageSyncProvider).change(value.first),
+                  // Takes the space Skip leaves and shrinks to fit it (large text), so Skip is never pushed off.
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Semantics(
+                          label: l10n.onboardingLanguageLabel,
+                          child: SegmentedButton<String>(
+                            key: const Key('onboarding-language'),
+                            showSelectedIcon: false,
+                            segments: const [
+                              ButtonSegment(value: 'ar', label: Text('العربية')),
+                              ButtonSegment(value: 'en', label: Text('English')),
+                            ],
+                            selected: {locale.languageCode},
+                            onSelectionChanged: (value) =>
+                                ref.read(languageSyncProvider).change(value.first),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -139,25 +147,29 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
-                    width: double.infinity,
-                    height: AppTokens.touchTarget,
-                    child: FilledButton(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: AppTokens.touchTarget),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
                       key: Key(isLast ? 'onboarding-create' : 'onboarding-next'),
                       style: accentStyle,
                       onPressed: isLast ? () => _finish(AppRoutes.signUp) : _next,
                       child: Text(isLast ? l10n.onboardingCreateAccount : l10n.onboardingNext),
                     ),
+                    ),
                   ),
                   if (isLast) ...[
                     const SizedBox(height: AppTokens.space2),
-                    SizedBox(
-                      width: double.infinity,
-                      height: AppTokens.touchTarget,
-                      child: TextButton(
-                        key: const Key('onboarding-signin'),
-                        onPressed: () => _finish(AppRoutes.signIn),
-                        child: Text(l10n.onboardingSignIn),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: AppTokens.touchTarget),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: TextButton(
+                          key: const Key('onboarding-signin'),
+                          onPressed: () => _finish(AppRoutes.signIn),
+                          child: Text(l10n.onboardingSignIn),
+                        ),
                       ),
                     ),
                   ],
@@ -181,28 +193,36 @@ class _Slide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.space8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Decorative (the title says it all): hidden from screen readers.
-          ExcludeSemantics(
-            child: SvgPicture.asset(asset, width: 220, height: 220, key: const Key('onboarding-art')),
+    // Centered when there is room; scrolls instead of overflowing on short screens (the last slide has two buttons).
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.space8),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Decorative (the title says it all): hidden from screen readers.
+                ExcludeSemantics(
+                  child: SvgPicture.asset(asset, width: 220, height: 220, key: const Key('onboarding-art')),
+                ),
+                const SizedBox(height: AppTokens.space8),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: text.headlineSmall?.copyWith(color: AppTokens.textPrimary),
+                ),
+                const SizedBox(height: AppTokens.space3),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: text.bodyLarge?.copyWith(color: AppTokens.textSecondary),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppTokens.space8),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: text.headlineSmall?.copyWith(color: AppTokens.textPrimary),
-          ),
-          const SizedBox(height: AppTokens.space3),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: text.bodyLarge?.copyWith(color: AppTokens.textSecondary),
-          ),
-        ],
+        ),
       ),
     );
   }

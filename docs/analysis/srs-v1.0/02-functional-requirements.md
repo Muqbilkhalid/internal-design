@@ -4,12 +4,12 @@
 ### 3.1 Accounts and authentication
 | ID | Requirement |
 |---|---|
-| FR-01 | A client can sign up and sign in with **email + password**. The email is verified by a link or code before the first project is submitted. |
+| FR-01 | A client can sign up and sign in with **email + password**. The email is verified by a link or code before the first project is submitted. **Amended 2026-12-27 (client decision):** the 6-digit email code must be entered before the first sign-in (resend and change email on that screen); unverified sign-ups are deleted after 7 days. Google/Apple count as verified. |
 | FR-02 | A client can sign up and sign in with a **Saudi mobile number + one-time password (OTP)** sent by SMS through a Saudi SMS provider chosen by the client (OQ-9). |
 | FR-03 | A client can sign up and sign in with **Google** and with **Apple**. |
-| FR-04 | One person has one account. Sign-in methods with the same verified email or mobile are linked to that account. With Apple "Hide my email", the account is matched by the Apple ID only. |
+| FR-04 | One person has one account. Sign-in methods with the same verified email or mobile are linked to that account. With Apple "Hide my email", the account is matched by the Apple ID only. **Amended 2026-12-27:** Google/Apple take over a matching *unverified* email/password sign-up (password removed, other sessions signed out, audited); accounts with only a mobile number are never auto-linked; an email is sent when a method is linked (max 1 Google + 1 Apple). |
 | FR-05 | Self sign-up always creates a **Client** account. Signing up with an email or mobile that belongs to a freelancer or admin is refused (BR-01). |
-| FR-06 | Freelancer and admin accounts are created by an admin. The person gets an invitation email to set a password. They may also sign in with Google, Apple or mobile OTP if it matches their registered email or mobile. |
+| FR-06 | Freelancer and admin accounts are created by an admin. The person gets an invitation email to set a password. They may also sign in with Google, Apple or mobile OTP if it matches their registered email or mobile. **Amended 2026-12-27:** admins can't sign in with or link Google/Apple; freelancers follow the client rules. |
 | FR-07 | Password reset by email link. Mobile OTP needs no password. |
 | FR-08 | Admin accounts must use a second factor (OTP by SMS or email). |
 | FR-09 | The server loads the user's role(s) at sign-in and checks them on every API call (NFR-02). |

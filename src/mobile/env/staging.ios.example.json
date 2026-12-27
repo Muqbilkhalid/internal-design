@@ -1,0 +1,4 @@
+{
+  "API_BASE_URL": "http://100.123.153.8:5300",
+  "PUSH_ENABLED": "false"
+}

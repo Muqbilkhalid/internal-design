@@ -212,7 +212,7 @@ void main() {
       );
       expect([adapter.last.method, adapter.last.path], ['POST', '/api/v1/files']);
       final form = adapter.last.data as FormData;
-      expect(form.fields.single, const MapEntry('purpose', 'PROJECT_REFERENCE'));
+      expect([form.fields.single.key, form.fields.single.value], ['purpose', 'PROJECT_REFERENCE']);
       expect(form.files.single.key, 'file');
       expect(form.files.single.value.filename, 'a.png');
       expect(f.isClean, isTrue);

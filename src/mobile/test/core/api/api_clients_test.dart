@@ -79,10 +79,11 @@ void main() {
       );
     });
 
-    test('register sends the consent keys with AR/EN language and trimmed name', () async {
-      final adapter = _Adapter(200, _tokens);
+    test('register sends the consent keys with AR/EN language and trimmed name; no tokens come back (p8 M7)', () async {
+      final adapter = _Adapter(201, {'verificationRequired': true, 'email': 'a@b.co'});
       final api = AuthApi(plain: _dio(adapter), authed: _dio(adapter));
-      await api.register(email: ' a@b.co ', password: 'abcd1234', consent: _consent);
+      final sentTo = await api.register(email: ' a@b.co ', password: 'abcd1234', consent: _consent);
+      expect(sentTo, 'a@b.co');
       final data = adapter.last.data as Map<String, dynamic>;
       expect(adapter.last.path, '/api/v1/auth/register/email');
       expect(data['fullName'], 'Sara Client');
@@ -102,6 +103,23 @@ void main() {
       await api.verifyEmail(email: 'a@b.co', code: ' 123456 ');
       expect(adapter.last.path, '/api/v1/auth/verify-email');
       expect(adapter.last.data, {'token': null, 'email': 'a@b.co', 'code': '123456'});
+    });
+
+    test('verify email with a session request sends clientType mobile and parses the token pair (p8 M7)', () async {
+      final adapter = _Adapter(200, _tokens);
+      final api = AuthApi(plain: _dio(adapter), authed: _dio(adapter));
+      final tokens = await api.verifyEmailForSession(email: ' a@b.co ', code: ' 123456 ');
+      expect(adapter.last.path, '/api/v1/auth/verify-email');
+      expect(adapter.last.data, {'email': 'a@b.co', 'code': '123456', 'clientType': 'mobile'});
+      expect(tokens.refreshToken, 'r1');
+    });
+
+    test('change email sends the old email, the password and the new email (p8 M7)', () async {
+      final adapter = _Adapter(202);
+      final api = AuthApi(plain: _dio(adapter), authed: _dio(adapter));
+      await api.changeSignUpEmail(email: 'a@b.co', password: 'pw', newEmail: ' c@d.co ');
+      expect(adapter.last.path, '/api/v1/auth/verify-email/change-email');
+      expect(adapter.last.data, {'email': 'a@b.co', 'password': 'pw', 'newEmail': 'c@d.co'});
     });
 
     test('OTP request / verify (existing user has empty consent keys)', () async {

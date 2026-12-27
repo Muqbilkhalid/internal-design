@@ -284,7 +284,10 @@ export function ClientDeliverySection(props: Common & { rounds: DeliveryRound[];
       )}
       {review && <ReviewCard service={service} round={review} onAccept={() => setDialog('accept')} onRevision={() => setDialog('revision')} />}
       <RatingCard service={service} onRate={() => setDialog('rate')} />
-      <RoundsCard service={service} rounds={rounds.filter((r) => r.id !== review?.id)} />
+      {/* UAT-05: the round under review has its own card above; don't say "Nothing delivered yet" next to it. */}
+      {(!review || rounds.some((r) => r.id !== review.id && r.status !== 'DRAFT')) && (
+        <RoundsCard service={service} rounds={rounds.filter((r) => r.id !== review?.id)} />
+      )}
       <QuestionsCard items={questions} />
       {dialog === 'reply' && (
         <ActionDialog

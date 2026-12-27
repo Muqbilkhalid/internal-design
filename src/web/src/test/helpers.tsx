@@ -73,7 +73,7 @@ export function mockApi(handlers: Record<string, Handler>): Call[] {
 }
 
 /** Renders the app at `path`. `user` undefined = restore the session with the refresh cookie. */
-export function renderApp(path: string, user?: SessionUser | null) {
+export function renderApp(path: string | { pathname: string; state?: unknown }, user?: SessionUser | null) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <AuthProvider initialUser={user}>

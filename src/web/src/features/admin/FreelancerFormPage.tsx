@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Card, Field, Input } from '../../shared/ui';
-import { errorMessage, fieldMessages } from '../../shared/lib/errors';
+import { adminErrorMessage, fieldMessages } from '../../shared/lib/errors';
 import { emailRule, fullNameRule, normalizeSaudiMobile } from '../auth/validation';
 import { loadChoices, createFreelancer, getFreelancer, updateFreelancer, WORK_ROLES } from './adminService';
 import type { FreelancerDetail, FreelancerRequest, PublicLookup, PublicService } from './adminService';
@@ -135,7 +135,7 @@ export default function FreelancerFormPage() {
     } catch (e) {
       const placed = fieldMessages(e, t, FIELDS);
       if (placed) setErrors(placed as Errors);
-      else setFormError(errorMessage(e, t));
+      else setFormError(adminErrorMessage(e, t));
     } finally {
       setBusy(false);
     }

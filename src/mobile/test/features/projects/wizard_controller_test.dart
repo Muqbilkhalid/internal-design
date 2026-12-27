@@ -69,7 +69,8 @@ void main() {
 
       expect(await c.save(), isTrue);
       verify(() => api.updateProject('p1', any())).called(1);
-      verify(() => api.createProject(any())).called(1); // still one: the second save replaced, it did not create
+      // The create call was verified above (mocktail does not count verified calls again): no new one may exist.
+      verifyNever(() => api.createProject(any()));
     });
 
     test('without a title nothing is sent and the title field gets the required error', () async {

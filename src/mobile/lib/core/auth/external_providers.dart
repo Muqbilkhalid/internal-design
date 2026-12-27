@@ -105,12 +105,13 @@ class GoogleIdentityProvider implements ExternalIdentityProvider {
       if (idToken == null || idToken.isEmpty) {
         throw const ExternalSignInException(ExternalFailure.noToken);
       }
-      // google_sign_in 6.x cannot set a nonce; the API checks it only when the token carries one, so we send
-      // a fresh random value (the API then sees no nonce claim and skips the comparison for Google).
+      // google_sign_in 6.x cannot set a nonce, so the Google token has no nonce claim. The API compares the nonce
+      // whenever the request sends one (UAT-15: a random value here made every real Google sign-in fail with
+      // "nonce mismatch"), so Google sends an EMPTY nonce = no comparison. Apple keeps its required nonce.
       return ExternalCredential(
         provider: id,
         idToken: idToken,
-        nonce: generateNonce(),
+        nonce: '',
         fullName: account.displayName,
       );
     } on ExternalSignInException {

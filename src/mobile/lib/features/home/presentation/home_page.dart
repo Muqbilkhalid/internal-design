@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:masar_client/core/layout/app_frame.dart';
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/auth/auth_controller.dart';
 import 'package:masar_client/core/l10n/account_strings.dart';
@@ -180,7 +183,9 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final width = (MediaQuery.sizeOf(context).width - AppTokens.space4 * 2 - AppTokens.space3) / 2;
+    // Two tiles per row inside the content column (the app is at most appMaxContentWidth wide, see AppFrame).
+    final contentWidth = math.min(MediaQuery.sizeOf(context).width, appMaxContentWidth);
+    final width = (contentWidth - AppTokens.space4 * 2 - AppTokens.space3) / 2;
     return SizedBox(
       width: width,
       child: Card(

@@ -48,6 +48,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The list builds its children lazily, so the submit button may not exist until it is scrolled near.
+  Future<void> scrollToSubmit(WidgetTester tester) => tester.scrollUntilVisible(
+        find.byKey(const Key('handover-submit')),
+        200,
+        // The list's own Scrollable is the first one (text fields inside the cards have their own).
+        scrollable: find.descendant(of: find.byKey(const Key('handover-list')), matching: find.byType(Scrollable)).first,
+      );
+
   group('logic', () {
     test('decisionsReady needs a choice on every card and a valid reason on each decline', () {
       expect(decisionsReady(const [], const {}, const {}), isFalse);
@@ -149,7 +157,7 @@ void main() {
       await choose(tester, 'choice-approve-s1');
       await choose(tester, 'choice-decline-s2');
       await tester.enterText(find.byKey(const Key('reason-s2')), 'I prefer another company');
-      await tester.ensureVisible(find.byKey(const Key('handover-submit')));
+      await scrollToSubmit(tester);
       await tester.tap(find.byKey(const Key('handover-submit')));
       await tester.pumpAndSettle();
 
@@ -163,14 +171,14 @@ void main() {
       await open(tester);
 
       await choose(tester, 'choice-approve-s1');
-      await tester.ensureVisible(find.byKey(const Key('handover-submit')));
+      await scrollToSubmit(tester);
       await tester.tap(find.byKey(const Key('handover-submit')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('handover-invalid')), findsOneWidget);
 
       await choose(tester, 'choice-decline-s2');
       await tester.enterText(find.byKey(const Key('reason-s2')), 'short');
-      await tester.ensureVisible(find.byKey(const Key('handover-submit')));
+      await scrollToSubmit(tester);
       await tester.tap(find.byKey(const Key('handover-submit')));
       await tester.pumpAndSettle();
 

@@ -1,5 +1,6 @@
 {
   "appName": "مسار",
+  "skipToContent": "تخطَّ إلى المحتوى الرئيسي",
   "language": {
     "switch": "English",
     "label": "اللغة"
@@ -62,6 +63,14 @@
     "verifiedTitle": "تم التحقق من البريد الإلكتروني",
     "verifiedBody": "تم التحقق من عنوان بريدك الإلكتروني.",
     "verifyLater": "التحقق لاحقًا",
+    "verifyRequiredNote": "تحقق من بريدك الإلكتروني للمتابعة. أرسلنا رمزًا إلى بريدك.",
+    "changeEmail": "البريد خاطئ؟ غيّره",
+    "changeEmailTitle": "تغيير البريد الإلكتروني",
+    "newEmail": "البريد الإلكتروني الجديد",
+    "currentPassword": "كلمة المرور",
+    "changeEmailSubmit": "إرسال رمز جديد",
+    "changeEmailCancel": "العودة إلى الرمز",
+    "emailChanged": "أرسلنا رمزًا جديدًا إلى {{email}}.",
     "mfaTitle": "الخطوة الثانية",
     "mfaLead": "أدخل الرمز الذي أرسلناه إلى {{target}}.",
     "forgotTitle": "إعادة تعيين كلمة المرور",
@@ -83,7 +92,7 @@
     "invitationExpiredTitle": "انتهت صلاحية الدعوة",
     "invitationExpiredBody": "رابط الدعوة غير صالح أو انتهت صلاحيته. اطلب من فريق المنصة إرسال دعوة جديدة.",
     "invitationUsedTitle": "تم استخدام الدعوة",
-    "invitationUsedBody": "هذا الحساب مفعّل بالفعل. سجّل الدخول بكلمة مرورك.",
+    "invitationUsedBody": "تم استخدام هذه الدعوة من قبل – يرجى تسجيل الدخول",
     "validation": {
       "emailRequired": "أدخل البريد الإلكتروني",
       "emailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا",
@@ -109,6 +118,10 @@
     "rate_limited": "محاولات كثيرة. حاول لاحقًا",
     "account_deactivated": "هذا الحساب معطّل. تواصل مع فريق المنصة",
     "email_already_registered": "هذا البريد الإلكتروني مسجّل بالفعل. سجّل الدخول",
+    "email_already_verified": "تم التحقق من هذا البريد الإلكتروني بالفعل. سجّل الدخول",
+    "email_not_verified": "تحقق من بريدك الإلكتروني أولًا. أدخل الرمز الذي أرسلناه إليك",
+    "external_sign_in_not_allowed": "لا يمكن لحسابات المشرفين تسجيل الدخول عبر Google أو Apple. استخدم البريد الإلكتروني وكلمة المرور",
+    "admin_email_already_registered": "هذا البريد الإلكتروني مرتبط بحساب موجود (عميل أو مستخدم آخر) ولا يمكن استخدامه هنا. استخدم بريدًا آخر.",
     "mobile_already_registered": "رقم الجوال هذا مسجّل بالفعل",
     "invalid_or_expired_code": "الرمز غير صحيح أو انتهت صلاحيته",
     "invalid_or_expired_token": "الرابط غير صالح أو انتهت صلاحيته",
@@ -133,7 +146,6 @@
     "code_already_exists": "هذا الرمز موجود مسبقاً",
     "name_already_exists": "هذا الاسم موجود مسبقاً",
     "service_role_mismatch": "إحدى الخدمات المختارة لا تطابق أدوار عمل المستقل",
-    "cannot_change_own_account": "لا يمكنك تغيير حسابك بنفسك",
     "cannot_deactivate_self": "لا يمكنك تعطيل حسابك بنفسك"
   },
   "fieldErrors": {

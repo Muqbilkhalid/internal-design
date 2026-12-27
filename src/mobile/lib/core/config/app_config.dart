@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
 /// Build-time configuration, set with `--dart-define-from-file=env/<env>.json`.
 abstract final class AppConfig {
   /// API base URL without a trailing slash, e.g. `http://10.0.2.2:5189` (Android emulator).
@@ -23,6 +25,18 @@ abstract final class AppConfig {
   /// `google-services.json` / `GoogleService-Info.plist` is committed. Turn on with `--dart-define=PUSH_ENABLED=true`
   /// only after the client's Firebase project is wired (README "Push notifications").
   static const bool pushEnabled = bool.fromEnvironment('PUSH_ENABLED');
+
+  /// Release builds talk to the API over https only. Debug and profile builds may use plain http (the staging test
+  /// build reaches the server over Tailscale). Called first thing in `main()`; throws a clear error otherwise.
+  static void assertSecureForBuild({String url = apiBaseUrl, bool release = kReleaseMode}) {
+    if (release && !url.toLowerCase().startsWith('https://')) {
+      throw StateError(
+        'API_BASE_URL must start with https:// in a release build (got "$url"). '
+        'Plain http is only allowed in debug and profile builds. '
+        'Fix the --dart-define-from-file file used for this build.',
+      );
+    }
+  }
 
   /// Sent with the device token (`POST /me/devices` `appVersion`). Set `--dart-define=APP_VERSION=0.1.0+1` in builds.
   static const String appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');

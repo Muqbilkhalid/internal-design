@@ -86,6 +86,36 @@ public sealed class SignalRChatEvents(IHubContext<RealtimeHub> hub, IServiceScop
     }
 }
 
+/// <summary>
+/// PERF-01: runs the wrapped events after the request has answered. The fan-out loads every recipient (client, freelancers, all admins)
+/// with several queries each, which made the send take seconds under load. Concurrency is bounded; failures are logged only.
+/// </summary>
+public sealed class BackgroundChatEvents(IChatEvents inner, ILogger<BackgroundChatEvents> logger, int maxConcurrency = 8) : IChatEvents
+{
+    private readonly SemaphoreSlim gate = new(maxConcurrency);
+
+    public Task MessageCreatedAsync(ChatMessageCreated message, CancellationToken cancellationToken)
+        => Enqueue(ct => inner.MessageCreatedAsync(message, ct), "created");
+
+    public Task MessageHiddenAsync(ChatMessageHidden message, CancellationToken cancellationToken)
+        => Enqueue(ct => inner.MessageHiddenAsync(message, ct), "hidden");
+
+    public Task MessagesReadAsync(ChatMessagesRead read, CancellationToken cancellationToken)
+        => Enqueue(ct => inner.MessagesReadAsync(read, ct), "read");
+
+    private Task Enqueue(Func<CancellationToken, Task> work, string kind)
+    {
+        _ = Task.Run(async () =>
+        {
+            await gate.WaitAsync();
+            try { await work(CancellationToken.None); }
+            catch (Exception ex) { logger.LogError(ex, "Background chat event {Kind} failed", kind); }
+            finally { gate.Release(); }
+        });
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Runs every chat reaction one after the other; one failing does not stop the next (a failure never fails the request).</summary>
 public sealed class CompositeChatEvents(params IChatEvents[] inner) : IChatEvents
 {

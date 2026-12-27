@@ -87,8 +87,22 @@ public sealed partial class ServiceWorkflowService
     public async Task<Result<IReadOnlyList<InfoRequestDto>>> InfoRequestsAsync(CurrentUser user, Guid serviceId, CancellationToken ct)
     {
         var loaded = await LoadAsync(user, serviceId, null, ct);
-        if (loaded.IsFailure) { return Result.Failure<IReadOnlyList<InfoRequestDto>>(loaded.Error); }
-        var rows = await db.Set<ServiceInfoRequest>().AsNoTracking().Where(r => r.ProjectServiceId == serviceId).OrderBy(r => r.AskedAt).ToListAsync(ct);
+        // UAT-07: a reassigned freelancer who delivered a round reads, read-only, only the questions they asked themselves (BR-27).
+        Guid? onlyAskedBy = null;
+        if (loaded.IsFailure)
+        {
+            var isFreelancer = ServiceViewer.From(user).Role == StatusActor.FreelancerRole;
+            var service = isFreelancer ? await db.Set<ProjectServiceItem>().AsNoTracking().FirstOrDefaultAsync(s => s.Id == serviceId, ct) : null;
+            if (service is null || service.Status == ServiceStatuses.Draft
+                || !await db.Set<DeliveryRound>().AnyAsync(r => r.ProjectServiceId == serviceId && r.FreelancerId == user.Id && r.Status != DeliveryRoundStatuses.Draft, ct))
+            {
+                return Result.Failure<IReadOnlyList<InfoRequestDto>>(loaded.Error);
+            }
+
+            onlyAskedBy = user.Id;
+        }
+
+        var rows = await db.Set<ServiceInfoRequest>().AsNoTracking().Where(r => r.ProjectServiceId == serviceId && (onlyAskedBy == null || r.AskedBy == onlyAskedBy)).OrderBy(r => r.AskedAt).ToListAsync(ct);
         var ids = rows.Select(r => r.Id).ToList();
         var attached = await (from a in db.Set<InfoRequestAttachment>().AsNoTracking()
                               join f in db.Set<FileRecord>() on a.FileId equals f.Id

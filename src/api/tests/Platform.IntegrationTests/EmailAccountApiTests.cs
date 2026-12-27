@@ -77,16 +77,28 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
         marketingOptIn = marketing,
     };
 
-    private async Task<(string Email, Guid Id, JsonElement Tokens, HttpResponseMessage Response)> RegisterAsync(HttpClient client, string? clientType = null, bool marketing = false)
+    /// <summary>
+    /// Signs up. p8 M7: sign-up returns no tokens; with <paramref name="verify"/> the emailed code is sent with a client type
+    /// (default mobile), which signs in: <c>Tokens</c>/<c>Response</c> are then those of the verify call.
+    /// </summary>
+    private async Task<(string Email, Guid Id, JsonElement Tokens, HttpResponseMessage Response)> RegisterAsync(HttpClient client, string? clientType = null, bool marketing = false, bool verify = true)
     {
         var email = NewEmail();
         var response = await client.PostAsJsonAsync("/api/v1/auth/register/email", Body(email, clientType, marketing));
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        var tokens = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var me = await GetMeAsync(client, tokens.GetProperty("accessToken").GetString()!);
-        var id = me.GetProperty("id").GetGuid();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("verificationRequired").GetBoolean());
+        Assert.False(body.TryGetProperty("accessToken", out _));
+        var id = Guid.Parse(await ScalarAsync("select id from app.users where normalized_email = @e", ("e", email.ToUpperInvariant())));
         _userIds.Add(id);
-        return (email, id, tokens, response);
+        if (!verify)
+        {
+            return (email, id, body, response);
+        }
+
+        var verified = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email, code = await CodeOfAsync(factory, email), clientType = clientType ?? "mobile" });
+        Assert.True(verified.StatusCode == HttpStatusCode.OK, await verified.Content.ReadAsStringAsync());
+        return (email, id, await verified.Content.ReadFromJsonAsync<JsonElement>(), verified);
     }
 
     private static async Task<JsonElement> GetMeAsync(HttpClient client, string accessToken)
@@ -122,9 +134,8 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
     public async Task Sign_up_sends_the_verification_email_and_the_link_verifies_once()
     {
         using var client = factory.CreateClient();
-        var (email, id, tokens, _) = await RegisterAsync(client);
-        var me = await GetMeAsync(client, tokens.GetProperty("accessToken").GetString()!);
-        Assert.False(me.GetProperty("emailVerified").GetBoolean());
+        var (email, id, _, _) = await RegisterAsync(client, verify: false);
+        Assert.Equal("False", await ScalarAsync("select email_confirmed from app.users where id = @id", ("id", id)));
         var mail = factory.LastEmail(email, "email-verification");
         Assert.NotNull(mail);
         Assert.Matches("^[0-9]{6}$", mail.Data!["code"]);
@@ -134,9 +145,14 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
         // only hashes are stored
         Assert.DoesNotContain(mail.Data["token"], await ScalarAsync("select encode(token_hash, 'hex') from app.user_action_tokens where user_id = @id", ("id", id)), StringComparison.Ordinal);
 
-        var ok = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { token = mail.Data["token"] });
+        var ok = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { token = mail.Data["token"], clientType = "mobile" });
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-        Assert.True((await GetMeAsync(client, tokens.GetProperty("accessToken").GetString()!)).GetProperty("emailVerified").GetBoolean());
+        var okBody = await ok.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(okBody.GetProperty("emailVerified").GetBoolean());
+        Assert.False(okBody.TryGetProperty("accessToken", out _));   // p8 M7: the link never signs in
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login/email", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.True((await GetMeAsync(client, (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!)).GetProperty("emailVerified").GetBoolean());
 
         var again = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { token = mail.Data["token"] });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);
@@ -148,13 +164,14 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
     public async Task The_six_digit_code_verifies_and_five_wrong_codes_burn_the_token()
     {
         using var client = factory.CreateClient();
-        var (email, _, _, _) = await RegisterAsync(client);
-        var (email2, _, _, _) = await RegisterAsync(client);
+        var (email, _, _, _) = await RegisterAsync(client, verify: false);
+        var (email2, _, _, _) = await RegisterAsync(client, verify: false);
         var good = await CodeOfAsync(factory, email);
         var wrong = good == "000000" ? "111111" : "000000";
 
         var ok = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email, code = good });
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.False((await ok.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("accessToken", out _));   // no clientType: no sign-in
 
         var good2 = await CodeOfAsync(factory, email2);
         for (var i = 0; i < 5; i++)
@@ -174,7 +191,7 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
     public async Task Resend_is_always_202_throttled_and_replaces_the_old_token()
     {
         using var client = factory.CreateClient();
-        var (email, id, _, _) = await RegisterAsync(client);
+        var (email, id, _, _) = await RegisterAsync(client, verify: false);
         var first = factory.LastEmail(email, "email-verification")!;
         var before = factory.Emails.Count;
 
@@ -196,7 +213,7 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
     public async Task Submit_guard_needs_a_verified_email()
     {
         using var client = factory.CreateClient();
-        var (email, id, _, _) = await RegisterAsync(client);
+        var (email, id, _, _) = await RegisterAsync(client, verify: false);
         using var scope = factory.Services.CreateScope();
         var guard = scope.ServiceProvider.GetRequiredService<IProjectSubmitGuard>();
         Assert.False(await guard.CanSubmitAsync(id, CancellationToken.None));
@@ -259,7 +276,15 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
         Assert.NotEqual(cookieValue, rotated);
         Assert.True((await refreshed.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("accessToken", out _));
 
-        // reuse of the old cookie value = theft: 401, and the family (including the new token) is revoked
+        // reuse of the old cookie value after the UAT-14 grace window = theft: 401, and the family (including the new token) is revoked
+        await using (var connection = await OpenAsync())
+        {
+            await using var backdate = new NpgsqlCommand(
+                "update app.refresh_tokens set revoked_at = revoked_at - interval '120 seconds' where token_hash = @h", connection);
+            backdate.Parameters.AddWithValue("h", Platform.Modules.Identity.Application.JwtTokenService.HashRefreshToken(cookieValue));
+            Assert.Equal(1, await backdate.ExecuteNonQueryAsync());
+        }
+
         Assert.Equal(HttpStatusCode.Unauthorized, (await PostWithCookieAsync(client, "/api/v1/auth/refresh", cookieValue)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await PostWithCookieAsync(client, "/api/v1/auth/refresh", rotated)).StatusCode);
 
@@ -282,12 +307,111 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
     public async Task Marketing_opt_in_is_stored_as_a_consent_row_only_when_ticked()
     {
         using var client = factory.CreateClient();
-        var (_, yes, _, _) = await RegisterAsync(client, marketing: true);
-        var (_, no, _, _) = await RegisterAsync(client, marketing: false);
+        var (_, yes, _, _) = await RegisterAsync(client, marketing: true, verify: false);
+        var (_, no, _, _) = await RegisterAsync(client, marketing: false, verify: false);
 
         Assert.Equal("1", await ScalarAsync("select count(*) from app.consents where user_id = @id and document_type = 'MARKETING'", ("id", yes)));
         Assert.Equal("0", await ScalarAsync("select count(*) from app.consents where user_id = @id and document_type = 'MARKETING'", ("id", no)));
         Assert.Equal("2", await ScalarAsync("select count(*) from app.consents where user_id = @id and document_type in ('TERMS','PRIVACY')", ("id", no)));
+    }
+
+    [Fact]
+    public async Task P8M7_an_unverified_sign_up_cannot_sign_in_until_the_code_is_verified()
+    {
+        using var client = factory.CreateClient();
+        var (email, id, _, _) = await RegisterAsync(client, verify: false);
+
+        // wrong password: the usual 401, nothing about the verification state
+        var wrong = await client.PostAsJsonAsync("/api/v1/auth/login/email", new { email, password = "Wrong-Passw0rd" });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+
+        var blocked = await client.PostAsJsonAsync("/api/v1/auth/login/email", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        var problem = await blocked.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("email_not_verified", Problem(problem));
+        Assert.False(problem.TryGetProperty("accessToken", out _));
+        Assert.Equal("1", await ScalarAsync("select count(*) from app.security_events where user_id = @id and event_type = 'SIGN_IN_FAILED' and failure_reason = 'email_not_verified'", ("id", id)));
+        Assert.Equal("0", await ScalarAsync("select count(*) from app.refresh_tokens where user_id = @id", ("id", id)));
+
+        // the code with a client type verifies and signs in (web: refresh token in the cookie)
+        var verified = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email, code = await CodeOfAsync(factory, email), clientType = "web" });
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+        var tokens = await verified.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(tokens.TryGetProperty("refreshToken", out _));
+        Assert.Contains(verified.Headers.GetValues("Set-Cookie"), c => c.StartsWith("rt=", StringComparison.Ordinal));
+        Assert.True((await GetMeAsync(client, tokens.GetProperty("accessToken").GetString()!)).GetProperty("emailVerified").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/auth/login/email", new { email, password = Password })).StatusCode);
+    }
+
+    [Fact]
+    public async Task P8M7_an_unverified_session_from_before_the_rule_stops_at_refresh()
+    {
+        using var client = factory.CreateClient();
+        var (_, id, tokens, _) = await RegisterAsync(client);   // verified, has a mobile refresh token
+        await ScalarAsync("update app.users set email_confirmed = false where id = @id", ("id", id));
+
+        var refresh = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = tokens.GetProperty("refreshToken").GetString() });
+        Assert.Equal(HttpStatusCode.Forbidden, refresh.StatusCode);
+        Assert.Equal("email_not_verified", Problem(await refresh.Content.ReadFromJsonAsync<JsonElement>()));
+    }
+
+    [Fact]
+    public async Task P8M7_the_email_of_an_unverified_sign_up_can_be_changed_with_the_password()
+    {
+        using var client = factory.CreateClient();
+        var (email, id, _, _) = await RegisterAsync(client, verify: false);
+        var (taken, _, _, _) = await RegisterAsync(client, verify: false);
+        var oldCode = await CodeOfAsync(factory, email);
+        var newEmail = NewEmail();
+        const string Path = "/api/v1/auth/verify-email/change-email";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Path, new { email, password = "Wrong-Passw0rd", newEmail })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Path, new { email, password = Password, newEmail = "not-an-email" })).StatusCode);
+        var dup = await client.PostAsJsonAsync(Path, new { email, password = Password, newEmail = taken });
+        Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        Assert.Equal("email_already_registered", Problem(await dup.Content.ReadFromJsonAsync<JsonElement>()));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync(Path, new { email, password = Password, newEmail })).StatusCode);   // within 60 s of the sign-up code
+
+        await AgeTokensAsync(id);
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync(Path, new { email, password = Password, newEmail })).StatusCode);
+        Assert.Equal(newEmail.ToUpperInvariant(), await ScalarAsync("select normalized_email from app.users where id = @id", ("id", id)));
+        Assert.Equal("1", await ScalarAsync("select count(*) from app.security_events where user_id = @id and event_type = 'EMAIL_VERIFICATION_REQUESTED' and failure_reason = 'email_changed'", ("id", id)));
+
+        // the old code is dead, the new one (sent to the new address) verifies and signs in
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email = newEmail, code = oldCode })).StatusCode);
+        var verified = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email = newEmail, code = await CodeOfAsync(factory, newEmail), clientType = "mobile" });
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+        Assert.True((await verified.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("accessToken", out _));
+
+        var already = await client.PostAsJsonAsync(Path, new { email = newEmail, password = Password, newEmail = NewEmail() });
+        Assert.Equal(HttpStatusCode.Conflict, already.StatusCode);
+        Assert.Equal("email_already_verified", Problem(await already.Content.ReadFromJsonAsync<JsonElement>()));
+    }
+
+    [Fact]
+    public async Task P8M7_sign_ups_unverified_for_7_days_are_closed_and_audited()
+    {
+        using var client = factory.CreateClient();
+        var (_, old, _, _) = await RegisterAsync(client, verify: false);
+        var (_, recent, _, _) = await RegisterAsync(client, verify: false);
+        var (_, verified, _, _) = await RegisterAsync(client);
+        await ScalarAsync("update app.users set created_at = now() - interval '8 days' where id = any(@ids)", ("ids", new[] { old, verified }));
+        await ScalarAsync("update app.users set created_at = now() - interval '6 days' where id = @id", ("id", recent));
+
+        for (var i = 0; i < 50; i++)
+        {
+            using var scope = factory.Services.CreateScope();
+            var cleaner = ActivatorUtilities.CreateInstance<Platform.Modules.Identity.Application.UnverifiedAccountCleaner>(scope.ServiceProvider);
+            if (await cleaner.RunAsync(CancellationToken.None) == 0 || await ScalarAsync("select status from app.users where id = @id", ("id", old)) == "DELETED")
+            {
+                break;
+            }
+        }
+
+        Assert.Equal("DELETED|||true", await ScalarAsync("select status || '|' || coalesce(email, '') || '|' || coalesce(password_hash, '') || '|' || (anonymized_at is not null) from app.users where id = @id", ("id", old)));
+        Assert.Equal("1", await ScalarAsync("select count(*) from app.security_events where user_id = @id and event_type = 'ACCOUNT_DELETED' and failure_reason = 'unverified_expired' and method is null", ("id", old)));
+        Assert.Equal("ACTIVE", await ScalarAsync("select status from app.users where id = @id", ("id", recent)));
+        Assert.Equal("ACTIVE", await ScalarAsync("select status from app.users where id = @id", ("id", verified)));
     }
 
     [Fact]

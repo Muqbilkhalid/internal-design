@@ -178,5 +178,45 @@ void main() {
 
       expect(container.read(authControllerProvider), isA<AuthSignedOut>());
     });
+
+    test('refresh refused for an unverified email: signed out WITH the email of the signed-in user (p8 M7)', () async {
+      storage.refresh = 'r1';
+      when(() => api.me()).thenAnswer((_) async => testMe());
+      final container = _container(storage, api);
+      expect(await _settled(container), isA<AuthSignedIn>());
+
+      container.read(emailNotVerifiedProvider.notifier).fire();
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthSignedOut>());
+      expect((state as AuthSignedOut).unverifiedEmail, 'client@example.com');
+    });
+
+    test('cold start: the email comes from the remembered one; unknown email falls back to plain sign-out', () async {
+      final container = _container(storage, api);
+      expect(await _settled(container), isA<AuthSignedOut>());
+      container.read(emailNotVerifiedProvider.notifier).fire();
+      expect((container.read(authControllerProvider) as AuthSignedOut).unverifiedEmail, isNull);
+
+      await _prefs.setString(lastSessionEmailKey, 'saved@example.com');
+      container.read(emailNotVerifiedProvider.notifier).fire();
+      expect((container.read(authControllerProvider) as AuthSignedOut).unverifiedEmail, 'saved@example.com');
+
+      container.read(authControllerProvider.notifier).dismissUnverified();
+      expect((container.read(authControllerProvider) as AuthSignedOut).unverifiedEmail, isNull);
+    });
+
+    test('signing in remembers the email; signing out forgets it', () async {
+      storage.refresh = 'r1';
+      when(() => api.me()).thenAnswer((_) async => testMe());
+      when(() => api.logout('r1')).thenAnswer((_) async {});
+      final container = _container(storage, api);
+      await _settled(container);
+      await Future<void>.delayed(Duration.zero);
+      expect(_prefs.getString(lastSessionEmailKey), 'client@example.com');
+
+      await container.read(authControllerProvider.notifier).signOut();
+      expect(_prefs.getString(lastSessionEmailKey), isNull);
+    });
   });
 }

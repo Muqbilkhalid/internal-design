@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -69,7 +71,7 @@ class _ProjectsListPageState extends ConsumerState<ProjectsListPage> {
               await context.push(project.isDraft
                   ? AppRoutes.projectEdit(project.id)
                   : AppRoutes.projectDetail(project.id));
-              controller.refresh();
+              unawaited(controller.refresh());
             },
           );
         },
@@ -83,7 +85,7 @@ class _ProjectsListPageState extends ConsumerState<ProjectsListPage> {
         key: const Key('projects-new'),
         onPressed: () async {
           await context.push(AppRoutes.projectNew);
-          controller.refresh();
+          unawaited(controller.refresh());
         },
         icon: const Icon(Icons.add),
         label: Text(l10n.pjNewProject),
@@ -115,7 +117,7 @@ class _ProjectsListPageState extends ConsumerState<ProjectsListPage> {
             ),
           ),
           SizedBox(
-            height: 56,
+            height: MediaQuery.textScalerOf(context).scale(40) + 16, // 56 at normal text; grows with it
             child: ListView(
               key: const Key('projects-filters'),
               scrollDirection: Axis.horizontal,

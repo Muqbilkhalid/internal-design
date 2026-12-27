@@ -35,7 +35,7 @@ final unreadNotificationsProvider = NotifierProvider.autoDispose<UnreadNotificat
 
 /// The unread number on the bell: loaded once, set by the hub event `unreadNotifications`, re-read after a
 /// reconnect, a foreground push and every poll tick.
-class UnreadNotificationsController extends Notifier<int> {
+class UnreadNotificationsController extends AutoDisposeNotifier<int> {
   @override
   int build() {
     final realtime = ref.read(realtimeClientProvider);
@@ -118,7 +118,7 @@ final notificationsListProvider = NotifierProvider.autoDispose<NotificationsCont
   NotificationsController.new,
 );
 
-class NotificationsController extends Notifier<NotificationsState> {
+class NotificationsController extends AutoDisposeNotifier<NotificationsState> {
   var _generation = 0;
 
   @override

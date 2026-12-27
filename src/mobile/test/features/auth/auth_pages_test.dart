@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/auth/auth_controller.dart';
 import 'package:masar_client/core/auth/auth_models.dart';
-import 'package:masar_client/core/api/api_providers.dart';
 import 'package:masar_client/core/auth/external_providers.dart';
 import 'package:masar_client/features/auth/presentation/forgot_password_page.dart';
 import 'package:masar_client/features/auth/presentation/otp_sign_in_page.dart';
@@ -173,13 +172,20 @@ void main() {
       await pumpPage(tester, const SignInPage(),
           storage: storage, api: api, providers: {Providers.google: google});
 
+      // The sign-in buttons show a spinner while the consent sheet is open, so pumpAndSettle would never finish.
+      Future<void> pumpFrames() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
       await tester.tap(find.byKey(const Key('external-google')));
-      await tester.pumpAndSettle();
+      await pumpFrames();
       expect(find.text('Create your account'), findsOneWidget);
 
       // Name is pre-filled from the provider; consent is required first.
       await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
-      await tester.pumpAndSettle();
+      await pumpFrames();
       expect(
         find.text('You must accept the terms and the privacy policy to continue.'),
         findsOneWidget,
@@ -202,6 +208,47 @@ void main() {
       expect(consent.acceptTerms, isTrue);
       expect(consent.acceptPrivacy, isTrue);
       expect(storage.refresh, 'refresh-1');
+    });
+
+    testWidgets('403 email_not_verified opens the verify screen instead of an error (p8 M7)', (tester) async {
+      _tallScreen(tester);
+      when(() => api.login('new@example.com', 'pw-123456')).thenThrow(
+        const ApiException(kind: ApiFailureKind.http, status: 403, code: 'email_not_verified'),
+      );
+      await pumpPage(tester, const SignInPage(), storage: storage, api: api);
+
+      await tester.enterText(find.byType(TextFormField).first, 'new@example.com');
+      await tester.enterText(find.byType(TextFormField).last, 'pw-123456');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('route:/verify-email'), findsOneWidget);
+      expect(storage.refresh, isNull);
+    });
+
+    testWidgets('403 external_sign_in_not_allowed on Google shows the clear message (p8 M7)', (tester) async {
+      _tallScreen(tester);
+      final google = FakeExternalProvider(
+        Providers.google,
+        credential: const ExternalCredential(provider: 'google', idToken: 'jwt', nonce: 'n1', fullName: 'Admin'),
+      );
+      when(() => api.signInExternal(
+            provider: 'google',
+            idToken: 'jwt',
+            nonce: 'n1',
+            consent: any(named: 'consent'),
+          )).thenThrow(
+        const ApiException(kind: ApiFailureKind.http, status: 403, code: 'external_sign_in_not_allowed'),
+      );
+      await pumpPage(tester, const SignInPage(),
+          storage: storage, api: api, providers: {Providers.google: google});
+
+      await tester.tap(find.byKey(const Key('external-google')));
+      await tester.pumpAndSettle();
+
+      expect(find.text("This account can't sign in with Google or Apple. Use your email and password."),
+          findsOneWidget);
+      expect(storage.refresh, isNull);
     });
 
     testWidgets('a client sign-in that needs 2FA shows the clients-only message', (tester) async {
@@ -266,14 +313,14 @@ void main() {
           ));
     });
 
-    testWidgets('valid sign-up registers with the consent and opens the session', (tester) async {
+    testWidgets('valid sign-up registers with the consent and opens the verify screen, no session (p8 M7)',
+        (tester) async {
       _tallScreen(tester);
       when(() => api.register(
             email: any(named: 'email'),
             password: any(named: 'password'),
             consent: any(named: 'consent'),
-          )).thenAnswer((_) async => testTokens);
-      when(() => api.me()).thenAnswer((_) async => testMe());
+          )).thenAnswer((_) async => 'sara@example.com');
       final container = await pumpPage(tester, const SignUpPage(), storage: storage, api: api);
       await fillValid(tester);
       await tester.tap(find.byKey(const Key('consent-terms')));
@@ -292,8 +339,9 @@ void main() {
       expect(consent.languageCode, 'en', reason: 'the device language travels with the sign-up');
       expect(consent.acceptTerms && consent.acceptPrivacy, isTrue);
       expect(consent.marketingOptIn, isFalse);
-      expect(storage.refresh, 'refresh-1');
-      expect(container.read(authControllerProvider), isA<AuthSignedIn>());
+      expect(storage.refresh, isNull, reason: 'the API sends no tokens until the email is verified');
+      expect(container.read(authControllerProvider), isNot(isA<AuthSignedIn>()));
+      expect(find.text('route:/verify-email'), findsOneWidget);
     });
 
     testWidgets('409 email_already_registered shows the single "email already used" message',
@@ -369,12 +417,146 @@ void main() {
       expect(find.text('route:/home'), findsNothing);
     });
 
+    testWidgets('UAT-11: after a wrong code the field is cleared and focused, so the next code is the one sent',
+        (tester) async {
+      _tallScreen(tester);
+      var calls = 0;
+      when(() => api.verifyEmail(email: any(named: 'email'), code: any(named: 'code'))).thenAnswer((i) async {
+        calls++;
+        if (i.namedArguments[#code] == '000000') {
+          throw const ApiException(kind: ApiFailureKind.http, status: 400, code: 'invalid_or_expired_code');
+        }
+      });
+      await pumpPage(tester, const VerifyEmailPage(), storage: storage, api: api);
+
+      await tester.enterText(_field('verify-code'), '000000');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+
+      // The rejected code is gone and the keyboard is back on the field.
+      final editable = tester.widget<EditableText>(find.descendant(of: _field('verify-code'), matching: find.byType(EditableText)));
+      expect(editable.controller.text, isEmpty);
+      expect(editable.focusNode.hasFocus, isTrue);
+
+      await tester.enterText(_field('verify-code'), '654321');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      verify(() => api.verifyEmail(email: 'client@example.com', code: '654321')).called(1);
+      expect(find.text('route:/home'), findsOneWidget);
+    });
+
     testWidgets('"Later" leaves the screen', (tester) async {
       _tallScreen(tester);
       await pumpPage(tester, const VerifyEmailPage(), storage: storage, api: api);
       await tester.tap(find.byKey(const Key('verify-later')));
       await tester.pumpAndSettle();
       expect(find.text('route:/home'), findsOneWidget);
+    });
+  });
+
+  group('VerifyEmailPage before a session (p8 M7)', () {
+    const args = VerifyEmailArgs(email: 'sara@example.com', password: 'abcd1234');
+
+    testWidgets('is mandatory: no "Later"; the right code signs the user in and goes home', (tester) async {
+      _tallScreen(tester);
+      when(() => api.verifyEmailForSession(email: 'sara@example.com', code: '123456'))
+          .thenAnswer((_) async => testTokens);
+      when(() => api.me()).thenAnswer((_) async => testMe());
+      final container = await pumpPage(tester, const VerifyEmailPage(args: args), storage: storage, api: api);
+
+      expect(find.textContaining('sara@example.com'), findsOneWidget);
+      expect(find.byKey(const Key('verify-later')), findsNothing);
+      await tester.enterText(_field('verify-code'), '123456');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+
+      verify(() => api.verifyEmailForSession(email: 'sara@example.com', code: '123456')).called(1);
+      expect(storage.refresh, 'refresh-1');
+      expect(container.read(authControllerProvider), isA<AuthSignedIn>());
+      expect(find.text('route:/home'), findsOneWidget);
+    });
+
+    testWidgets('a wrong code shows the message, clears the field and keeps the user out', (tester) async {
+      _tallScreen(tester);
+      when(() => api.verifyEmailForSession(email: any(named: 'email'), code: any(named: 'code'))).thenThrow(
+        const ApiException(kind: ApiFailureKind.http, status: 400, code: 'invalid_or_expired_code'),
+      );
+      await pumpPage(tester, const VerifyEmailPage(args: args), storage: storage, api: api);
+
+      await tester.enterText(_field('verify-code'), '000000');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('The code is incorrect or has expired.'), findsOneWidget);
+      expect(storage.refresh, isNull);
+      expect(find.text('route:/home'), findsNothing);
+    });
+
+    testWidgets('opened by a sign-in: shows the note and allows an immediate resend', (tester) async {
+      _tallScreen(tester);
+      when(() => api.resendVerification('sara@example.com')).thenAnswer((_) async {});
+      await pumpPage(
+        tester,
+        const VerifyEmailPage(args: VerifyEmailArgs(email: 'sara@example.com', password: 'pw', fromSignIn: true)),
+        storage: storage,
+        api: api,
+      );
+
+      expect(find.text('Your email is not verified yet. Enter the code we sent you.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('verify-resend')));
+      await tester.pumpAndSettle();
+
+      verify(() => api.resendVerification('sara@example.com')).called(1);
+      expect(find.text('We sent a new code if the email is registered.'), findsOneWidget);
+    });
+
+    testWidgets('change email sends the password, then the code goes to the new address', (tester) async {
+      _tallScreen(tester);
+      when(() => api.changeSignUpEmail(email: 'sara@example.com', password: 'abcd1234', newEmail: 'sara@new.com'))
+          .thenAnswer((_) async {});
+      when(() => api.verifyEmailForSession(email: 'sara@new.com', code: '654321'))
+          .thenAnswer((_) async => testTokens);
+      when(() => api.me()).thenAnswer((_) async => testMe());
+      await pumpPage(tester, const VerifyEmailPage(args: args), storage: storage, api: api);
+
+      await tester.tap(find.byKey(const Key('verify-change-email')));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('verify-new-email'), 'sara@new.com');
+      await tester.tap(find.byKey(const Key('verify-change-submit')));
+      await tester.pumpAndSettle();
+
+      verify(() => api.changeSignUpEmail(email: 'sara@example.com', password: 'abcd1234', newEmail: 'sara@new.com'))
+          .called(1);
+      expect(find.text('We sent a new code to sara@new.com.'), findsOneWidget);
+      expect(find.textContaining('sara@new.com'), findsWidgets);
+
+      // The next code is verified for the NEW email.
+      await tester.enterText(_field('verify-code'), '654321');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      verify(() => api.verifyEmailForSession(email: 'sara@new.com', code: '654321')).called(1);
+    });
+
+    testWidgets('change email: 429 shows the wait message and keeps the old email', (tester) async {
+      _tallScreen(tester);
+      when(() => api.changeSignUpEmail(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+            newEmail: any(named: 'newEmail'),
+          )).thenThrow(
+        const ApiException(kind: ApiFailureKind.http, status: 429, code: 'rate_limited'),
+      );
+      await pumpPage(tester, const VerifyEmailPage(args: args), storage: storage, api: api);
+
+      await tester.tap(find.byKey(const Key('verify-change-email')));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('verify-new-email'), 'sara@new.com');
+      await tester.tap(find.byKey(const Key('verify-change-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Too many attempts. Wait a moment and try again.'), findsOneWidget);
+      expect(find.textContaining('sara@example.com'), findsOneWidget);
     });
   });
 

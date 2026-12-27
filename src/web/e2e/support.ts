@@ -157,11 +157,33 @@ export interface Person { id: string; email: string; password: string; mobile?: 
 export const resendRe = (lng: Lang): RegExp => new RegExp(tr(lng, 'auth.resendIn', { seconds: '@@' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('@@', '\\d+'));
 const consents = { acceptTerms: true, acceptPrivacy: true, termsVersion: '1.0', privacyVersion: '1.0' };
 
+/**
+ * P8 M7: an email sign-up has no session until the email is verified. Registers, reads the 6-digit code from the
+ * outbox (dev outbox / staging test-support) and verifies it with `clientType` mobile, which answers with the tokens.
+ * `body` is the sign-up request; returns the access token. Fails when the sign-up is not answered with 201.
+ */
+export async function registerVerified(body: Record<string, unknown>): Promise<string> {
+  const since = Date.now();
+  const r = await (await api()).post('/api/v1/auth/register/email', { data: body });
+  if (r.status() !== 201) throw new Error(`register ${String(body.email)}: ${r.status()}`);
+  const code = (await outbox(String(body.email), 'email-verification', since)).data.code;
+  const v = await (await api()).post('/api/v1/auth/verify-email', { data: { email: body.email, code, clientType: 'mobile' } });
+  if (v.status() !== 200) throw new Error(`verify ${String(body.email)}: ${v.status()}`);
+  return ((await v.json()) as { accessToken: string }).accessToken;
+}
+
+/** An email sign-up that is NOT verified yet (no session): for the verification-gate and code checks. */
+export async function registerUnverified(tag: string, lng: Lang): Promise<Person> {
+  const email = qaEmail(tag), password = qaPassword(), name = `QA P3M7 ${tag}`;
+  const r = await call('POST', '/api/v1/auth/register/email', { fullName: name, email, password, preferredLanguage: lng.toUpperCase(), clientType: 'web', ...consents, marketingOptIn: false });
+  if (r.status !== 201) throw new Error(`register ${tag}: ${r.status}`);
+  return { id: '', email, password, name };
+}
+
 export async function registerClient(tag: string, lng: Lang): Promise<Person> {
   const email = qaEmail(tag), password = qaPassword(), name = `QA P3M7 ${tag}`;
-  const r = await call('POST', '/api/v1/auth/register/email', { fullName: name, email, password, preferredLanguage: lng.toUpperCase(), clientType: 'mobile', ...consents, marketingOptIn: false });
-  if (r.status !== 201) throw new Error(`register ${tag}: ${r.status}`);
-  const me = await call('GET', '/api/v1/me', undefined, r.json.accessToken);
+  const accessToken = await registerVerified({ fullName: name, email, password, preferredLanguage: lng.toUpperCase(), clientType: 'mobile', ...consents, marketingOptIn: false });
+  const me = await call('GET', '/api/v1/me', undefined, accessToken);
   return { id: me.json.id as string, email, password, name };
 }
 

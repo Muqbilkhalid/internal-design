@@ -46,9 +46,10 @@ export async function loginEmail(email: string, password: string): Promise<SignI
   return outcome(unwrap(await api.POST('/api/v1/auth/login/email', { body: { email, password, clientType: CLIENT_TYPE } })));
 }
 
-export async function registerEmail(input: { email: string; password: string; profile: Profile }): Promise<AuthTokens> {
+/** Sign-up gives no session: the email must be verified with a code first (P8 M7). */
+export async function registerEmail(input: { email: string; password: string; profile: Profile }): Promise<{ email: string }> {
   const { fullName, language, acceptTerms, acceptPrivacy, marketingOptIn } = input.profile;
-  return unwrap(
+  const res = unwrap(
     await api.POST('/api/v1/auth/register/email', {
       body: {
         fullName: fullName.trim(),
@@ -64,6 +65,7 @@ export async function registerEmail(input: { email: string; password: string; pr
       },
     }),
   );
+  return { email: res.email || input.email.trim() };
 }
 
 export async function requestOtp(mobile: string, language: 'ar' | 'en'): Promise<void> {
@@ -97,13 +99,22 @@ export async function mfaVerify(mfaToken: string, code: string): Promise<AuthTok
   return unwrap(await api.POST('/api/v1/auth/mfa/verify', { body: { mfaToken, code } }));
 }
 
-/** Either the link `token`, or the `email` with the 6-digit `code`. */
-export async function verifyEmail(input: { token?: string; email?: string; code?: string }): Promise<void> {
-  unwrap(
+/**
+ * Either the link `token`, or the `email` with the 6-digit `code`. With `signIn` (web client) the API answers
+ * with the token pair of a client/freelancer account; otherwise (link, admin) there are no tokens.
+ */
+export async function verifyEmail(input: { token?: string; email?: string; code?: string; signIn?: boolean }): Promise<AuthTokens | null> {
+  const body = unwrap(
     await api.POST('/api/v1/auth/verify-email', {
-      body: { token: input.token ?? null, email: input.email ?? null, code: input.code ?? null },
+      body: { token: input.token ?? null, email: input.email ?? null, code: input.code ?? null, ...(input.signIn ? { clientType: CLIENT_TYPE } : {}) },
     }),
-  );
+  ) as Partial<AuthTokens> | null | undefined;
+  return body?.accessToken ? (body as AuthTokens) : null;
+}
+
+/** Sign-up email correction: needs the password; the new code goes to `newEmail`. */
+export async function changeSignUpEmail(input: { email: string; password: string; newEmail: string }): Promise<void> {
+  ensureOk(await api.POST('/api/v1/auth/verify-email/change-email', { body: input }));
 }
 
 export async function resendVerification(email: string): Promise<void> {

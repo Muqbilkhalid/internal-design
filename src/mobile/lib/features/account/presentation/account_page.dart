@@ -80,8 +80,9 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     final messenger = ScaffoldMessenger.of(context);
     final saved = await ref.read(languageSyncProvider).change(code);
     if (!saved && mounted) {
-      // Read the strings after the change: the message is shown in the language the user just picked.
-      final l10n = AppLocalizations.of(context);
+      // The message is shown in the language the user just picked. Built from the code, not from the widget tree:
+      // the tree only gets the new locale at the next frame, after this continuation has already run.
+      final l10n = AppLocalizations(Locale(code));
       messenger.showSnackBar(SnackBar(content: Text(l10n.languageSyncFailed)));
     }
   }

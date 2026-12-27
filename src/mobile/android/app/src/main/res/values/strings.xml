@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Masar</string>
+    <string name="masar_default_channel_name">Masar notifications</string>
+    <string name="push_n03_title">Freelancer accepted</string>
+    <string name="push_n03_body">Your freelancer accepted the service.</string>
+    <string name="push_n06_title">Approval needed</string>
+    <string name="push_n06_body">Please approve the implementer for your service.</string>
+    <string name="push_n09_title">Information requested</string>
+    <string name="push_n09_body">Your freelancer asked a question on your service.</string>
+    <string name="push_n11_title">Delivery ready for review</string>
+    <string name="push_n11_body">A delivery is ready for your review.</string>
+    <string name="push_n14_title">Extra revisions granted</string>
+    <string name="push_n14_body">Extra revision rounds were added to your service.</string>
+    <string name="push_n15_title">Service completed</string>
+    <string name="push_n15_body">Your service is completed. Please rate the freelancer.</string>
+    <string name="push_n16_title">Service status changed</string>
+    <string name="push_n16_body">Your service was put on hold or resumed.</string>
+    <string name="push_n17_title">Service cancelled</string>
+    <string name="push_n17_body">Your service was cancelled.</string>
+    <string name="push_n18_title">Freelancer changed</string>
+    <string name="push_n18_body">The freelancer of your service changed.</string>
+    <string name="push_n19_title">New message</string>
+    <string name="push_n19_body">You have a new message in your project.</string>
+    <string name="push_n21_title">Action needed</string>
+    <string name="push_n21_body">Your service has waited for your action for 3 days.</string>
+</resources>

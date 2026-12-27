@@ -1,7 +1,16 @@
 namespace Platform.Modules.Identity.Application;
 
 /// <summary>Body of POST /auth/verify-email: either the link <c>token</c>, or the <c>email</c> with the 6-digit <c>code</c>.</summary>
-public sealed record VerifyEmailRequest(string? Token, string? Email, string? Code);
+/// <remarks>p8 M7: with <c>email</c> + <c>code</c> and a <c>clientType</c> (web|mobile) a client account is also signed in
+/// (the response is the token pair, like a sign-in). The link <c>token</c> never signs in (it may be opened on another device).</remarks>
+public sealed record VerifyEmailRequest(string? Token, string? Email, string? Code, string? ClientType = null);
+
+/// <summary>Body of POST /auth/verify-email/change-email: corrects the email of a sign-up that is not verified yet.
+/// The current email and password prove it is the person who signed up; a new code goes to <c>newEmail</c>.</summary>
+public sealed record ChangeSignUpEmailRequest(string? Email, string? Password, string? NewEmail);
+
+/// <summary>Response of POST /auth/register/email (p8 M7): no tokens until the email is verified with the 6-digit code.</summary>
+public sealed record RegisterResponse(bool VerificationRequired, string Email);
 
 /// <summary>Body of POST /auth/verify-email/resend and POST /auth/password/forgot.</summary>
 public sealed record EmailOnlyRequest(string? Email);
@@ -19,6 +28,10 @@ public sealed class AuthOptions
 
     /// <summary>Life of an email verification link/code.</summary>
     public int EmailVerificationHours { get; set; } = 24;
+
+    /// <summary>p8 M7 (client decision 2026-12-27): an email/password sign-up that is still not verified after this many
+    /// days is closed and anonymized by the Worker (audited ACCOUNT_DELETED / unverified_expired). 0 turns the job off.</summary>
+    public int UnverifiedAccountDays { get; set; } = 7;
 
     /// <summary>Life of a password reset link.</summary>
     public int PasswordResetMinutes { get; set; } = 60;

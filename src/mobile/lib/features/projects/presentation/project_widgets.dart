@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
@@ -141,7 +143,11 @@ class InfoRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 120,
+              // 120 at normal text, grows with it, never more than 40% of the screen.
+              width: math.min(
+                MediaQuery.textScalerOf(context).scale(120),
+                MediaQuery.sizeOf(context).width * 0.4,
+              ),
               child: Text(label, style: const TextStyle(color: AppTokens.textSecondary)),
             ),
             Expanded(child: Text(value)),

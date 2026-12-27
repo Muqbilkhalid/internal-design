@@ -218,3 +218,8 @@ Proof and details: `docs/build/p7-m2-verification.md` §1.
 - **B4 M2 t3:** `GET /admin/search?q=&limit=` (A; groups `projects`, `services`, `clients`, `freelancers`). `POST /services/{sid}/actions/reply` accepts `fileIds`
   (max 5, file purpose `info_reply`); `GET /services/{sid}/info-requests` items carry `attachments[]`. Migration `20261223010000_B4SearchAndGuards`
   (frozen answers, `freelancer_rating_summary`). Details: `docs/build/p7-m2-verification.md` §2.
+- **B5 / p8 M7 (account rules, client decision 2026-12-27):** `POST /auth/register/email` → 201 `{ verificationRequired, email }`, no tokens;
+  `POST /auth/verify-email` with `clientType` returns the token pair; new `POST /auth/verify-email/change-email` (`{ email, password, newEmail }` → 202);
+  sign-in/refresh of an unverified sign-up → 403 `email_not_verified`; `POST /auth/external/{provider}` and `POST /me/logins/{provider}` → 403
+  `external_sign_in_not_allowed` for admins, 409 `email_already_registered` for a mobile-only account's email. Worker job purges unverified sign-ups
+  after `Auth:UnverifiedAccountDays` (7). No migration. Details: `docs/build/p8-m7-verification.md` §2.

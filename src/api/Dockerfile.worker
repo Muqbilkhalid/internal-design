@@ -1,0 +1,16 @@
+# FOR THE FUTURE CLOUD DEPLOYMENT ONLY (never built here: no Docker on the dev server).
+# Build context: src/api   ->   docker build -t platform-worker -f Dockerfile.worker .
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props Platform.slnx ./
+COPY src ./src
+RUN dotnet publish src/Platform.Worker/Platform.Worker.csproj -c Release -o /app/publish --no-self-contained
+
+# aspnet runtime image: the Identity/Notifications modules reference the ASP.NET Core shared framework.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish ./
+USER $APP_UID
+# No listening port. Needs ConnectionStrings__Default and ConnectionStrings__Retention (each with "Maximum Pool Size"),
+# supplied by the platform's secret store. In Production it refuses to start without them (ProductionStartupGuard).
+ENTRYPOINT ["dotnet", "Platform.Worker.dll"]
