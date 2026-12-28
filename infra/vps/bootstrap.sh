@@ -136,7 +136,9 @@ make_dir() { # path owner mode
 
 create_layout() {
   make_dir "$MASAR_HOME" root:root 755
-  make_dir "$MASAR_HOME/repo" root:root 755
+  # The checkout belongs to whoever cloned it (on the netcup VPS: `deploy`, which holds the GitHub deploy key).
+  # Only create the folder when it is missing; never take an existing checkout back to root (found in t5).
+  [[ -d $MASAR_HOME/repo ]] || make_dir "$MASAR_HOME/repo" root:root 755
   make_dir "$MASAR_HOME/backups" 999:999 700          # postgres container user; the backup job (m3) writes here
   make_dir "$MASAR_HOME/secrets" root:1654 750        # 1654 = app user of the .NET images (FCM key file lives here)
   make_dir "$MASAR_HOME/releases" root:root 755
