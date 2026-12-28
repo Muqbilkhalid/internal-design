@@ -1,0 +1,14 @@
+# Build context src/web (Dockerfile)
+node_modules/
+dist/
+e2e/
+playwright-report/
+test-results/
+a11y-out/
+uat-out/
+coverage/
+.git/
+.env
+.env.*
+*.log
+*.tsbuildinfo

@@ -1,0 +1,50 @@
+# VPS runbook 4: moving to a new server, and what comes next
+
+Contents: [../vps-runbook.md](../vps-runbook.md).
+
+## 1. Move to a new server
+
+The stack is portable: a new server + the config + a backup + DNS. Plan a maintenance window; users cannot write while you copy the data.
+
+**Before (old server still live)**
+1. Lower the DNS TTL of `<DOMAIN>` to 300 s a day before.
+2. Check the latest backup is recent and decryptable (m3 restore test), or take a fresh one after step 7.
+
+**On the new server**
+3. Install and bootstrap as in part 1, section 3, steps 1–3 (same repo ref as the old server: `cat /opt/masar/releases/current` there).
+4. **Copy `.env` and `secrets/` securely**: `scp` from the old server through your own computer (or directly with an SSH agent forward), into `/opt/masar/`. Then `chmod 600 /opt/masar/.env`, `chown root:1654` and `chmod 640` on the key file, `chmod 750` on the folder. Never e-mail them, never paste them in chat or a ticket, and delete temporary copies on your computer. The JWT key must be the same (otherwise everyone is signed out), and so must `UPLOADS_SIGNING_KEY`. DB passwords may stay the same too (the restore brings the roles' passwords only if the role dump is restored; the init script uses `.env` on the empty volume).
+5. Keep `APP_MODE=prelaunch`, `DOMAIN` empty for the test: the new server is not public yet.
+
+**Cut-over**
+6. Announce the window. On the old server stop writes: `docker compose stop api worker web` (data stays).
+7. Take the final backup on the old server (m3 command) and bring the encrypted file to the new server (rclone from pCloud, or `scp`).
+8. Restore on the new server: **exact commands are added by m3** (`docs/operations/backup-restore.md` plus the m3 restore script). Expect: start only `postgres`, restore the dump and the `uploads` archive, run `infra/db/fix-grants-p8m2.sql`, check row counts and one uploaded file.
+9. `bash infra/vps/deploy.sh --tag <the same tag as the old server>` (checks out the same ref, builds the same code; migrations find nothing to do or run forward).
+10. Check through the tunnel: sign in, open a project, download a file, send a chat message.
+11. Switch to production settings (part 2, section 3): set `DOMAIN`, open firewall 80/443, `APP_MODE=production`. First change the DNS `A` record to the new IP and wait until it resolves, then run `deploy.sh --no-build --skip-migrate`. Caddy then gets its certificate; stop the old server's caddy first.
+12. Watch `status.sh` and the logs for an hour; keep the old server (stopped) for 7 days, then delete it and its disk. The old `caddy-data` is not copied: certificates are issued again.
+
+**Rollback of the move**: point DNS back to the old server and `docker compose start api worker web` there (its data is unchanged as long as you did not delete it). Anything written on the new server meanwhile is lost unless exported.
+
+## 2. What the next milestones add
+
+| Milestone | Adds | Runbook parts changed |
+|---|---|---|
+| **m2 Hardening** | `deploy` user and SSH keys only (no root/password login), firewall (22, 80, 443, 443/udp), fail2ban, automatic security updates, time sync, swap, kernel/network settings; Docker log limits verified; `domain-ssl-email.md` (DNS, SPF/DKIM/DMARC) | Part 1 (users, tunnel as `deploy`), part 2 (firewall step) |
+| **m3 Database and backups** | Production database setup with the DBA (roles, grants, `fix-grants-p8m2.sql`, tuning), nightly dump + `uploads` archive, encryption before upload, off-server copy to pCloud with rclone, retention, the `pre-migrate` hook, restore script, restore test, restore runbook | Part 3 (rollback with database), part 4 (move: exact restore commands) |
+| **m4 Production deploy + smoke** | The approved release: provider settings, domain and TLS, production mode, first admin, a production smoke script, go/no-go list | Part 2 (checklist done), part 3 (smoke) |
+| m5 (Tech Lead review) | Review of the package; monitoring and alerts (`backups-monitoring.md`): uptime check, disk alert, error alerts, recipients | Part 3 (health, logs) |
+
+## 3. What is not verified yet
+
+- **Nothing in this runbook or in `infra/vps/` has been built or started.** The dev server has no Docker. Commands were written from the scripts and compose file; expect small corrections.
+- **t5** (build and start with dummy secrets on the VPS or another Docker host) waits for the VPS being handed over. When it runs, update: the dev-outbox path in part 3 section 5, the `bootstrap-admin` command in part 1 step 8, ClamAV start time and RAM in part 3 section 7, the `restart`/stop-grace claims.
+- Not covered yet: real SMTP, FCM and Msegat delivery, TLS issuance, firewall, backups and restores, monitoring, iOS push on a real iPhone.
+- Open client inputs: domain, SMTP provider, Msegat account and sender name, production FCM key, pCloud account and a token typed by the client, SSH access for the team.
+
+## 4. Risks
+
+- A single VPS is a single point of failure: recovery time depends on the restore (tested only in m3).
+- Prelaunch has the guard off: never open it to the internet.
+- Forward-only migrations: a bad migration can need a database restore, with data loss since the last backup.
+- Uploads are on local disk: they must be backed up together with the database or files and records drift apart.

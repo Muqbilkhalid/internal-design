@@ -1,8 +1,8 @@
-# FOR THE FUTURE CLOUD DEPLOYMENT ONLY (never built here: no Docker on the dev server).
+# Used by infra/vps/compose.yml (never built on the dev server: no Docker here).
 # Build context: src/api   ->   docker build -t platform-worker -f Dockerfile.worker .
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props Platform.slnx ./
+COPY global.json Directory.Build.* Directory.Packages.props Platform.slnx ./
 COPY src ./src
 RUN dotnet publish src/Platform.Worker/Platform.Worker.csproj -c Release -o /app/publish --no-self-contained
 

@@ -1,0 +1,34 @@
+# Reverse proxy in front of the web container (nginx), which serves the SPA and proxies /api and /hubs (WebSocket) to
+# the API. ONE Caddyfile for both modes; the mode is chosen by SITE_ADDRESS in .env (compose passes it through):
+#
+#   SITE_ADDRESS=http://:80        (default) prelaunch / no domain: plain HTTP, no certificate. compose.yml binds the
+#                                  published port to 127.0.0.1 only, so the site is reachable through an SSH tunnel only.
+#   SITE_ADDRESS=app.example.com   domain set: Caddy gets and renews a Let's Encrypt certificate automatically,
+#                                  redirects HTTP to HTTPS and serves 443 (also HTTP/3). Needs DNS pointing at the VPS,
+#                                  ports 80 and 443 reachable, and PUBLIC_BIND_IP=0.0.0.0 (see .env.example).
+#
+# HSTS: sent by nginx (security-headers.conf) only when Caddy tells it the request was https (X-Forwarded-Proto), so it
+# appears in domain mode and never in the HTTP-only prelaunch mode.
+# Caddy sets X-Forwarded-For/-Proto itself and replaces any value sent by the client (no trusted_proxies configured).
+{
+	admin off
+}
+
+{$SITE_ADDRESS:http://:80} {
+	# Uploads up to 100 MB (nginx has the same limit); a little above for multipart overhead.
+	request_body {
+		max_size 110MB
+	}
+
+	header -Server
+
+	log {
+		output stdout
+		format json
+	}
+
+	reverse_proxy web:8080 {
+		# Long-lived WebSocket (SignalR) and streamed downloads: do not buffer.
+		flush_interval -1
+	}
+}

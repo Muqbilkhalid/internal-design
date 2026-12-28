@@ -105,6 +105,21 @@ static string[] SecretsTarget(bool defaultStore = false) =>
 static Dictionary<string, string> ReadSecrets(bool defaultStore = false)
 {
     var map = new Dictionary<string, string>(StringComparer.Ordinal);
+    if (Environment.GetEnvironmentVariable("DSR_SECRETS_FROM_ENV") == "1")
+    {
+        // Container mode (infra/vps, Dockerfile.migrate): no SDK and no user-secrets store; the connection strings come
+        // from ConnectionStrings__Migrator / __Default / __Retention and the JWT key from Jwt__PrivateKey.
+        foreach (var key in new[] { "ConnectionStrings:Migrator", "ConnectionStrings:Default", "ConnectionStrings:Retention", "Jwt:PrivateKey" })
+        {
+            if (Environment.GetEnvironmentVariable(key.Replace(":", "__", StringComparison.Ordinal)) is { Length: > 0 } value)
+            {
+                map[key] = value;
+            }
+        }
+
+        return map;
+    }
+
     var (_, output) = RunDotnet(["user-secrets", "list", .. SecretsTarget(defaultStore)]);
     foreach (var line in output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
     {

@@ -1,0 +1,17 @@
+# Database tool image (infra/vps/compose.yml, service "migrate", profile "tools"). Build context: src/api.
+# Runs Platform.DbTool: migrate | verify | info | bootstrap-admin | set-password | storage-copy.
+# Connection strings arrive as environment variables (DSR_SECRETS_FROM_ENV=1), never from the image.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.* Directory.Packages.props Platform.slnx ./
+COPY src ./src
+COPY tools ./tools
+RUN dotnet publish tools/Platform.DbTool/Platform.DbTool.csproj -c Release -o /app/publish --no-self-contained
+
+# aspnet runtime image: the tool references modules that use the ASP.NET Core shared framework.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+ENV DSR_SECRETS_FROM_ENV=1
+COPY --from=build /app/publish ./
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Platform.DbTool.dll"]

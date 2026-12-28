@@ -1,0 +1,12 @@
+# Build context src/api (Dockerfile, Dockerfile.worker, Dockerfile.migrate)
+**/bin/
+**/obj/
+**/.vs/
+tests/
+docs/
+.git/
+**/*.user
+**/.env
+**/.env.*
+**/secrets.json
+**/TestResults/
