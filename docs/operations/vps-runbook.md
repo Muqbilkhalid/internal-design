@@ -11,5 +11,6 @@ Rules: no secret values in this runbook, in git or in chat. Production actions a
 | [02-config-and-modes](vps-runbook/02-config-and-modes.md) | `.env` groups and how to generate values, prelaunch vs production and the startup guard, go-to-production checklist, changing a DB password |
 | [03-deploy-rollback-ops](vps-runbook/03-deploy-rollback-ops.md) | Deploy, tags, rollback, migrations, health and status, logs, restarts, disk and image pruning, common failures |
 | [04-move-server-and-next](vps-runbook/04-move-server-and-next.md) | Moving to a new server, what m2/m3/m4 add, what is not verified yet |
+| [05-host-hardening](vps-runbook/05-host-hardening.md) | m2: `harden.sh` (SSH keys only, nftables, fail2ban, security updates, swap, UTC, logs), safe SSH changes, health check + alerts, email hook, client steps after m2 |
 
 Related: `infra/vps/README.md` (files and script table), `docs/operations/production-readiness/08-go-live-blockers.md` (B-1..B-12), `docs/operations/backup-restore.md` (backup targets).

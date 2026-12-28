@@ -11,7 +11,7 @@ The stack is portable: a new server + the config + a backup + DNS. Plan a mainte
 2. Check the latest backup is recent and decryptable (m3 restore test), or take a fresh one after step 7.
 
 **On the new server**
-3. Install and bootstrap as in part 1, section 3, steps 1–3 (same repo ref as the old server: `cat /opt/masar/releases/current` there).
+3. Install and bootstrap as in part 1, section 3, steps 1–3 (same repo ref as the old server: `cat /opt/masar/releases/current` there). Then harden the host: `sudo bash infra/vps/harden.sh --ignore-ip <team IP>` (part 5; create `khalid` and `deploy` with keys first, part 0, or the SSH step refuses).
 4. **Copy `.env` and `secrets/` securely**: `scp` from the old server through your own computer (or directly with an SSH agent forward), into `/opt/masar/`. Then `chmod 600 /opt/masar/.env`, `chown root:1654` and `chmod 640` on the key file, `chmod 750` on the folder. Never e-mail them, never paste them in chat or a ticket, and delete temporary copies on your computer. The JWT key must be the same (otherwise everyone is signed out), and so must `UPLOADS_SIGNING_KEY`. DB passwords may stay the same too (the restore brings the roles' passwords only if the role dump is restored; the init script uses `.env` on the empty volume).
 5. Keep `APP_MODE=prelaunch`, `DOMAIN` empty for the test: the new server is not public yet.
 
@@ -30,7 +30,7 @@ The stack is portable: a new server + the config + a backup + DNS. Plan a mainte
 
 | Milestone | Adds | Runbook parts changed |
 |---|---|---|
-| **m2 Hardening** | `deploy` user and SSH keys only (no root/password login), firewall (22, 80, 443, 443/udp), fail2ban, automatic security updates, time sync, swap, kernel/network settings; Docker log limits verified; `domain-ssl-email.md` (DNS, SPF/DKIM/DMARC) | Part 1 (users, tunnel as `deploy`), part 2 (firewall step) |
+| **m2 Hardening (DONE 2026-12-28)** | `harden.sh`: SSH keys only (no root/password login), nftables (22 now; 80/443 with `--open-web` in m4), fail2ban, security updates, UTC + time sync, swap, sysctl, journald/logrotate, health check + alerts (email hook later). DNS/SPF/DKIM/DMARC moved to m4 (needs the domain) | New part 5; part 0 "After m2" |
 | **m3 Database and backups** | Production database setup with the DBA (roles, grants, `fix-grants-p8m2.sql`, tuning), nightly dump + `uploads` archive, encryption before upload, off-server copy to pCloud with rclone, retention, the `pre-migrate` hook, restore script, restore test, restore runbook | Part 3 (rollback with database), part 4 (move: exact restore commands) |
 | **m4 Production deploy + smoke** | The approved release: provider settings, domain and TLS, production mode, first admin, a production smoke script, go/no-go list | Part 2 (checklist done), part 3 (smoke) |
 | m5 (Tech Lead review) | Review of the package; monitoring and alerts (`backups-monitoring.md`): uptime check, disk alert, error alerts, recipients | Part 3 (health, logs) |
@@ -39,7 +39,7 @@ The stack is portable: a new server + the config + a backup + DNS. Plan a mainte
 
 - **Nothing in this runbook or in `infra/vps/` has been built or started.** The dev server has no Docker. Commands were written from the scripts and compose file; expect small corrections.
 - **t5** (build and start with dummy secrets on the VPS or another Docker host) waits for the VPS being handed over. When it runs, update: the dev-outbox path in part 3 section 5, the `bootstrap-admin` command in part 1 step 8, ClamAV start time and RAM in part 3 section 7, the `restart`/stop-grace claims.
-- Not covered yet: real SMTP, FCM and Msegat delivery, TLS issuance, firewall, backups and restores, monitoring, iOS push on a real iPhone.
+- Not covered yet: real SMTP, FCM and Msegat delivery, TLS issuance, backups and restores, external uptime monitoring, iOS push on a real iPhone. (Firewall and host alerts: m2, verified.)
 - Open client inputs: domain, SMTP provider, Msegat account and sender name, production FCM key, pCloud account and a token typed by the client, SSH access for the team.
 
 ## 4. Risks

@@ -139,7 +139,9 @@ create_layout() {
   # The checkout belongs to whoever cloned it (on the netcup VPS: `deploy`, which holds the GitHub deploy key).
   # Only create the folder when it is missing; never take an existing checkout back to root (found in t5).
   [[ -d $MASAR_HOME/repo ]] || make_dir "$MASAR_HOME/repo" root:root 755
-  make_dir "$MASAR_HOME/backups" 999:999 700          # postgres container user; the backup job (m3) writes here
+  # 999 = postgres container user; the backup job (m3) writes here. Group root (0), not 999: on Debian gid 999 is
+  # systemd-journal (T5-2); mode 700 means the group has no access anyway.
+  make_dir "$MASAR_HOME/backups" 999:0 700
   make_dir "$MASAR_HOME/secrets" root:1654 750        # 1654 = app user of the .NET images (FCM key file lives here)
   make_dir "$MASAR_HOME/releases" root:root 755
   make_dir "$MASAR_HOME/hooks" root:root 750          # pre-migrate hook (m3) goes here

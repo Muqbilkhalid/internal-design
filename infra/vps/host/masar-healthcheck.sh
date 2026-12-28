@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Masar host health check and alerts (installed by harden.sh as /usr/local/sbin/masar-healthcheck, run every 5 min by
+# masar-healthcheck.timer). Read-only: it never restarts anything.
+#
+#   sudo masar-healthcheck            # one run, prints the summary
+#   journalctl -t masar-health        # history (one line per run)
+#   cat /var/log/masar/alerts.log     # state changes and reminders only
+#
+# Checks: disk use of / and the Docker and /opt/masar file systems, memory and swap, the 7 masar containers
+# (running + healthy), the app health URL through the proxy, failed systemd units, fail2ban and the host firewall,
+# a pending reboot (security updates) and a server restart.
+#
+# Alerts: on a state change (OK -> WARN/CRIT, back to OK, server restarted) and every REMIND_HOURS while not OK:
+#   - a line in the journal (tag masar-alert, priority warning/crit) and in /var/log/masar/alerts.log
+#   - ALERT_HOOK, if set in /etc/masar/healthcheck.conf and executable: called as `ALERT_HOOK "<subject>"` with the
+#     details on stdin. That is the place for email later (e.g. a script that pipes stdin into msmtp/sendmail with
+#     the client's test Gmail). Nothing is sent by email until then.
+# Never prints a secret value.
+set -uo pipefail
+
+CONF=/etc/masar/healthcheck.conf
+DISK_WARN=80
+DISK_CRIT=90
+MEM_WARN_PCT=10          # warn when MemAvailable is below this % of RAM
+SWAP_WARN_PCT=50
+EXPECTED_CONTAINERS=7
+COMPOSE_PROJECT=masar
+HEALTH_URL=http://127.0.0.1:8080/healthz
+APP_URL=http://127.0.0.1:8080/health/ready   # API readiness (DB, Redis) through Caddy -> nginx -> API
+REMIND_HOURS=6
+ALERT_HOOK=""
+STATE_DIR=/var/lib/masar-health
+ALERT_LOG=/var/log/masar/alerts.log
+# shellcheck source=/dev/null
+[[ -r $CONF ]] && . "$CONF"
+
+level=0                  # 0 OK, 1 WARN, 2 CRIT
+problems=()
+add() { # level message
+  local tag=WARN
+  [[ $1 == 2 ]] && tag=CRIT
+  problems+=("$tag: $2")
+  (($1 > level)) && level=$1
+  return 0
+}
+
+# ---- disk (unique file systems only)
+declare -A seen=()
+for path in / /var/lib/docker /opt/masar; do
+  [[ -e $path ]] || continue
+  read -r fs pct < <(df -P "$path" | awk 'NR==2 {gsub("%","",$5); print $1, $5}')
+  [[ -n ${seen[$fs]:-} ]] && continue
+  seen[$fs]=1
+  if ((pct >= DISK_CRIT)); then add 2 "disk $path ${pct}% used (>= ${DISK_CRIT}%)"
+  elif ((pct >= DISK_WARN)); then add 1 "disk $path ${pct}% used (>= ${DISK_WARN}%)"; fi
+  disk_summary="${disk_summary:-}${disk_summary:+, }$path ${pct}%"
+done
+
+# ---- memory and swap
+read -r mem_total mem_avail swap_total swap_free < <(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2}
+  /^SwapTotal:/{st=$2} /^SwapFree:/{sf=$2} END {print t, a, st, sf}' /proc/meminfo)
+mem_pct=$((mem_avail * 100 / mem_total))
+((mem_pct < MEM_WARN_PCT)) && add 1 "memory low: ${mem_pct}% available"
+if ((swap_total > 0)); then
+  swap_used_pct=$(((swap_total - swap_free) * 100 / swap_total))
+  ((swap_used_pct >= SWAP_WARN_PCT)) && add 1 "swap ${swap_used_pct}% used"
+else
+  swap_used_pct=-1
+  add 1 "no swap configured"
+fi
+
+# ---- containers
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  mapfile -t rows < <(docker ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" \
+    --format '{{.Label "com.docker.compose.service"}}|{{.State}}|{{.Status}}')
+  healthy=0
+  for row in "${rows[@]}"; do
+    IFS='|' read -r svc state status <<<"$row"
+    if [[ $state != running ]]; then add 2 "container $svc is $state"
+    elif [[ $status == *"(unhealthy)"* ]]; then add 2 "container $svc is unhealthy"
+    elif [[ $status == *"(healthy)"* ]]; then healthy=$((healthy + 1))
+    else add 1 "container $svc: $status"; fi
+  done
+  ((${#rows[@]} < EXPECTED_CONTAINERS)) && add 2 "only ${#rows[@]} of $EXPECTED_CONTAINERS masar containers exist"
+  containers_summary="$healthy/${#rows[@]} healthy"
+else
+  add 2 "docker is not running"
+  containers_summary="docker down"
+fi
+
+# ---- app through the proxy (Caddy -> nginx -> API)
+for url in "$HEALTH_URL" "$APP_URL"; do
+  [[ -n $url ]] || continue
+  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$url" 2>/dev/null) || code=000
+  [[ $code == 200 ]] || add 2 "$url answered $code"
+done
+
+# ---- host services
+failed_units=$(systemctl list-units --state=failed --plain --no-legend 2>/dev/null | awk '{print $1}' | paste -sd, -)
+[[ -n $failed_units ]] && add 1 "failed systemd units: $failed_units"
+systemctl is-active --quiet fail2ban || add 1 "fail2ban is not running"
+nft list table inet masar_host >/dev/null 2>&1 || add 2 "host firewall table inet masar_host is missing"
+if [[ -f /run/reboot-required ]]; then
+  pkgs=$(paste -sd, - </run/reboot-required.pkgs 2>/dev/null || true)
+  add 1 "reboot required by updates${pkgs:+ ($pkgs)}: plan a reboot (sudo reboot), it is never automatic"
+fi
+
+# ---- summary line (journal, every run)
+names=(OK WARN CRIT)
+status=${names[$level]}
+summary="$status | disk ${disk_summary:-?} | mem ${mem_pct}% free | swap ${swap_used_pct}% used | containers $containers_summary"
+prio=(info warning crit)
+logger -t masar-health -p "user.${prio[$level]}" -- "$summary${problems[*]:+ | ${problems[*]}}"
+echo "$summary"
+for p in "${problems[@]}"; do echo "  $p"; done
+
+# ---- alerts on change / reboot / reminder
+mkdir -p "$STATE_DIR" "$(dirname "$ALERT_LOG")"
+now=$(date +%s)
+last_status=$(cat "$STATE_DIR/status" 2>/dev/null || echo OK)
+last_alert=$(cat "$STATE_DIR/last_alert" 2>/dev/null || echo 0)
+boot_id=$(cat /proc/sys/kernel/random/boot_id)
+last_boot=$(cat "$STATE_DIR/boot_id" 2>/dev/null || echo "")
+
+send_alert() { # subject body
+  local subject host
+  host="$(hostname -s)"
+  subject="[masar $host] $1"
+  logger -t masar-alert -p "user.${prio[$level]}" -- "$subject"
+  printf '%s %s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$subject" "$2" >>"$ALERT_LOG"
+  if [[ -n $ALERT_HOOK && -x $ALERT_HOOK ]]; then
+    printf '%s\n' "$2" | timeout 60 "$ALERT_HOOK" "$subject" || logger -t masar-alert -p user.err "alert hook failed"
+  fi
+  echo "$now" >"$STATE_DIR/last_alert"
+}
+
+details=$(printf '%s\n' "$summary" "${problems[@]}")
+if [[ -n $last_boot && $boot_id != "$last_boot" ]]; then
+  send_alert "server restarted (up since $(uptime -s))" "$details"
+fi
+echo "$boot_id" >"$STATE_DIR/boot_id"
+if [[ $status != "$last_status" ]]; then
+  send_alert "$last_status -> $status" "$details"
+elif [[ $status != OK ]] && ((now - last_alert >= REMIND_HOURS * 3600)); then
+  send_alert "still $status" "$details"
+fi
+echo "$status" >"$STATE_DIR/status"
+exit 0

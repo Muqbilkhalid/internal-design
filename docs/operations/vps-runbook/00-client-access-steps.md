@@ -15,12 +15,16 @@ What you get at the end:
 
 | User on the VPS | Who | How they log in | Purpose |
 |---|---|---|---|
-| `root` | you | password today; m2 turns off root login over SSH (the netcup console still works) | emergencies |
-| your own user (e.g. `khalid`) | you | your own SSH key, then `sudo` | your permanent admin access, also after m2 |
-| `deploy` | the team | the team's SSH key only, no password | t5 (build and start) and all later work |
+| `root` | you | **netcup console only** (root SSH login is off since m2, 2026-12-28) | emergencies |
+| your own user (e.g. `khalid`) | you | your own SSH key, then `sudo` | your permanent admin access |
+| `deploy` | the team | the team's SSH key only, no password | all team work |
 
-The team never logs in as `root`. That is why `deploy` is created now, not in m2. In m2 we turn off root and password
-logins without locking anyone out, because both you and the team already use keys.
+> **State since m2 (2026-12-28):** SSH accepts **keys only**, and only for `khalid` and `deploy`. Root login and
+> password login over SSH are off; the firewall allows only port 22. Steps 2–4 below were done once, before m2. On
+> a **new** server you do them in the netcup console (or with root SSH before `harden.sh` runs). Details: part 05.
+
+The team never logs in as `root`. Root and password logins were turned off in m2 without locking anyone out, because
+both you and the team already used keys.
 
 ---
 
@@ -129,6 +133,17 @@ Send one message to the PM in ClaudeLocal, for example:
 
 Do **not** include any password. The team then checks the login with
 `ssh -o BatchMode=yes -i %USERPROFILE%\.ssh\masar_vps_ed25519 deploy@152.53.179.190 "sudo -n true && echo ok"` and starts t5.
+
+## After m2 (do once now)
+
+1. In a new window: `ssh khalid@152.53.179.190`, then `sudo whoami` must print `root`. Only your key works now; a
+   password is no longer accepted over SSH.
+2. Open the **netcup console** (netcup SCP → your server → Console) once and check that the root password from your
+   password manager logs in there. That is the emergency door if SSH fails.
+3. A new laptop or key: add its public line to `/home/khalid/.ssh/authorized_keys` **before** you lose the old one
+   (or use the console).
+4. Too many failed logins ban your IP for 1 hour (fail2ban). Wait, use another network, or unban from the console:
+   `fail2ban-client set sshd unbanip <your ip>`.
 
 ## Later (not now)
 
