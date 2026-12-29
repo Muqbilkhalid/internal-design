@@ -231,9 +231,12 @@ public sealed partial class AuthService
         }
         else if (!string.IsNullOrEmpty(request.OtpCode))
         {
-            if (!await VerifyReauthOtpAsync(userId, request.OtpCode.Trim(), now, ct))
+            switch (await VerifyReauthOtpAsync(userId, request.OtpCode.Trim(), now, ct))
             {
-                return Result.Failure<ReauthResponse>(Unauthenticated with { Message = "The code is not valid or has expired." });
+                case ReauthOtpResult.AttemptsExceeded:
+                    return Result.Failure<ReauthResponse>(OtpAttemptsExceeded);
+                case ReauthOtpResult.Invalid:
+                    return Result.Failure<ReauthResponse>(Unauthenticated with { Message = "The code is not valid or has expired." });
             }
         }
         else if (ProviderOf(request.Provider) is { } provider)

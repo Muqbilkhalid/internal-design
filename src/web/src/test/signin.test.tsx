@@ -87,12 +87,12 @@ describe('sign in (AU-01)', () => {
     expect(await screen.findByText(/a\*\*\*@example\.com/)).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('6-digit code'), '000000');
+    await user.type(screen.getByLabelText('Code'), '000000');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('wrong or has expired');
 
-    await user.clear(screen.getByLabelText('6-digit code'));
-    await user.type(screen.getByLabelText('6-digit code'), '123456');
+    await user.clear(screen.getByLabelText('Code'));
+    await user.type(screen.getByLabelText('Code'), '123456');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     expect(calls.filter((c) => c.path === '/api/v1/auth/mfa/verify')[1].body).toEqual({ mfaToken: 'mfa-token-1', code: '123456' });
@@ -115,7 +115,7 @@ describe('sign in (AU-01)', () => {
     expect(await screen.findByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
     expect(calls.find((c) => c.path === '/api/v1/auth/mfa/send')!.body).toMatchObject({ mfaToken: 'mfa-token-1' });
 
-    await user.type(screen.getByLabelText('6-digit code'), '123456');
+    await user.type(screen.getByLabelText('Code'), '123456');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     const verifies = calls.filter((c) => c.path === '/api/v1/auth/mfa/verify');

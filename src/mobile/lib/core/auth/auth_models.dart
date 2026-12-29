@@ -145,15 +145,23 @@ class LoginMethods {
 
 /// Response of `POST /auth/otp/request` and the mfa send call.
 class OtpRequested {
-  const OtpRequested({required this.expiresInSeconds, required this.resendAfterSeconds});
+  const OtpRequested({
+    required this.expiresInSeconds,
+    required this.resendAfterSeconds,
+    this.codeLength,
+  });
 
   factory OtpRequested.fromJson(Map<String, dynamic>? json) => OtpRequested(
         expiresInSeconds: _asInt(json?['expiresInSeconds']),
         resendAfterSeconds: _asInt(json?['resendAfterSeconds']),
+        codeLength: json?['codeLength'] == null ? null : _asInt(json?['codeLength']),
       );
 
   final int expiresInSeconds;
   final int resendAfterSeconds;
+
+  /// Digits of the SMS code (4-8). Null from an older API: the screens accept 4-8 digits.
+  final int? codeLength;
 }
 
 /// The API writes int32 as a number or as a string (openapi `integer | string`).

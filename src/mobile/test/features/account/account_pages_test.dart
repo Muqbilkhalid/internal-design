@@ -441,7 +441,8 @@ void main() {
     testWidgets('OTP re-auth for an account without a password', (tester) async {
       when(() => account.loginMethods())
           .thenAnswer((_) async => _methods(password: false, mobile: '+966512345678'));
-      when(() => account.requestReauthOtp()).thenAnswer((_) async {});
+      when(() => account.requestReauthOtp()).thenAnswer((_) async =>
+          const OtpRequested(expiresInSeconds: 300, resendAfterSeconds: 60, codeLength: 4));
       when(() => account.reauth(any())).thenAnswer((_) async => 'rt-2');
       when(() => account.deleteAccount(reauthToken: 'rt-2')).thenAnswer((_) async {});
       final handle = await open(tester);
@@ -461,12 +462,15 @@ void main() {
       verify(() => account.requestReauthOtp()).called(1);
       expect(find.text('We sent the code to your mobile.'), findsOneWidget);
 
-      await tester.enterText(find.byKey(const Key('reauth-code')), '123456');
+      // codeLength 4 from the API: the field holds 4 digits, not 6.
+      await tester.enterText(find.byKey(const Key('reauth-code')), '1234567');
+      expect(tester.widget<TextFormField>(find.byKey(const Key('reauth-code'))).controller!.text,
+          '1234');
       await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
       await tester.pumpAndSettle();
 
       final proof = verify(() => account.reauth(captureAny())).captured.single as OtpProof;
-      expect(proof.code, '123456');
+      expect(proof.code, '1234');
       expect(handle.container.read(authControllerProvider), isA<AuthSignedOut>());
     });
 

@@ -31,4 +31,17 @@ export const mobileRule = (t: TFunction) => z.string().refine((v) => normalizeSa
 
 export const codeRule = (t: TFunction) => z.string().trim().regex(/^\d{6}$/, t('auth.validation.codeInvalid'));
 
+/** Phone-OTP code: exactly `length` digits when the API told us (4–8), otherwise 4–8 digits. */
+export const otpCodeRule = (t: TFunction, length?: number) =>
+  z
+    .string()
+    .trim()
+    .regex(length ? new RegExp(`^\\d{${length}}$`) : /^\d{4,8}$/, length ? t('auth.validation.otpCodeLength', { length }) : t('auth.validation.otpCodeAny'));
+
+/** Reads `codeLength` from an OTP-request answer; anything outside 4–8 (or missing, from an old API) gives undefined. */
+export function parseCodeLength(value: unknown): number | undefined {
+  const n = typeof value === 'string' ? Number(value) : value;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 4 && n <= 8 ? n : undefined;
+}
+
 export const mustAccept = (t: TFunction) => z.boolean().refine((v) => v, t('fieldErrors.required'));

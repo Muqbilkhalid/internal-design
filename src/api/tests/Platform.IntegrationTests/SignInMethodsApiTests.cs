@@ -268,21 +268,93 @@ public sealed class SignInMethodsApiTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Otp_dies_after_five_wrong_tries_even_with_the_right_code()
+    public async Task Otp_dies_after_three_wrong_tries_even_with_the_right_code_and_a_new_code_works()
     {
         using var client = factory.CreateClient();
         var mobile = NewMobile();
         await RequestOtpAsync(client, mobile);
         var real = CodeFor(mobile);
         var wrong = real == "000000" ? "111111" : "000000";
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 2; i++)
         {
             var response = await VerifyOtpAsync(client, mobile, wrong);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
             Assert.Equal("invalid_or_expired_code", await ErrorCode(response));
         }
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await VerifyOtpAsync(client, mobile, real)).StatusCode);
+        // the third wrong try uses up the last attempt
+        var third = await VerifyOtpAsync(client, mobile, wrong);
+        Assert.Equal(HttpStatusCode.BadRequest, third.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(third));
+
+        // the right code is refused now, with the same distinct answer
+        var fourth = await VerifyOtpAsync(client, mobile, real);
+        Assert.Equal(HttpStatusCode.BadRequest, fourth.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(fourth));
+
+        // wait out the resend gap, ask for a new code: it works
+        await using (var connection = await OpenAsync("Migrator"))
+        {
+            await using var age = new NpgsqlCommand("update app.otp_requests set created_at = created_at - interval '2 minutes' where destination = @m", connection);
+            age.Parameters.AddWithValue("m", mobile);
+            await age.ExecuteNonQueryAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.Accepted, (await RequestOtpAsync(client, mobile)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await VerifyOtpAsync(client, mobile, CodeFor(mobile))).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_deactivated_number_locks_after_three_wrong_tries_like_any_other_and_nothing_is_sent()
+    {
+        using var client = factory.CreateClient();
+        var mobile = NewMobile();
+        var (id, _) = await CreateUserAsync("CLIENT", mobile: mobile);
+        await using (var connection = await OpenAsync("Migrator"))
+        {
+            await using var deactivate = new NpgsqlCommand("update app.users set status = 'DEACTIVATED' where id = @id", connection);
+            deactivate.Parameters.AddWithValue("id", id);
+            await deactivate.ExecuteNonQueryAsync();
+        }
+
+        var before = factory.Texts.Count(t => t.ToE164 == mobile);
+        var requested = await RequestOtpAsync(client, mobile);
+        Assert.Equal(HttpStatusCode.Accepted, requested.StatusCode);
+        Assert.Equal(before, factory.Texts.Count(t => t.ToE164 == mobile));   // no SMS
+
+        // same resend gap as for an active number
+        var again = await RequestOtpAsync(client, mobile);
+        Assert.Equal(HttpStatusCode.TooManyRequests, again.StatusCode);
+
+        for (var i = 0; i < 2; i++)
+        {
+            var response = await VerifyOtpAsync(client, mobile, "123456");
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+            Assert.Equal("invalid_or_expired_code", await ErrorCode(response));
+        }
+
+        var third = await VerifyOtpAsync(client, mobile, "123456");
+        Assert.Equal(HttpStatusCode.BadRequest, third.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(third));
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(await VerifyOtpAsync(client, mobile, "654321")));
+        Assert.Equal(1, await CountAsync("select count(*) from app.otp_requests where destination = @m and attempts = max_attempts", ("m", mobile)));
+    }
+
+    [Fact]
+    public async Task Parallel_wrong_tries_cannot_buy_extra_attempts()
+    {
+        using var client = factory.CreateClient();
+        var mobile = NewMobile();
+        await RequestOtpAsync(client, mobile);
+        var real = CodeFor(mobile);
+        var wrong = real == "000000" ? "111111" : "000000";
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => VerifyOtpAsync(client, mobile, wrong)));
+        Assert.All(results, r => Assert.True(r.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.BadRequest));
+        await using var connection = await OpenAsync("Migrator");
+        await using var read = new NpgsqlCommand("select attempts from app.otp_requests where destination = @m", connection);
+        read.Parameters.AddWithValue("m", mobile);
+        Assert.Equal((short)3, (short)(await read.ExecuteScalarAsync())!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await VerifyOtpAsync(client, mobile, real)).StatusCode);
     }
 
     [Fact]
@@ -708,13 +780,37 @@ public sealed class SignInMethodsApiTests(ApiFactory factory) : IAsyncLifetime
         var sms = await client.PostAsJsonAsync(Base + "mfa/send", new { mfaToken, channel = "sms" });
         Assert.Equal("channel_not_supported", await ErrorCode(sms));
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 2; i++)   // p11 CR-3: 3 tries per code; the 3rd wrong one is the 400
         {
             Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken, code = wrong })).StatusCode);
         }
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken, code = real })).StatusCode);
+        var third = await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken, code = wrong });
+        Assert.Equal(HttpStatusCode.BadRequest, third.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(third));
+        var rightLate = await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken, code = real });
+        Assert.Equal(HttpStatusCode.BadRequest, rightLate.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(rightLate));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken = Guid.NewGuid().ToString("N"), code = real })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_second_factor_still_allows_two_wrong_tries_before_the_right_code()
+    {
+        using var client = factory.CreateClient();
+        var (_, email) = await CreateUserAsync("ADMIN");
+        var challenge = await JsonOf(await client.PostAsJsonAsync(Base + "login/email", new { email, password = Password, clientType = "mobile" }));
+        var mfaToken = challenge.GetProperty("mfaToken").GetString()!;
+        var real = factory.LastEmail(email, "admin-mfa")!.Data!["code"];
+        var wrong = real == "000000" ? "111111" : "000000";
+        for (var i = 0; i < 2; i++)
+        {
+            var response = await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken, code = wrong });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+            Assert.Equal("invalid_or_expired_code", await ErrorCode(response));
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(Base + "mfa/verify", new { mfaToken, code = real })).StatusCode);
     }
 
     [Fact]

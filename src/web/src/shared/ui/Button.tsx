@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import clsx from 'clsx';
 import { Spinner } from './Spinner';
@@ -23,6 +23,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** Icon shown at the start of the label. */
   icon?: ReactNode;
   asChild?: boolean;
+  /** React 19: ref is a normal prop. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({

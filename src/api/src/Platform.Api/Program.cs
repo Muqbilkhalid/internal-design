@@ -119,7 +119,20 @@ try
         Platform.Modules.Notifications.Senders.EmailSenderExtensions.AddSmtpEmailSender(builder.Services,builder.Configuration, builder.Environment.IsProduction());
     else
         builder.Services.AddSingleton<IEmailSender, DevEmailSender>();   // dev senders until the client chooses providers
-    builder.Services.AddSingleton<ISmsSender, DevSmsSender>();
+    builder.Services.AddSingleton<Platform.Modules.Notifications.Settings.DbPlatformSettings>();   // p11: SMS + code-security settings from the database (cached, invalidated on update)
+    builder.Services.AddSingleton<ISmsSettings>(sp => sp.GetRequiredService<Platform.Modules.Notifications.Settings.DbPlatformSettings>());
+    builder.Services.AddSingleton<ISecuritySettings>(sp => sp.GetRequiredService<Platform.Modules.Notifications.Settings.DbPlatformSettings>());
+    builder.Services.AddSingleton(new Platform.Modules.Notifications.Settings.RuntimeMode(builder.Environment.IsProduction()));
+    Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(builder.Services, TimeProvider.System);
+    builder.Services.AddSingleton<Platform.Modules.Notifications.Settings.SmsTestLimiter>();
+    builder.Services.AddScoped<Platform.Modules.Notifications.Settings.SmsSettingsAdminService>();
+    builder.Services.AddSingleton<ISettingsCache>(sp => sp.GetRequiredService<Platform.Modules.Notifications.Settings.DbPlatformSettings>());
+    if (Platform.Modules.Notifications.Senders.ConfigSmsSettings.Validate(builder.Configuration) is { Count: > 0 } smsProblems)
+        throw new InvalidOperationException($"The SMS settings are invalid: {string.Join("; ", smsProblems)}.");
+    if (Platform.Modules.Notifications.Senders.SmsSenderExtensions.Choose(builder.Configuration, builder.Environment.EnvironmentName) == Platform.Modules.Notifications.Senders.SmsSenderExtensions.SmsProviderChoice.Msegat)   // Senders:Sms:Provider = Msegat
+        Platform.Modules.Notifications.Senders.SmsSenderExtensions.AddMsegatSmsSender(builder.Services, builder.Configuration);
+    else
+        builder.Services.AddSingleton<ISmsSender, DevSmsSender>();   // Development, Staging or prelaunch only (R1M1-2)
     if (Platform.Modules.Notifications.Senders.PushSenderExtensions.UsesFcm(builder.Configuration))   // Senders:Push:Provider = Fcm
         Platform.Modules.Notifications.Senders.PushSenderExtensions.AddFcmPushSender(builder.Services, builder.Configuration);
     else
@@ -250,6 +263,13 @@ try
         .AddCheck<NpgsqlReadinessCheck>("postgresql", tags: ["ready"]);
 
     var app = builder.Build();
+
+    if (app.Environment.IsProduction())   // p11: the effective (database) SMS values must also pass the Production rules
+    {
+        var effectiveSms = await app.Services.GetRequiredService<ISmsSettings>().GetAsync(CancellationToken.None);
+        if (ProductionStartupGuard.CheckEffectiveSms(effectiveSms, app.Configuration) is { Count: > 0 } smsDbProblems)
+            throw new InvalidOperationException("Production configuration is not valid (Api):" + Environment.NewLine + "- " + string.Join(Environment.NewLine + "- ", smsDbProblems));
+    }
 
     app.UseForwardedHeadersFromConfiguration(app.Configuration);   // first: later steps (limiter, logs) see the real client IP
     app.UseSerilogRequestLogging();

@@ -174,14 +174,18 @@ public sealed class EmailAccountApiTests(ApiFactory factory) : IAsyncLifetime
         Assert.False((await ok.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("accessToken", out _));   // no clientType: no sign-in
 
         var good2 = await CodeOfAsync(factory, email2);
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 2; i++)   // p11 CR-3: 3 tries; the 3rd wrong one answers 400 otp_attempts_exceeded
         {
             var bad = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email = email2, code = wrong });
             Assert.Equal(HttpStatusCode.UnprocessableEntity, bad.StatusCode);
         }
 
+        var third = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email = email2, code = wrong });
+        Assert.Equal(HttpStatusCode.BadRequest, third.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", Problem(await third.Content.ReadFromJsonAsync<JsonElement>()));
         var late = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email = email2, code = good2 });
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, late.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, late.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", Problem(await late.Content.ReadFromJsonAsync<JsonElement>()));
 
         var unknown = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email = NewEmail(), code = "123456" });
         Assert.Equal("invalid_or_expired_code", Problem(await unknown.Content.ReadFromJsonAsync<JsonElement>()));

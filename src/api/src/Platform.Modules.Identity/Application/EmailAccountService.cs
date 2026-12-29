@@ -18,16 +18,21 @@ public sealed class EmailAccountService(
     IPasswordHasher<AppUser> hasher,
     IOptions<AuthOptions> options,
     TimeProvider clock,
+    ISecuritySettings securitySettings,
     ILogger<EmailAccountService> logger)
 {
+    /// <summary>Same answer as the SMS codes: the last wrong try and every later try (even the right code) say 400 <c>otp_attempts_exceeded</c>.</summary>
+    internal static readonly Error AttemptsExceeded = new("otp_attempts_exceeded", "Too many wrong attempts – request a new code");
+
     private static readonly Error InvalidCode = new("invalid_or_expired_code", "The code or link is not valid or has expired.");
     private static readonly Error InvalidReset = new("invalid_or_expired_token", "The reset link is not valid or has expired.");
 
     private readonly AuthOptions _options = options.Value;
 
     /// <summary>Adds the verification token for a just-created (unsaved) user. Call <see cref="SendVerificationAsync"/> after the save.</summary>
-    public ActionTokenService.Issued AddVerification(Guid userId)
-        => tokens.Add(userId, ActionPurposes.EmailVerification, TimeSpan.FromHours(_options.EmailVerificationHours), withCode: true);
+    public async Task<ActionTokenService.Issued> AddVerificationAsync(Guid userId, CancellationToken ct)
+        => tokens.Add(userId, ActionPurposes.EmailVerification, TimeSpan.FromHours(_options.EmailVerificationHours), withCode: true,
+            maxAttempts: (await securitySettings.GetAsync(ct)).WrongTriesPerCode);   // fixed per code: a later settings change does not touch codes already sent
 
     /// <summary>Sends the verification email. A sender failure is logged and never fails the request (the user can resend).</summary>
     public async Task SendVerificationAsync(AppUser user, ActionTokenService.Issued issued, CancellationToken ct)
@@ -66,17 +71,19 @@ public sealed class EmailAccountService(
                 return Result.Failure<VerifiedEmail>(InvalidCode);
             }
 
-            if (token.Attempts >= _options.CodeMaxAttempts)
+            if (token.Attempts >= token.MaxAttempts)
             {
-                return Result.Failure<VerifiedEmail>(InvalidCode);
+                _ = tokens.HashCode(token.UserId, code);   // same work as a real check
+                return Result.Failure<VerifiedEmail>(AttemptsExceeded);   // locked: even the right code is refused
             }
 
             if (!CryptographicOperations.FixedTimeEquals(tokens.HashCode(token.UserId, code), token.CodeHash!))
             {
-                token.Attempts++;
-                db.Add(NewEvent(token.UserId, "EMAIL_VERIFICATION_FAILED", "FAILURE", "bad_code", null));
+                var exhausted = await RegisterWrongTryAsync(token.Id, ct);
+                // p11 t4: a code that fails completely (exhausted) is where the failed-codes-in-a-row counter of the user goes up.
+                db.Add(NewEvent(token.UserId, "EMAIL_VERIFICATION_FAILED", "FAILURE", exhausted ? "email_verify_bad_code_locked" : "bad_code", null));
                 await db.SaveChangesAsync(ct);
-                return Result.Failure<VerifiedEmail>(InvalidCode);
+                return Result.Failure<VerifiedEmail>(exhausted ? AttemptsExceeded : InvalidCode);
             }
 
             byCode = true;
@@ -106,6 +113,22 @@ public sealed class EmailAccountService(
     }
 
     /// <summary>
+    /// Counts one wrong try. The update only succeeds while tries are left, so parallel wrong tries cannot buy extra attempts.
+    /// Returns true when this try used up the last attempt (or none was left).
+    /// </summary>
+    private async Task<bool> RegisterWrongTryAsync(Guid tokenId, CancellationToken ct)
+    {
+        var rows = await db.Set<UserActionToken>().Where(t => t.Id == tokenId && t.Attempts < t.MaxAttempts)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Attempts, t => (short)(t.Attempts + 1)), ct);
+        if (rows == 0)
+        {
+            return true;
+        }
+
+        return await db.Set<UserActionToken>().AsNoTracking().Where(t => t.Id == tokenId).Select(t => t.Attempts >= t.MaxAttempts).FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
     /// p8 M7: corrects the email of an unverified sign-up. The caller already proved the password (AuthService). Old codes
     /// die, a new code goes to the new address, and the change is audited (no addresses in the audit row).
     /// </summary>
@@ -117,7 +140,7 @@ public sealed class EmailAccountService(
         user.EmailConfirmed = false;
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         await tokens.InvalidateOpenAsync(user.Id, ActionPurposes.EmailVerification, ct);
-        var issued = AddVerification(user.Id);
+        var issued = await AddVerificationAsync(user.Id, ct);
         db.Add(NewEvent(user.Id, "EMAIL_VERIFICATION_REQUESTED", "SUCCESS", "email_changed", null));
         await db.SaveChangesAsync(ct);
         await SendVerificationAsync(user, issued, ct);
@@ -148,7 +171,7 @@ public sealed class EmailAccountService(
         }
 
         await tokens.InvalidateOpenAsync(user.Id, ActionPurposes.EmailVerification, ct);
-        var issued = AddVerification(user.Id);
+        var issued = await AddVerificationAsync(user.Id, ct);
         db.Add(NewEvent(user.Id, "EMAIL_VERIFICATION_REQUESTED", "SUCCESS", null, null));
         await db.SaveChangesAsync(ct);
         await SendVerificationAsync(user, issued, ct);

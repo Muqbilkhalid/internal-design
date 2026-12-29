@@ -7098,6 +7098,8 @@ export interface components {
             expiresInSeconds: number | string;
             /** Format: int32 */
             resendAfterSeconds: number | string;
+            /** Format: int32 */
+            codeLength?: number | string;
         };
         OtpVerifyBody: {
             mobile: null | string;

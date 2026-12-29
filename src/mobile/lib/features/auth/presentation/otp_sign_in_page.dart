@@ -27,7 +27,10 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
   final _code = TextEditingController();
   final _consent = ConsentFormController();
   final _countdown = ResendCountdown();
+  final _resendFocus = FocusNode();
   String? _normalizedMobile;
+  int? _codeLength; // from the last `codeLength` answer; null = accept 4-8 digits
+  bool _locked = false; // `otp_attempts_exceeded`: the code is dead, a new one is needed
   bool _codeStep = false;
   bool _isNew = false;
   bool _busy = false;
@@ -39,6 +42,7 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
     _code.dispose();
     _consent.dispose();
     _countdown.dispose();
+    _resendFocus.dispose();
     super.dispose();
   }
 
@@ -62,6 +66,9 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
         setState(() {
           _normalizedMobile = mobile;
           _codeStep = true;
+          _codeLength = result.codeLength;
+          _locked = false;
+          _code.clear();
         });
       }
     } on ApiException catch (e) {
@@ -92,6 +99,10 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
+          if (e.code == 'otp_attempts_exceeded') {
+            _locked = true;
+            _code.clear();
+          }
           // 400 for a number without an account: point to the "I'm new here" switch.
           _error = (e.code == 'validation_failed' && !_isNew)
               ? l10n.otpNewHereHint
@@ -99,7 +110,15 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        if (_locked) {
+          // The Resend button is enabled again after this rebuild: move focus there.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _locked) _resendFocus.requestFocus();
+          });
+        }
+      }
     }
   }
 
@@ -150,14 +169,14 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
           child: TextFormField(
             key: const Key('otp-code'),
             controller: _code,
-            enabled: !_busy,
+            enabled: !_busy && !_locked,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             textDirection: TextDirection.ltr,
             autofillHints: const [AutofillHints.oneTimeCode],
-            maxLength: 6,
+            maxLength: Validators.otpMaxLength(_codeLength),
             decoration: InputDecoration(labelText: l10n.codeLabel, counterText: ''),
-            validator: fieldValidator(l10n, Validators.code),
+            validator: fieldValidator(l10n, (v) => Validators.otpCode(v, _codeLength)),
           ),
         ),
         SwitchListTile(
@@ -174,15 +193,22 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
           ),
         ErrorMessage(_error),
         const SizedBox(height: AppTokens.space6),
-        SubmitButton(label: l10n.otpVerify, loading: _busy, onPressed: _verify),
+        SubmitButton(
+          label: l10n.otpVerify,
+          loading: _busy,
+          onPressed: _locked ? null : _verify,
+        ),
         const SizedBox(height: AppTokens.space2),
         ListenableBuilder(
           listenable: _countdown,
           builder: (context, _) => TextButton(
             key: const Key('otp-resend'),
-            onPressed: (_countdown.canResend && !_busy) ? _sendCode : null,
+            focusNode: _resendFocus,
+            // After a lockout the old code is dead, so Resend works even during the cooldown
+            // (the API answers 429 if it disagrees: shown as the normal rate-limit message).
+            onPressed: ((_countdown.canResend || _locked) && !_busy) ? _sendCode : null,
             child: Text(
-              _countdown.canResend
+              (_countdown.canResend || _locked)
                   ? l10n.actionResend
                   : l10n.resendIn(_countdown.remaining),
             ),

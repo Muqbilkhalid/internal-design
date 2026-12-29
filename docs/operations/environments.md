@@ -74,6 +74,11 @@ background processes and **do not survive a reboot**: after a restart run `deplo
   at run time and pass the values to the process as environment variables (`ConnectionStrings__Default`,
   `Jwt__PrivateKey`, optional `ConnectionStrings__Retention`). The API gets no migrator credentials.
 - Migrator, backup and restore logins come from the same store (`ConnectionStrings:Migrator`).
+- Msegat SMS on staging (p9 M2): the client runs `pwsh scripts/sms-connect.ps1`. It asks for the user name and API
+  key with hidden input, checks them on Msegat's balance endpoint, stores `Senders:Sms:Provider`,
+  `Senders:Sms:Msegat:UserName` and `Senders:Sms:Msegat:ApiKey` in the staging store, and restarts the API. It prints
+  only OK + the balance. `-Revert` goes back to the dev sender. `deploy-api.ps1` passes the keys only when all three
+  are present; `-DevSms` forces the dev sender. Test without Msegat: `pwsh scripts/test-sms-connect.ps1`.
 - PostgreSQL admin (`claudelocal_admin`, only for creating/restoring databases): password from the Windows user's
   `%APPDATA%\postgresql\pgpass.conf` or, for one run, `PG_ADMIN_PASSWORD`.
 - Cloud: values go in the provider's secret store and in `infra/cloud/.env` on the VM (not committed; names in
@@ -201,8 +206,10 @@ Production, whatever `ApiDocs:Enabled` says.
 | API | `Jwt__PrivateKey` | required (ES256 key, PKCS#8 base64) |
 | API | `Uploads__SigningKey` | required, at least 32 characters |
 | API | `Scanner__Provider` | must be `ClamAv` (`DevStub` and empty are refused) |
-| API | `Senders__Email__Provider`, `Senders__Sms__Provider`, `Senders__Push__Provider` | must name a real provider (empty, `Dev`, `DevStub`, `Fake`, `Logging`, `None` are refused); Email must be `Smtp`, Push must be `Fcm`; SMS: any real name until p9 M2 |
+| API | `Senders__Email__Provider`, `Senders__Sms__Provider`, `Senders__Push__Provider` | must name a real provider (empty, `Dev`, `DevStub`, `Fake`, `Logging`, `None` are refused); Email must be `Smtp`, Push must be `Fcm`; SMS must be `Msegat` (the guard's own Msegat checks come in p9 M2 t2) |
 | API (and Worker with the dispatcher) | `Senders__Email__Smtp__Host`, `__FromAddress`; `__Security` not `None`; `__Password` when `__Username` is set | required when Email is `Smtp` |
+| API | `Senders__Sms__Msegat__UserName`, `__ApiKey` (secrets), `__Sender`; optional `__BaseUrl`, `__TimeoutSeconds` (15), `__MaxAttempts` (3), `__LowBalanceWarning` (0 = off) | required when `Senders__Sms__Provider` = `Msegat`; startup names the missing setting, never its value. `Dev`/empty is accepted only in Development, Staging or prelaunch (`APP_MODE=prelaunch`) |
+| API | `Sms__OtpCodeLength` (default 6, 4–8), `Sms__Templates__Otp__AR`, `Sms__Templates__Otp__EN` (must contain `{code}`; `{minutes}` optional) | in Production: length 6–8, sender not `auth-mseg`, text not `Pin Code is: {code}` (free test, staging only). Staging sets 4 / `auth-mseg` / that text in `appsettings.Staging.json` |
 | API (and Worker with the dispatcher) | `Senders__Push__Fcm__CredentialsJson` or `__CredentialsPath` (file must exist); `__ValidateOnly` | credentials required; `ValidateOnly=true` refused |
 | API | `Storage__Provider` | `Local` (default) or `S3`; anything else refused |
 | API | `Storage__S3__Bucket`; `__AccessKey` + `__SecretKey` together or neither; `__ServiceUrl` an absolute URL when set | required when Storage is `S3` |

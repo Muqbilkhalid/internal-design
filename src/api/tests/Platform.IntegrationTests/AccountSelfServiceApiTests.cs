@@ -325,6 +325,80 @@ public sealed class AccountSelfServiceApiTests(ApiFactory factory) : IAsyncLifet
     }
 
     [Fact]
+    public async Task Sms_codes_follow_the_configured_length_for_sign_in_and_reauth()
+    {
+        // p11: the settings live in the database now (the configuration only seeds the first row)
+        await using var restore = await PlatformSettingsDb.SetAsync(factory,
+            "otp_code_length = 4, otp_template_en = 'Pin Code is: {code}', otp_template_ar = 'Pin Code is: {code}'");
+        using var four = factory.WithWebHostBuilder(_ => { });
+        using var client = four.CreateClient();
+        var mobile = NewMobile();
+        var request = await client.PostAsJsonAsync(Base + "otp/request", new { mobile });
+        Assert.Equal(HttpStatusCode.Accepted, request.StatusCode);
+        Assert.Equal(4, (await JsonOf(request)).GetProperty("codeLength").GetInt32());
+        var sms = factory.LastSms(mobile, "otp-sign-in")!;
+        var code = sms.Data!["code"];
+        Assert.Equal(4, code.Length);
+        Assert.Equal($"Pin Code is: {code}", sms.Text);
+
+        var signUp = await client.PostAsJsonAsync(Base + "otp/verify", new { mobile, code, clientType = "mobile", acceptTerms = true, acceptPrivacy = true, termsVersion = "2026-12", privacyVersion = "2026-12" });
+        Assert.Equal(HttpStatusCode.OK, signUp.StatusCode);
+        var access = (await JsonOf(signUp)).GetProperty("accessToken").GetString()!;
+        var me = await JsonOf(await client.SendAsync(WithBearer(HttpMethod.Get, "/api/v1/me", access)));
+        _userIds.Add(me.GetProperty("id").GetGuid());
+
+        var reauthRequest = await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/reauth/otp", access));
+        Assert.Equal(HttpStatusCode.OK, reauthRequest.StatusCode);
+        Assert.Equal(4, (await JsonOf(reauthRequest)).GetProperty("codeLength").GetInt32());
+        var reauthCode = factory.LastSms(mobile, "otp-reauth")!.Data!["code"];
+        Assert.Equal(4, reauthCode.Length);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/reauth", access, new { otpCode = reauthCode }))).StatusCode);
+
+        // with the row back at the configuration defaults the factory sends 6 digits (and the response says so)
+        await PlatformSettingsDb.ResetAsync(factory);
+        using var other = factory.CreateClient();
+        var six = await other.PostAsJsonAsync(Base + "otp/request", new { mobile = NewMobile() });
+        Assert.Equal(6, (await JsonOf(six)).GetProperty("codeLength").GetInt32());
+    }
+
+    [Fact]
+    public async Task Reauth_code_dies_after_three_wrong_tries_and_a_new_code_works()
+    {
+        using var client = factory.CreateClient();
+        var mobile = NewMobile();
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync(Base + "otp/request", new { mobile })).StatusCode);
+        var signUp = await client.PostAsJsonAsync(Base + "otp/verify", new { mobile, code = factory.LastSms(mobile, "otp-sign-in")!.Data!["code"], clientType = "mobile", acceptTerms = true, acceptPrivacy = true, termsVersion = "2026-12", privacyVersion = "2026-12" });
+        Assert.Equal(HttpStatusCode.OK, signUp.StatusCode);
+        var access = (await JsonOf(signUp)).GetProperty("accessToken").GetString()!;
+        var me = await JsonOf(await client.SendAsync(WithBearer(HttpMethod.Get, "/api/v1/me", access)));
+        _userIds.Add(me.GetProperty("id").GetGuid());
+
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/reauth/otp", access))).StatusCode);
+        var real = factory.LastSms(mobile, "otp-reauth")!.Data!["code"];
+        var wrong = real == "000000" ? "111111" : "000000";
+        Task<HttpResponseMessage> Try(string code) => client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/reauth", access, new { otpCode = code }));
+
+        for (var i = 0; i < 2; i++)
+        {
+            var response = await Try(wrong);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        var third = await Try(wrong);
+        Assert.Equal(HttpStatusCode.BadRequest, third.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(third));
+        var fourth = await Try(real);
+        Assert.Equal(HttpStatusCode.BadRequest, fourth.StatusCode);
+        Assert.Equal("otp_attempts_exceeded", await ErrorCode(fourth));
+
+        // after the resend gap a new code works
+        await ExecAsync("update app.otp_requests set created_at = created_at - interval '2 minutes' where destination = @m or user_id = @u", ("m", mobile), ("u", me.GetProperty("id").GetGuid()));
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(WithBearer(HttpMethod.Post, "/api/v1/me/reauth/otp", access))).StatusCode);
+        var fresh = factory.LastSms(mobile, "otp-reauth")!.Data!["code"];
+        Assert.Equal(HttpStatusCode.OK, (await Try(fresh)).StatusCode);
+    }
+
+    [Fact]
     public async Task Reauth_by_code_needs_a_confirmed_mobile()
     {
         using var client = factory.CreateClient();

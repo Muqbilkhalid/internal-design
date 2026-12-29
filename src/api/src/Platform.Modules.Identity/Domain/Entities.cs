@@ -51,6 +51,17 @@ public sealed class AppUser
     /// <summary>Set when the personal data was removed (status DELETED).</summary>
     public DateTimeOffset? AnonymizedAt { get; set; }
 
+    /// <summary>p11 (CR-3): codes in a row that ended with all tries wrong; a correct code resets it.</summary>
+    public int ConsecutiveFailedCodes { get; set; }
+
+    /// <summary>p11 (CR-3): the code lock ends then (null = not locked by failed codes).</summary>
+    public DateTimeOffset? LockedUntil { get; set; }
+
+    /// <summary>p11 (CR-3): short reason code of the lock, shown to the user and the admin.</summary>
+    public string? LockReason { get; set; }
+
+    public DateTimeOffset? LockedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>PostgreSQL <c>xmin</c>: optimistic concurrency token.</summary>
@@ -144,6 +155,9 @@ public sealed class UserActionToken
     public byte[]? CodeHash { get; set; }
 
     public short Attempts { get; set; }
+
+    /// <summary>Wrong code entries allowed for this token (p11: from the settings when it was created).</summary>
+    public short MaxAttempts { get; set; } = 3;
 
     public DateTimeOffset ExpiresAt { get; set; }
 

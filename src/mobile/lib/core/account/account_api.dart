@@ -76,8 +76,10 @@ class AccountApi {
       });
 
   /// For accounts without a password: SMS code to the confirmed mobile (422 `no_confirmed_mobile` if none).
-  Future<void> requestReauthOtp() => guardApi(() async {
-        await _dio.post<dynamic>('/api/v1/me/reauth/otp');
+  Future<OtpRequested> requestReauthOtp() => guardApi(() async {
+        final response = await _dio.post<dynamic>('/api/v1/me/reauth/otp');
+        final data = response.data;
+        return OtpRequested.fromJson(data is Map<String, dynamic> ? data : null);
       });
 
   /// `POST /me/logins/{provider}`: one login per provider (409 `provider_already_linked`).

@@ -19,6 +19,7 @@ extension AccountStrings on AppLocalizations {
   String get mobileLabel => text('mobileLabel');
   String get mobileHint => text('mobileHint');
   String get codeLabel => text('codeLabel');
+  String get errorOtpAttemptsExceeded => text('errorOtpAttemptsExceeded');
   String get passwordHint => text('passwordHint');
   String get savedMessage => text('savedMessage');
   String resendIn(int seconds) =>
@@ -33,6 +34,7 @@ extension AccountStrings on AppLocalizations {
         FieldError.passwordMismatch => text('passwordMismatch'),
         FieldError.mobileInvalid => text('mobileInvalid'),
         FieldError.codeInvalid => text('codeInvalid'),
+        FieldError.otpCodeInvalid => text('otpCodeInvalid'),
         FieldError.nameShort => text('nameShort'),
       };
 
@@ -180,6 +182,8 @@ const Map<String, String> accountStringsAr = {
   'passwordMismatch': 'كلمتا المرور غير متطابقتين.',
   'mobileInvalid': 'أدخل رقم جوال سعودي صحيحًا.',
   'codeInvalid': 'أدخل الرمز المكوّن من 6 أرقام.',
+  'otpCodeInvalid': 'أدخل الرمز المرسل في الرسالة النصية.',
+  'errorOtpAttemptsExceeded': 'محاولات خاطئة كثيرة – اطلب رمزًا جديدًا.',
   'nameShort': 'أدخل اسمك الكامل.',
   'forgotPasswordLink': 'نسيت كلمة المرور؟',
   'signInWithMobile': 'الدخول برقم الجوال',
@@ -305,6 +309,8 @@ const Map<String, String> accountStringsEn = {
   'passwordMismatch': "The passwords don't match.",
   'mobileInvalid': 'Enter a valid Saudi mobile number.',
   'codeInvalid': 'Enter the 6-digit code.',
+  'otpCodeInvalid': 'Enter the code from the text message.',
+  'errorOtpAttemptsExceeded': 'Too many wrong attempts – request a new code.',
   'nameShort': 'Enter your full name.',
   'forgotPasswordLink': 'Forgot password?',
   'signInWithMobile': 'Sign in with mobile number',

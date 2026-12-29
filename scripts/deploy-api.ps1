@@ -10,7 +10,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][ValidateSet('staging')][string]$Environment,
-  [switch]$Rollback, [switch]$Stop, [switch]$StartOnly, [switch]$DevPush
+  [switch]$Rollback, [switch]$Stop, [switch]$StartOnly, [switch]$DevPush, [switch]$DevSms
 )
 . (Join-Path $PSScriptRoot '_env.ps1')
 $e = Get-DsrEnvironment $Environment
@@ -79,6 +79,16 @@ if ($fcmKey -and -not $DevPush) {
   Write-Step "[$Environment] push: Fcm (service-account key file found)"
 } else {
   Write-Step "[$Environment] push: Dev sender"
+}
+# p9 M2: real SMS through Msegat once the client ran scripts/sms-connect.ps1 (keys only in user-secrets, never printed).
+# Sender name, OTP text and code length come from appsettings.Staging.json. -DevSms keeps the dev SMS sender.
+if ($s['Senders:Sms:Provider'] -eq 'Msegat' -and $s['Senders:Sms:Msegat:UserName'] -and $s['Senders:Sms:Msegat:ApiKey'] -and -not $DevSms) {
+  $runEnv['Senders__Sms__Provider'] = 'Msegat'
+  $runEnv['Senders__Sms__Msegat__UserName'] = $s['Senders:Sms:Msegat:UserName']
+  $runEnv['Senders__Sms__Msegat__ApiKey'] = $s['Senders:Sms:Msegat:ApiKey']
+  Write-Step "[$Environment] sms: Msegat (keys from user-secrets)"
+} else {
+  Write-Step "[$Environment] sms: Dev sender"
 }
 $api = Start-DsrProcess 'dotnet' @('Platform.Api.dll') $current $runEnv (Join-Path $e.Root 'logs/api')
 Save-Pid $e 'api' $api.Id

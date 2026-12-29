@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Platform.Modules.Identity.Domain;
 using Platform.Persistence;
+using Platform.SharedKernel;
 
 namespace Platform.Modules.Identity.Application;
 
@@ -33,7 +34,7 @@ public sealed class ActionTokenService
     public sealed record Issued(string Token, string? Code, DateTimeOffset ExpiresAt);
 
     /// <summary>Adds a new (unsaved) token row. The caller saves.</summary>
-    public Issued Add(Guid userId, string purpose, TimeSpan lifetime, bool withCode, Guid? createdBy = null)
+    public Issued Add(Guid userId, string purpose, TimeSpan lifetime, bool withCode, Guid? createdBy = null, int maxAttempts = SmsSettingsSnapshot.DefaultMaxAttempts)
     {
         var now = _clock.GetUtcNow();
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -49,6 +50,7 @@ public sealed class ActionTokenService
             ExpiresAt = expires,
             CreatedAt = now,
             CreatedBy = createdBy,
+            MaxAttempts = (short)maxAttempts,   // p11: wrong tries allowed for this code, fixed now (the setting may change later)
         });
         return new Issued(token, code, expires);
     }

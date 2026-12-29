@@ -24,14 +24,15 @@ public sealed partial class AuthService
         var now = clock.GetUtcNow();
         await db.Set<OtpRequest>().Where(r => r.UserId == user.Id && r.Purpose == "MFA" && r.ConsumedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct);
-        var (challenge, code) = AddMfaRow(user, firstFactor, clientType, now);
+        var (challenge, code) = await AddMfaRowAsync(user, firstFactor, clientType, now, ct);
         await db.SaveChangesAsync(ct);
         await SendMfaCodeAsync(user, code, ct);
         return Result.Success(challenge);
     }
 
-    private (MfaChallenge Challenge, string Code) AddMfaRow(AppUser user, string firstFactor, string clientType, DateTimeOffset now)
+    private async Task<(MfaChallenge Challenge, string Code)> AddMfaRowAsync(AppUser user, string firstFactor, string clientType, DateTimeOffset now, CancellationToken ct)
     {
+        var maxAttempts = (await securitySettings.GetAsync(ct)).WrongTriesPerCode;   // p11: fixed for this code when it is created
         var o = authOptions.Value;
         var id = Guid.NewGuid();
         var code = NewCode();
@@ -43,7 +44,7 @@ public sealed partial class AuthService
             Channel = "EMAIL",
             Destination = user.Email!,
             CodeHash = actionTokens.HashOtp(id, code),
-            MaxAttempts = (short)o.OtpMaxAttempts,
+            MaxAttempts = (short)maxAttempts,
             ExpiresAt = now.AddMinutes(o.MfaMinutes),
             CreatedAt = now,
             FirstFactor = firstFactor,
@@ -101,7 +102,7 @@ public sealed partial class AuthService
 
         await db.Set<OtpRequest>().Where(r => r.UserId == user.Id && r.Purpose == "MFA" && r.ConsumedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct);
-        var (challenge, code) = AddMfaRow(user, row.FirstFactor ?? "pwd", row.ClientType ?? "WEB", now);
+        var (challenge, code) = await AddMfaRowAsync(user, row.FirstFactor ?? "pwd", row.ClientType ?? "WEB", now, ct);
         await db.SaveChangesAsync(ct);
         await SendMfaCodeAsync(user, code, ct);
         return Result.Success(challenge);
@@ -118,17 +119,24 @@ public sealed partial class AuthService
 
         var now = clock.GetUtcNow();
         var row = await FindMfaRowAsync(request.MfaToken, ct);
-        if (row is null || row.ConsumedAt is not null || row.ExpiresAt <= now || row.Attempts >= row.MaxAttempts)
+        if (row is null || row.ConsumedAt is not null || row.ExpiresAt <= now)
         {
             return Result.Failure<SignInOutcome>(row is null ? InvalidMfaToken : InvalidCode);
         }
 
+        if (row.Attempts >= row.MaxAttempts)
+        {
+            _ = actionTokens.HashOtp(row.Id, code);
+            return Result.Failure<SignInOutcome>(OtpAttemptsExceeded);   // locked: even the right code is refused; ask for a new one
+        }
+
         if (!CryptographicOperations.FixedTimeEquals(actionTokens.HashOtp(row.Id, code), row.CodeHash))
         {
-            await db.Set<OtpRequest>().Where(r => r.Id == row.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Attempts, r => (short)(r.Attempts + 1)), ct);
-            db.Add(NewEvent(row.UserId, "MFA_FAILED", "FAILURE", "bad_code", "MFA_EMAIL"));
+            var exhausted = await RegisterWrongOtpTryAsync(row.Id, ct);   // atomic, same counter as the SMS codes
+            // p11 t4: a code that fails completely (exhausted) is where the failed-codes-in-a-row counter of the admin goes up.
+            db.Add(NewEvent(row.UserId, "MFA_FAILED", "FAILURE", exhausted ? "mfa_bad_code_locked" : "bad_code", "MFA_EMAIL"));
             await db.SaveChangesAsync(ct);
-            return Result.Failure<SignInOutcome>(InvalidCode);
+            return Result.Failure<SignInOutcome>(exhausted ? OtpAttemptsExceeded : InvalidCode);
         }
 
         var consumed = await db.Set<OtpRequest>().Where(r => r.Id == row.Id && r.ConsumedAt == null).ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct);

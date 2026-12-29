@@ -97,7 +97,7 @@ public sealed class MeLoginsController(AuthService auth) : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ToResult(result.Error);
     }
 
-    /// <summary>Sends a 6-digit code by SMS to the confirmed mobile, for <c>POST /me/reauth</c> with <c>otpCode</c> (accounts without a password).</summary>
+    /// <summary>Sends a code (4-8 digits, the length is <c>codeLength</c> in the answer) by SMS to the confirmed mobile, for <c>POST /me/reauth</c> with <c>otpCode</c> (accounts without a password).</summary>
     [HttpPost("reauth/otp")]
     [ProducesResponseType<OtpRequestedResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]

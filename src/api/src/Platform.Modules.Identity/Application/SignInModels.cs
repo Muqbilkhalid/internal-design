@@ -7,7 +7,7 @@ public sealed record ConsentInput(bool AcceptTerms, bool AcceptPrivacy, string? 
 public sealed record OtpRequestBody(string? Mobile, string? Language);
 
 /// <summary>Response of POST /auth/otp/request. Always the same for known and unknown numbers.</summary>
-public sealed record OtpRequestedResponse(int ExpiresInSeconds, int ResendAfterSeconds);
+public sealed record OtpRequestedResponse(int ExpiresInSeconds, int ResendAfterSeconds, int CodeLength);
 
 /// <summary>Body of POST /auth/otp/verify. Consent is read only when the number is new (sign-up).</summary>
 public sealed record OtpVerifyBody(

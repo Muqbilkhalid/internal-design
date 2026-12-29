@@ -119,11 +119,11 @@ $vo = $v.Output
 Test-Case 'SMK-04' 'seed-catalog' { if ($vo -match 'active (seeded )?catalog services\s*:\s*16\b' -and $v.Exit -eq 0) { '16 active catalog services, VERIFY OK' } else { Fail ("verify exit $($v.Exit): " + (($vo -split "`n" | Where-Object { $_ -match 'catalog|FAIL' }) -join ' | ')) } }
 Test-Case 'SMK-06' 'seed-verify' {
   $bad = @()
-  if ($vo -notmatch 'tables \(app, without history\)\s*:\s*54\b') { $bad += 'tables != 54' }
+  if ($vo -notmatch 'tables \(app, without history\)\s*:\s*55\b') { $bad += 'tables != 55' }
   if ($vo -notmatch 'confirmed retention policies\s*:\s*15\b') { $bad += 'retention policies != 15' }
   if ($vo -notmatch 'not owned by dsr_owner:\s*0\b') { $bad += 'objects not owned by dsr_owner' }
   if ($vo -notmatch "normalize_search.*:\s*True") { $bad += 'Arabic normalize check' }
-  if ($bad) { Fail ($bad -join '; ') } else { '54 tables, 15 retention policies, 0 foreign-owned objects, normalize True' }
+  if ($bad) { Fail ($bad -join '; ') } else { '55 tables, 15 retention policies, 0 foreign-owned objects, normalize True' }
 }
 Test-Case 'SMK-07' 'seed-verify' { if ($vo -match 'service_status_history as dsr_app: rejected, SQLSTATE 42501') { 'UPDATE refused, SQLSTATE 42501' } else { Fail 'append-only check missing or not rejected' } }
 Add-Smoke 'SMK-05' 'seed-catalog-details' 'SKIP' 'not automated (AR/EN names, needs-design flags): manual query, see m6-verification'

@@ -2,6 +2,7 @@ import { api, ensureOk, unwrap } from '../../api/client';
 import type { components } from '../../api/generated/schema';
 import { toApiLanguage, toLanguage } from '../../shared/lib/i18n';
 import type { Language } from '../../shared/lib/i18n';
+import { parseCodeLength } from '../auth/validation';
 
 export type LoginMethods = components['schemas']['LoginMethodsResponse'];
 export type PersonalDataExport = components['schemas']['PersonalDataExport'];
@@ -39,8 +40,9 @@ export async function reauth(proof: ReauthProof): Promise<string> {
 }
 
 /** Sends a code by SMS to the confirmed mobile (for accounts that can prove themselves that way). */
-export async function requestReauthOtp(): Promise<void> {
-  unwrap(await api.POST('/api/v1/me/reauth/otp'));
+export async function requestReauthOtp(): Promise<{ codeLength?: number }> {
+  const res = unwrap(await api.POST('/api/v1/me/reauth/otp'));
+  return { codeLength: parseCodeLength((res as { codeLength?: unknown } | null)?.codeLength) };
 }
 
 export async function linkLogin(provider: Provider, input: { idToken: string; nonce: string }, reauthToken?: string): Promise<LoginMethods> {

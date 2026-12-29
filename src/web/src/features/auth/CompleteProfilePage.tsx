@@ -15,7 +15,7 @@ import { useSchema } from './useSchema';
 import { useAuthFlow } from './useAuthFlow';
 
 type Pending =
-  | { kind: 'otp'; mobile: string; code: string }
+  | { kind: 'otp'; mobile: string; code: string; codeLength?: number }
   | { kind: ExternalProvider; idToken: string; nonce: string };
 
 const makeSchema = (t: Parameters<typeof fullNameRule>[0]) =>
@@ -58,6 +58,11 @@ export default function CompleteProfilePage() {
       await finish(outcome);
     } catch (e) {
       setFormError(errorMessage(e, t));
+      // 3 wrong tries: back to the code page, locked, with the message and focus on "Resend code".
+      if (pending.kind === 'otp' && (e as { code?: string }).code === 'otp_attempts_exceeded') {
+        await navigate('/auth/otp/verify', { replace: true, state: { mobile: pending.mobile, codeLength: pending.codeLength, locked: true } });
+        return;
+      }
       // A used or expired code / token cannot be retried here: go back to the start of that method.
       if (pending.kind === 'otp' && (e as { code?: string }).code === 'invalid_or_expired_code') {
         await navigate('/auth/otp', { replace: true });

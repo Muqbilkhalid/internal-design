@@ -576,6 +576,154 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    void answerWithLength(int? length, {int resendAfter = 0}) {
+      when(() => api.requestOtp(
+            mobile: any(named: 'mobile'),
+            languageCode: any(named: 'languageCode'),
+          )).thenAnswer((_) async => OtpRequested(
+            expiresInSeconds: 300,
+            resendAfterSeconds: resendAfter,
+            codeLength: length,
+          ));
+    }
+
+    String codeText(WidgetTester tester) =>
+        tester.widget<TextFormField>(_field('otp-code')).controller!.text;
+
+    testWidgets('codeLength 4: the field holds 4 digits and a 3-digit code is rejected',
+        (tester) async {
+      _tallScreen(tester);
+      answerWithLength(4);
+      when(() => api.verifyOtp(
+            mobile: any(named: 'mobile'),
+            code: any(named: 'code'),
+            consent: any(named: 'consent'),
+          )).thenAnswer((_) async => testTokens);
+      when(() => api.me()).thenAnswer((_) async => testMe());
+      await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
+      await sendCode(tester);
+
+      await tester.enterText(_field('otp-code'), '123456');
+      expect(codeText(tester), '1234');
+
+      await tester.enterText(_field('otp-code'), '123');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the code from the text message.'), findsOneWidget);
+      verifyNever(() => api.verifyOtp(
+            mobile: any(named: 'mobile'),
+            code: any(named: 'code'),
+            consent: any(named: 'consent'),
+          ));
+
+      await tester.enterText(_field('otp-code'), '1234');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      verify(() => api.verifyOtp(
+            mobile: '+966512345678',
+            code: '1234',
+            consent: any(named: 'consent'),
+          )).called(1);
+    });
+
+    testWidgets('codeLength 6: the field holds 6 digits and a 4-digit code is rejected',
+        (tester) async {
+      _tallScreen(tester);
+      answerWithLength(6);
+      await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
+      await sendCode(tester);
+
+      await tester.enterText(_field('otp-code'), '12345678');
+      expect(codeText(tester), '123456');
+
+      await tester.enterText(_field('otp-code'), '1234');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the code from the text message.'), findsOneWidget);
+    });
+
+    testWidgets('no codeLength from the API: 4 to 8 digits are accepted', (tester) async {
+      _tallScreen(tester);
+      answerWithLength(null);
+      await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
+      await sendCode(tester);
+
+      await tester.enterText(_field('otp-code'), '123456789');
+      expect(codeText(tester), '12345678');
+
+      await tester.enterText(_field('otp-code'), '123');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the code from the text message.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'otp_attempts_exceeded: message, field and Verify disabled, focus on Resend, unlock after resend',
+        (tester) async {
+      _tallScreen(tester);
+      answerWithLength(4, resendAfter: 60); // cooldown running: Resend must still work
+      when(() => api.verifyOtp(
+            mobile: any(named: 'mobile'),
+            code: any(named: 'code'),
+            consent: any(named: 'consent'),
+          )).thenThrow(const ApiException(
+        kind: ApiFailureKind.http,
+        status: 400,
+        code: 'otp_attempts_exceeded',
+      ));
+      await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
+      await sendCode(tester);
+
+      await tester.enterText(_field('otp-code'), '1111');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Too many wrong attempts – request a new code.'), findsOneWidget);
+      expect(codeText(tester), isEmpty);
+      expect(tester.widget<TextFormField>(_field('otp-code')).enabled, isFalse);
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+      final resend = tester.widget<TextButton>(find.byKey(const Key('otp-resend')));
+      expect(resend.onPressed, isNotNull, reason: 'Resend works during the cooldown after a lockout');
+      expect(resend.focusNode!.hasFocus, isTrue);
+
+      await tester.tap(find.byKey(const Key('otp-resend')));
+      await tester.pumpAndSettle();
+      verify(() => api.requestOtp(mobile: '+966512345678', languageCode: 'en')).called(2);
+      expect(tester.widget<TextFormField>(_field('otp-code')).enabled, isTrue);
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+    });
+
+    testWidgets('lockout then a 429 on Resend shows the rate-limit message and stays locked',
+        (tester) async {
+      _tallScreen(tester);
+      when(() => api.verifyOtp(
+            mobile: any(named: 'mobile'),
+            code: any(named: 'code'),
+            consent: any(named: 'consent'),
+          )).thenThrow(const ApiException(
+        kind: ApiFailureKind.http,
+        status: 400,
+        code: 'otp_attempts_exceeded',
+      ));
+      await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
+      await sendCode(tester);
+      await tester.enterText(_field('otp-code'), '111111');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+
+      when(() => api.requestOtp(
+            mobile: any(named: 'mobile'),
+            languageCode: any(named: 'languageCode'),
+          )).thenThrow(
+        const ApiException(kind: ApiFailureKind.http, status: 429, code: 'rate_limited'),
+      );
+      await tester.tap(find.byKey(const Key('otp-resend')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Too many attempts. Wait a moment and try again.'), findsOneWidget);
+      expect(tester.widget<TextFormField>(_field('otp-code')).enabled, isFalse);
+    });
+
     testWidgets('an invalid number is rejected', (tester) async {
       _tallScreen(tester);
       await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);

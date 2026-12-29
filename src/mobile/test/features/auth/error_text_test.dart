@@ -27,6 +27,7 @@ void main() {
       'account_has_active_services': (l) => l.errorActiveServices,
       'no_confirmed_mobile': (l) => l.errorNoConfirmedMobile,
       'rate_limited': (l) => l.errorTooManyAttempts,
+      'otp_attempts_exceeded': (l) => l.errorOtpAttemptsExceeded,
       'update_required': (l) => l.errorUpdateRequired,
       'forbidden': (l) => l.errorForbidden,
     };

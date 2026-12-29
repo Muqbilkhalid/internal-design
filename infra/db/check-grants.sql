@@ -8,6 +8,11 @@ SELECT concat_ws(',',
   CASE WHEN has_schema_privilege('public', 'public', 'CREATE') THEN 'public_has_create_on_schema_public' END,
   CASE WHEN coalesce(has_table_privilege('dsr_app', to_regclass('app.cities')::oid, 'DELETE'), false)
        THEN 'dsr_app_can_delete_app_cities' END,
+  CASE WHEN coalesce(has_table_privilege('dsr_app', to_regclass('app.platform_settings')::oid, 'DELETE'), false)
+       THEN 'dsr_app_can_delete_app_platform_settings' END,
+  CASE WHEN to_regclass('app.platform_settings') IS NOT NULL
+        AND NOT (has_table_privilege('dsr_app', 'app.platform_settings', 'INSERT') AND has_table_privilege('dsr_app', 'app.platform_settings', 'UPDATE'))
+       THEN 'dsr_app_cannot_write_app_platform_settings' END,
   CASE WHEN EXISTS (
          SELECT 1 FROM pg_default_acl d
          JOIN pg_namespace n ON n.oid = d.defaclnamespace

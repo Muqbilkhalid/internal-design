@@ -24,7 +24,7 @@ describe('verify email (AU-07)', () => {
     renderApp('/auth/verify-email', { role: 'client', email: 'sara@example.com' });
     const user = userEvent.setup();
     expect(await screen.findByLabelText('Email')).toHaveValue('sara@example.com');
-    await user.type(await screen.findByLabelText('6-digit code'), '123456');
+    await user.type(await screen.findByLabelText('Code'), '123456');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
     expect(await screen.findByRole('heading', { name: 'Email verified' })).toBeInTheDocument();
     expect(calls[0].body).toEqual({ token: null, email: 'sara@example.com', code: '123456' });

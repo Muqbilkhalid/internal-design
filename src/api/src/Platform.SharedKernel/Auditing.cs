@@ -32,11 +32,12 @@ public static class AuditEntityTypes
     public const string DesignStyle = "DESIGN_STYLE";
     public const string SpaceType = "SPACE_TYPE";
     public const string City = "CITY";
+    public const string PlatformSettings = "PLATFORM_SETTINGS";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         "USER", "FREELANCER_PROFILE", "ROLE_GRANT", CatalogService, PropertyType, DesignStyle, SpaceType, City,
-        "PROJECT", "PROJECT_SERVICE", "CHAT_MESSAGE", "RATING", "RETENTION_POLICY",
+        "PROJECT", "PROJECT_SERVICE", "CHAT_MESSAGE", "RATING", "RETENTION_POLICY", PlatformSettings,
     };
 }
 

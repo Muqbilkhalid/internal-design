@@ -44,6 +44,9 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
       : (widget.methods.canReauthWithOtp ? _Mode.code : null);
   bool _busy = false;
   bool _codeSent = false;
+  int? _codeLength; // from the last `codeLength` answer; null = accept 4-8 digits
+  bool _locked = false; // `otp_attempts_exceeded`: ask for a new code
+  final _sendFocus = FocusNode();
   String? _error;
   String? _info;
 
@@ -51,11 +54,13 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
   void dispose() {
     _password.dispose();
     _code.dispose();
+    _sendFocus.dispose();
     super.dispose();
   }
 
   /// A rejected proof answers 400/401/403 (not `reauth_required`): say "couldn't confirm", don't sign out.
   String _message(AppLocalizations l10n, ApiException e) {
+    if (e.code == 'otp_attempts_exceeded') return l10n.errorOtpAttemptsExceeded;
     final proofRejected = e.status == 400 || e.status == 401;
     return (proofRejected && e.code != 'rate_limited')
         ? l10n.errorReauthInvalid
@@ -72,11 +77,27 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
       final token = await prove();
       if (mounted) Navigator.of(context).pop(token);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = _message(l10n, e));
+      if (mounted) {
+        setState(() {
+          _error = _message(l10n, e);
+          if (e.code == 'otp_attempts_exceeded') {
+            _locked = true;
+            _code.clear();
+          }
+        });
+      }
     } on ExternalSignInException {
       if (mounted) setState(() => _error = l10n.providerFailed);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        if (_locked) {
+          // "Send code" is enabled again after this rebuild: move focus there.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _locked) _sendFocus.requestFocus();
+          });
+        }
+      }
     }
   }
 
@@ -99,10 +120,13 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
       _info = null;
     });
     try {
-      await ref.read(accountApiProvider).requestReauthOtp();
+      final sent = await ref.read(accountApiProvider).requestReauthOtp();
       if (mounted) {
         setState(() {
           _codeSent = true;
+          _locked = false;
+          _codeLength = sent.codeLength;
+          _code.clear();
           _info = l10n.reauthCodeSent;
         });
       }
@@ -189,6 +213,7 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
                         children: [
                           OutlinedButton(
                             key: const Key('reauth-send-code'),
+                            focusNode: _sendFocus,
                             onPressed: _busy ? null : _sendCode,
                             child: Text(l10n.reauthSendCode),
                           ),
@@ -196,15 +221,16 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
                           TextFormField(
                             key: const Key('reauth-code'),
                             controller: _code,
-                            enabled: !_busy && _codeSent,
+                            enabled: !_busy && _codeSent && !_locked,
                             keyboardType: TextInputType.number,
                             textDirection: TextDirection.ltr,
-                            maxLength: 6,
+                            maxLength: Validators.otpMaxLength(_codeLength),
                             decoration: InputDecoration(
                               labelText: l10n.codeLabel,
                               counterText: '',
                             ),
-                            validator: fieldValidator(l10n, Validators.code),
+                            validator: fieldValidator(
+                                l10n, (v) => Validators.otpCode(v, _codeLength)),
                           ),
                         ],
                       ),
@@ -217,7 +243,8 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
               SubmitButton(
                 label: l10n.reauthConfirm,
                 loading: _busy,
-                onPressed: (_mode == _Mode.code && !_codeSent) ? null : _confirm,
+                onPressed:
+                    (_mode == _Mode.code && (!_codeSent || _locked)) ? null : _confirm,
               ),
             ],
             for (final p in providers) ...[

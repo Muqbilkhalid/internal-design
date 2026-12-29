@@ -31,8 +31,8 @@ export default function OtpPage() {
     setFormError(null);
     const e164 = normalizeSaudiMobile(mobile)!;
     try {
-      await requestOtp(e164, toLanguage(i18n.language));
-      await navigate('/auth/otp/verify', { state: { mobile: e164 } });
+      const { codeLength } = await requestOtp(e164, toLanguage(i18n.language));
+      await navigate('/auth/otp/verify', { state: { mobile: e164, codeLength } });
     } catch (e) {
       if (!applyFieldErrors(e, setError, ['mobile'], t)) setFormError(errorMessage(e, t));
     }

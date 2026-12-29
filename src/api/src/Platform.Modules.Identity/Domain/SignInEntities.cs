@@ -20,7 +20,8 @@ public sealed class OtpRequest
 
     public short Attempts { get; set; }
 
-    public short MaxAttempts { get; set; } = 5;
+    /// <summary>Wrong tries allowed for this code, fixed at creation from the settings (default 3).</summary>
+    public short MaxAttempts { get; set; } = 3;
 
     public DateTimeOffset ExpiresAt { get; set; }
 

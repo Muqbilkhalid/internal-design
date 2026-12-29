@@ -52,7 +52,7 @@ public sealed class AuthController(
     public async Task<IActionResult> Login([FromBody] LoginEmailRequest request, CancellationToken cancellationToken)
         => Respond(await auth.LoginAsync(request, cancellationToken));
 
-    /// <summary>Sends a 6-digit code by SMS to a Saudi mobile number (05XXXXXXXX or +9665XXXXXXXX). Always 202 for valid numbers; 60 s between codes, 5 per day.</summary>
+    /// <summary>Sends a code (4-8 digits, the length is <c>codeLength</c> in the answer) by SMS to a Saudi mobile number (05XXXXXXXX or +9665XXXXXXXX). Always 202 for valid numbers; 60 s between codes, 5 per day.</summary>
     [HttpPost("otp/request")]
     [ProducesResponseType<OtpRequestedResponse>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]

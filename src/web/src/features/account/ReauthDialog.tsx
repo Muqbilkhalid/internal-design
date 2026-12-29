@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Apple } from 'lucide-react';
 import { Alert, Button, Field, Input, useDialogFocus } from '../../shared/ui';
+import { ApiError } from '../../api/client';
 import { errorMessage } from '../../shared/lib/errors';
 import { toLanguage } from '../../shared/lib/i18n';
 import { appleClientId, appleSignIn, googleClientId, renderGoogleButton } from '../auth/externalProviders';
@@ -11,6 +12,11 @@ import { reauth, requestReauthOtp } from './accountService';
 import type { LoginMethods, Provider, ReauthProof } from './accountService';
 
 type Method = 'password' | 'otp' | Provider;
+
+/** The code has the announced length (4–8 digits when the API did not say). */
+function otpShapeOk(code: string, length?: number): boolean {
+  return (length ? new RegExp(`^\\d{${length}}$`) : /^\d{4,8}$/).test(code.trim());
+}
 
 /** The ways this account can prove itself: password, SMS code to the confirmed mobile, a linked provider that is configured. */
 export function availableMethods(m: LoginMethods): Method[] {
@@ -43,6 +49,9 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
+  const [codeLength, setCodeLength] = useState<number | undefined>(undefined);
+  const [locked, setLocked] = useState(false);
+  const sendRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleId = useId();
@@ -55,6 +64,11 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
     return () => document.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
 
+  // After a lockout the "send a new code" button takes focus.
+  useEffect(() => {
+    if (locked && !busy) sendRef.current?.focus();
+  }, [locked, busy]);
+
   async function run(proof: ReauthProof) {
     setError(null);
     setBusy(true);
@@ -63,6 +77,10 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
     } catch (e) {
       setError(errorMessage(e, t));
       setBusy(false);
+      if (proof.kind === 'otp' && e instanceof ApiError && e.code === 'otp_attempts_exceeded') {
+        setLocked(true);
+        setCode('');
+      }
     }
   }
 
@@ -70,7 +88,10 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
     setError(null);
     setBusy(true);
     try {
-      await requestReauthOtp();
+      const { codeLength: length } = await requestReauthOtp();
+      if (length) setCodeLength(length);
+      setLocked(false);
+      setCode('');
       setCodeSent(true);
     } catch (e) {
       setError(errorMessage(e, t));
@@ -139,12 +160,20 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
               {method === 'otp' && (
                 <>
                   <p className="text-sm">{t('account.reauth.otpHint', { mobile: methods.mobile })}</p>
-                  <Button variant="secondary" loading={busy && !codeSent} disabled={busy} onClick={() => void sendCode()}>
+                  <Button ref={sendRef} variant="secondary" loading={busy && !codeSent} disabled={busy} onClick={() => void sendCode()}>
                     {codeSent ? t('account.reauth.resendCode') : t('account.reauth.sendCode')}
                   </Button>
                   {codeSent && (
-                    <Field label={t('account.reauth.code')}>
-                      <Input inputMode="numeric" autoComplete="one-time-code" ltr value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} />
+                    <Field label={t('account.reauth.code')} helper={codeLength ? t('auth.codeHelp', { length: codeLength }) : undefined}>
+                      <Input
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={codeLength ?? 8}
+                        ltr
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                        disabled={busy || locked}
+                      />
                     </Field>
                   )}
                 </>
@@ -156,7 +185,7 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
                 </Button>
               )}
               {(method === 'password' || (method === 'otp' && codeSent)) && (
-                <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy} disabled={method === 'password' ? !password : !code.trim()}>
+                <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy} disabled={method === 'password' ? !password : locked || !otpShapeOk(code, codeLength)}>
                   {confirmLabel}
                 </Button>
               )}

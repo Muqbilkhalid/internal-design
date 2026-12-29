@@ -8,6 +8,7 @@ enum FieldError {
   passwordMismatch,
   mobileInvalid,
   codeInvalid,
+  otpCodeInvalid,
   nameShort,
 }
 
@@ -53,6 +54,24 @@ abstract final class Validators {
     if (text.isEmpty) return FieldError.required;
     return RegExp(r'^\d{6}$').hasMatch(text) ? null : FieldError.codeInvalid;
   }
+
+  /// An SMS code whose length comes from the API (`codeLength`, 4-8). With no known length (not received yet)
+  /// any 4-8 digits pass; the server decides.
+  static FieldError? otpCode(String? value, int? length) {
+    final text = normalizeDigits(value ?? '').trim();
+    if (text.isEmpty) return FieldError.required;
+    final ok = (length != null && length >= minOtpLength && length <= maxOtpLength)
+        ? RegExp('^\\d{$length}\$').hasMatch(text)
+        : RegExp('^\\d{$minOtpLength,$maxOtpLength}\$').hasMatch(text);
+    return ok ? null : FieldError.otpCodeInvalid;
+  }
+
+  static const int minOtpLength = 4;
+  static const int maxOtpLength = 8;
+
+  /// Max characters of the SMS code field for a given [length] (null = the largest allowed).
+  static int otpMaxLength(int? length) =>
+      (length != null && length >= minOtpLength && length <= maxOtpLength) ? length : maxOtpLength;
 
   /// Saudi mobile: see [normalizeSaMobile].
   static FieldError? saMobile(String? value) {

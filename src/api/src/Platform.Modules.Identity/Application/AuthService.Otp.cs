@@ -44,14 +44,13 @@ public sealed partial class AuthService
             .Where(r => r.Destination == mobile && r.Purpose == "SIGN_IN" && r.ConsumedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct);
 
-        var response = new OtpRequestedResponse(o.OtpMinutes * 60, o.OtpResendGapSeconds);
-        if (user is not null && user.Status != UserStatus.Active)
-        {
-            return Result.Success(response);   // same answer, nothing sent
-        }
-
+        var smsConfig = await smsSettings.GetAsync(ct);   // per request: length and texts can change without a restart
+        var response = new OtpRequestedResponse(o.OtpMinutes * 60, o.OtpResendGapSeconds, smsConfig.OtpCodeLength);
+        var inactive = user is not null && user.Status != UserStatus.Active;
         var id = Guid.NewGuid();
-        var code = NewCode();
+        // An inactive user gets a row too (nothing is sent, and the stored hash is of a random 256-bit value nobody knows, so no code
+        // can ever match): wrong tries lock and the daily cap counts exactly as for an active or unknown number (t9, no enumeration).
+        var code = inactive ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) : NewDigits(smsConfig.OtpCodeLength);
         db.Add(new OtpRequest
         {
             Id = id,
@@ -60,16 +59,18 @@ public sealed partial class AuthService
             Channel = "SMS",
             Destination = mobile,
             CodeHash = actionTokens.HashOtp(id, code),
-            MaxAttempts = (short)o.OtpMaxAttempts,
+            MaxAttempts = (short)smsConfig.OtpMaxAttempts,   // from the database settings (wrong tries per code, default 3), fixed for this code
             ExpiresAt = now.AddMinutes(o.OtpMinutes),
             CreatedAt = now,
         });
-        db.Add(NewEvent(user?.Id, "OTP_REQUESTED", "SUCCESS", null, "OTP"));
+        db.Add(NewEvent(user?.Id, "OTP_REQUESTED", "SUCCESS", inactive ? "inactive_no_send" : null, "OTP"));
         await db.SaveChangesAsync(ct);
+        if (inactive)
+        {
+            return Result.Success(response);   // same answer, nothing sent
+        }
 
-        var text = language == "AR"
-            ? $"رمز التحقق: {code}. صالح لمدة {o.OtpMinutes.ToString(CultureInfo.InvariantCulture)} دقائق. لا تشاركه مع أحد."
-            : $"Your verification code is {code}. Valid for {o.OtpMinutes.ToString(CultureInfo.InvariantCulture)} minutes. Do not share it.";
+        var text = SmsTemplates.Render(smsConfig.OtpTemplate(language), code, o.OtpMinutes);
         try
         {
             await sms.SendAsync(new SmsMessage(mobile, "otp-sign-in", language, text, new Dictionary<string, string> { ["code"] = code }), ct);
@@ -92,9 +93,10 @@ public sealed partial class AuthService
     {
         ArgumentNullException.ThrowIfNull(request);
         var mobile = SaudiMobile.Normalize(request.Mobile);
-        if (mobile is null || request.Code is not { Length: 6 } code || !code.All(char.IsAsciiDigit))
+        if (mobile is null || request.Code is not { Length: >= SmsSettingsSnapshot.MinCodeLength and <= SmsSettingsSnapshot.MaxCodeLength } code || !code.All(char.IsAsciiDigit))
         {
-            return Result.Failure<SignInOutcome>(new Error("validation_failed", "A Saudi mobile number and a 6-digit code are required.",
+            // The length is not checked against the current setting: it may have changed since the code was sent; the hash decides.
+            return Result.Failure<SignInOutcome>(new Error("validation_failed", "A Saudi mobile number and the 4-8 digit code from the SMS are required.",
                 new Dictionary<string, string[]> { ["mobile"] = ["invalid_saudi_mobile"], ["code"] = ["invalid"] }));
         }
 
@@ -102,18 +104,26 @@ public sealed partial class AuthService
         var otp = await db.Set<OtpRequest>().AsNoTracking()
             .Where(r => r.Destination == mobile && r.Purpose == "SIGN_IN" && r.ConsumedAt == null && r.ExpiresAt > now)
             .OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(ct);
-        if (otp is null || otp.Attempts >= otp.MaxAttempts)
+        if (otp is null)
         {
             _ = actionTokens.HashOtp(Guid.Empty, code);
             return Result.Failure<SignInOutcome>(InvalidCode);
         }
 
+        if (otp.Attempts >= otp.MaxAttempts)
+        {
+            // Locked: even the right code is refused; the user must request a new code.
+            _ = actionTokens.HashOtp(otp.Id, code);
+            return Result.Failure<SignInOutcome>(OtpAttemptsExceeded);
+        }
+
         if (!CryptographicOperations.FixedTimeEquals(actionTokens.HashOtp(otp.Id, code), otp.CodeHash))
         {
-            await db.Set<OtpRequest>().Where(r => r.Id == otp.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Attempts, r => (short)(r.Attempts + 1)), ct);
-            db.Add(NewEvent(otp.UserId, "OTP_FAILED", "FAILURE", "bad_code", "OTP"));
+            var exhausted = await RegisterWrongOtpTryAsync(otp.Id, ct);
+            // p11 t4: when exhausted the code failed completely: count it for the user (consecutive failed codes) here.
+            db.Add(NewEvent(otp.UserId, "OTP_FAILED", "FAILURE", exhausted ? "bad_code_locked" : "bad_code", "OTP"));
             await db.SaveChangesAsync(ct);
-            return Result.Failure<SignInOutcome>(InvalidCode);
+            return Result.Failure<SignInOutcome>(exhausted ? OtpAttemptsExceeded : InvalidCode);
         }
 
         var user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.MobileE164 == mobile, ct);
@@ -164,7 +174,30 @@ public sealed partial class AuthService
         }
     }
 
-    private static string NewCode() => RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+    internal static readonly Error OtpAttemptsExceeded = new("otp_attempts_exceeded", "Too many wrong attempts – request a new code");
+
+    /// <summary>
+    /// Counts one wrong try. The update only succeeds while tries are left, so two parallel wrong tries cannot buy extra attempts.
+    /// Returns true when this try used up the last attempt (or none was left).
+    /// </summary>
+    private async Task<bool> RegisterWrongOtpTryAsync(Guid otpId, CancellationToken ct)
+    {
+        var rows = await db.Set<OtpRequest>().Where(r => r.Id == otpId && r.Attempts < r.MaxAttempts)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Attempts, r => (short)(r.Attempts + 1)), ct);
+        if (rows == 0)
+        {
+            return true;
+        }
+
+        return await db.Set<OtpRequest>().AsNoTracking().Where(r => r.Id == otpId).Select(r => r.Attempts >= r.MaxAttempts).FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>Email codes (verify email, MFA) stay 6 digits.</summary>
+    private static string NewCode() => NewDigits(6);
+
+    /// <summary>A random code of the given length (4-8), zero-padded.</summary>
+    private static string NewDigits(int length)
+        => RandomNumberGenerator.GetInt32(0, (int)Math.Pow(10, length)).ToString("D" + length.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
     private static string NormalizeLanguage(string? language) => string.Equals(language, "EN", StringComparison.OrdinalIgnoreCase) ? "EN" : "AR";
 

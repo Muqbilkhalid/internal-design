@@ -90,7 +90,8 @@ public sealed partial class AuthService
         await db.Set<OtpRequest>().Where(r => r.UserId == userId && r.Purpose == "REAUTH" && r.ConsumedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct);
         var id = Guid.NewGuid();
-        var code = NewCode();
+        var smsConfig = await smsSettings.GetAsync(ct);
+        var code = NewDigits(smsConfig.OtpCodeLength);
         db.Add(new OtpRequest
         {
             Id = id,
@@ -99,17 +100,14 @@ public sealed partial class AuthService
             Channel = "SMS",
             Destination = user.MobileE164,
             CodeHash = actionTokens.HashOtp(id, code),
-            MaxAttempts = (short)o.OtpMaxAttempts,
+            MaxAttempts = (short)smsConfig.OtpMaxAttempts,
             ExpiresAt = now.AddMinutes(o.OtpMinutes),
             CreatedAt = now,
         });
         db.Add(NewEvent(userId, "OTP_REQUESTED", "SUCCESS", "reauth", "OTP"));
         await db.SaveChangesAsync(ct);
 
-        var minutes = o.OtpMinutes.ToString(CultureInfo.InvariantCulture);
-        var text = user.PreferredLanguage == "AR"
-            ? $"رمز التحقق: {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد."
-            : $"Your verification code is {code}. Valid for {minutes} minutes. Do not share it.";
+        var text = SmsTemplates.Render(smsConfig.OtpTemplate(user.PreferredLanguage), code, o.OtpMinutes);
         try
         {
             await sms.SendAsync(new SmsMessage(user.MobileE164, "otp-reauth", user.PreferredLanguage, text, new Dictionary<string, string> { ["code"] = code }), ct);
@@ -121,31 +119,42 @@ public sealed partial class AuthService
             logger.LogError(ex, "Sending the re-authentication SMS failed");
         }
 
-        return Result.Success(new OtpRequestedResponse(o.OtpMinutes * 60, o.OtpResendGapSeconds));
+        return Result.Success(new OtpRequestedResponse(o.OtpMinutes * 60, o.OtpResendGapSeconds, smsConfig.OtpCodeLength));
     }
 
-    private async Task<bool> VerifyReauthOtpAsync(Guid userId, string code, DateTimeOffset now, CancellationToken ct)
+    private enum ReauthOtpResult { Ok, Invalid, AttemptsExceeded }
+
+    private async Task<ReauthOtpResult> VerifyReauthOtpAsync(Guid userId, string code, DateTimeOffset now, CancellationToken ct)
     {
         var otp = await db.Set<OtpRequest>().AsNoTracking()
             .Where(r => r.UserId == userId && r.Purpose == "REAUTH" && r.ConsumedAt == null && r.ExpiresAt > now)
             .OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(ct);
-        if (otp is null || otp.Attempts >= otp.MaxAttempts || code.Length != 6 || !code.All(char.IsAsciiDigit))
+        if (otp is null)
         {
             _ = actionTokens.HashOtp(Guid.Empty, code);
-            return false;
+            return ReauthOtpResult.Invalid;
         }
 
-        if (!CryptographicOperations.FixedTimeEquals(actionTokens.HashOtp(otp.Id, code), otp.CodeHash))
+        if (otp.Attempts >= otp.MaxAttempts)
         {
-            await db.Set<OtpRequest>().Where(r => r.Id == otp.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Attempts, r => (short)(r.Attempts + 1)), ct);
-            db.Add(NewEvent(userId, "OTP_FAILED", "FAILURE", "reauth_bad_code", "OTP"));
+            _ = actionTokens.HashOtp(otp.Id, code);
+            return ReauthOtpResult.AttemptsExceeded;   // locked: even the right code is refused
+        }
+
+        // the length at send time may differ from today's setting; the hash decides
+        var badShape = code.Length is < SmsSettingsSnapshot.MinCodeLength or > SmsSettingsSnapshot.MaxCodeLength || !code.All(char.IsAsciiDigit);
+        if (badShape || !CryptographicOperations.FixedTimeEquals(actionTokens.HashOtp(otp.Id, code), otp.CodeHash))
+        {
+            var exhausted = await RegisterWrongOtpTryAsync(otp.Id, ct);
+            // p11 t4: when exhausted the re-auth code failed completely: count it for the user here.
+            db.Add(NewEvent(userId, "OTP_FAILED", "FAILURE", exhausted ? "reauth_bad_code_locked" : "reauth_bad_code", "OTP"));
             await db.SaveChangesAsync(ct);
-            return false;
+            return exhausted ? ReauthOtpResult.AttemptsExceeded : ReauthOtpResult.Invalid;
         }
 
         // The code works once even when two requests race.
         return await db.Set<OtpRequest>().Where(r => r.Id == otp.Id && r.ConsumedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct) == 1;
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct) == 1 ? ReauthOtpResult.Ok : ReauthOtpResult.Invalid;
     }
 
     /// <summary>

@@ -116,7 +116,7 @@ describe('mobile OTP (AU-04, AU-05, AU-06)', () => {
 
     // the 60 s resend timer is running
     expect(await screen.findByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
-    await user.type(screen.getByLabelText('6-digit code'), '123456');
+    await user.type(screen.getByLabelText('Code'), '123456');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/client'));
     expect(calls[1].body).toMatchObject({ mobile: '+966512345678', code: '123456', clientType: 'web', acceptTerms: false });
@@ -140,7 +140,7 @@ describe('mobile OTP (AU-04, AU-05, AU-06)', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Mobile number'), '512345678');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
-    await user.type(await screen.findByLabelText('6-digit code'), '654321');
+    await user.type(await screen.findByLabelText('Code'), '654321');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/complete-profile'));
 

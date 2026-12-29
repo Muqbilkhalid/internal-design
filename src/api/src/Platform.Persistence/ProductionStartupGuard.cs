@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Platform.SharedKernel;
 
 namespace Platform.Persistence;
 
@@ -49,7 +50,7 @@ public static class ProductionStartupGuard
             }
 
             // Email and push have one real implementation each; an unknown name would fail only at the first send.
-            var known = kind switch { "Email" => "smtp", "Push" => "fcm", _ => null };
+            var known = kind switch { "Email" => "smtp", "Push" => "fcm", "Sms" => "msegat", _ => null };
             if (known is not null && provider != known)
             {
                 problems.Add($"Senders:{kind}:Provider is not supported; use {char.ToUpperInvariant(known[0])}{known[1..]} (set Senders__{kind}__Provider).");
@@ -88,7 +89,39 @@ public static class ProductionStartupGuard
                     problems.Add("Senders:Push:Fcm:ValidateOnly must not be true in Production (nothing would be delivered; unset Senders__Push__Fcm__ValidateOnly).");
                 }
             }
-            // TODO(m2): add the SMS provider's own settings once Msegat is built; until then any non-dev SMS provider name is accepted.
+            else if (kind == "Sms")
+            {
+                Required("Senders:Sms:Msegat:UserName");
+                Required("Senders:Sms:Msegat:ApiKey");
+                Required("Senders:Sms:Msegat:Sender");
+                // p9 M2 t2: the free Msegat test sender and its fixed text are for staging only; real users need a registered sender and a >= 6 digit code.
+                if (string.Equals(configuration["Senders:Sms:Msegat:Sender"]?.Trim(), "auth-mseg", StringComparison.OrdinalIgnoreCase))
+                {
+                    problems.Add("Senders:Sms:Msegat:Sender is the free test sender (auth-mseg), which is refused in Production (set Senders__Sms__Msegat__Sender to the registered sender name).");
+                }
+
+                var length = configuration["Sms:OtpCodeLength"];
+                if (!int.TryParse(length, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n))
+                {
+                    if (!string.IsNullOrWhiteSpace(length))
+                    {
+                        problems.Add("Sms:OtpCodeLength must be a whole number from 6 to 8 in Production (set Sms__OtpCodeLength).");
+                    }   // empty = the built-in default, 6
+                }
+                else if (n is < 6 or > 8)
+                {
+                    problems.Add("Sms:OtpCodeLength must be from 6 to 8 in Production (set Sms__OtpCodeLength).");
+                }
+
+                foreach (var language in new[] { "AR", "EN" })
+                {
+                    var key = $"Sms:Templates:Otp:{language}";
+                    if (string.Equals(configuration[key]?.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase))
+                    {
+                        problems.Add($"{key} is the free-test text (Pin Code is: {{code}}), which is refused in Production (set {key.Replace(":", "__")}).");
+                    }
+                }
+            }
         }
 
         void Storage()
@@ -201,6 +234,45 @@ public static class ProductionStartupGuard
     }
 
     /// <summary>Throws one <see cref="InvalidOperationException"/> listing all problems (setting names only).</summary>
+    /// <summary>
+    /// p11: the SMS values in force (the database row, which wins over the configuration after its first read) must pass the same Production
+    /// rules as the configuration: not the free test sender or text, code length 6-8, a sender name when Msegat is the provider.
+    /// Only when the SMS provider is a real one (a development sender is already refused by <see cref="Check"/>).
+    /// </summary>
+    public static IReadOnlyList<string> CheckEffectiveSms(SmsSettingsSnapshot sms, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(sms);
+        ArgumentNullException.ThrowIfNull(configuration);
+        var problems = new List<string>();
+        if (NonProductionProviders.Contains(configuration["Senders:Sms:Provider"]?.Trim().ToLowerInvariant() ?? ""))
+        {
+            return problems;
+        }
+
+        if (!string.Equals(sms.Provider, "Msegat", StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add("platform_settings.sms_provider must be Msegat in Production (change it on the SMS settings page).");
+        }
+
+        if (string.IsNullOrWhiteSpace(sms.SenderName) || string.Equals(sms.SenderName.Trim(), "auth-mseg", StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add("platform_settings.sms_sender_name must be the registered sender name, not empty and not the free test sender (auth-mseg).");
+        }
+
+        if (sms.OtpCodeLength is < 6 or > 8)
+        {
+            problems.Add("platform_settings.otp_code_length must be from 6 to 8 in Production.");
+        }
+
+        if (string.Equals(sms.OtpTemplateAr.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(sms.OtpTemplateEn.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add("platform_settings otp templates must not be the free-test text (Pin Code is: {code}) in Production.");
+        }
+
+        return problems;
+    }
+
     public static void EnsureValid(IConfiguration configuration, bool isProduction, StartupHost host)
     {
         var problems = Check(configuration, isProduction, host);

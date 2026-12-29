@@ -20,6 +20,8 @@ public sealed partial class AuthService(
     ActionTokenService actionTokens,
     IOptions<AuthOptions> authOptions,
     ISmsSender sms,
+    ISmsSettings smsSettings,
+    ISecuritySettings securitySettings,
     IEmailSender email,
     IExternalTokenVerifier externalVerifier,
     ILogger<AuthService> logger,
@@ -123,7 +125,7 @@ public sealed partial class AuthService(
         }
 
         // p8 M7 rule 1 (client decision 2026-12-27): no tokens until the email is verified with the 6-digit code.
-        var verification = emailAccounts.AddVerification(id);
+        var verification = await emailAccounts.AddVerificationAsync(id, ct);
         try
         {
             await db.SaveChangesAsync(ct);

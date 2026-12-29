@@ -18,6 +18,8 @@ String apiErrorText(
       return l10n.errorIdentityInUse;
     case 'invalid_or_expired_code':
       return l10n.errorInvalidCode;
+    case 'otp_attempts_exceeded': // 400, 3rd wrong phone code and later tries: ask for a new code
+      return l10n.errorOtpAttemptsExceeded;
     case 'invalid_or_expired_token':
       return l10n.errorInvalidToken;
     case 'validation_failed':

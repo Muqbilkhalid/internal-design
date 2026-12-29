@@ -3,6 +3,7 @@ import type { components } from '../../api/generated/schema';
 import { tokenStore } from '../../api/tokens';
 import { toApiLanguage, toLanguage } from '../../shared/lib/i18n';
 import type { Role, SessionUser } from './roles';
+import { parseCodeLength } from './validation';
 import { roleFromApi } from './roles';
 
 export type AuthTokens = components['schemas']['AuthTokens'];
@@ -68,8 +69,10 @@ export async function registerEmail(input: { email: string; password: string; pr
   return { email: res.email || input.email.trim() };
 }
 
-export async function requestOtp(mobile: string, language: 'ar' | 'en'): Promise<void> {
-  ensureOk(await api.POST('/api/v1/auth/otp/request', { body: { mobile, language: toApiLanguage(language) } }));
+export async function requestOtp(mobile: string, language: 'ar' | 'en'): Promise<{ codeLength?: number }> {
+  const result = await api.POST('/api/v1/auth/otp/request', { body: { mobile, language: toApiLanguage(language) } });
+  ensureOk(result);
+  return { codeLength: parseCodeLength((result.data as { codeLength?: unknown } | null | undefined)?.codeLength) };
 }
 
 /** Without `profile` the API signs an existing user in, and answers 400 (consent keys) for a new number. */

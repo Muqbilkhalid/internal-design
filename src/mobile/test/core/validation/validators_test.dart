@@ -36,6 +36,27 @@ void main() {
       expect(Validators.code('12a456'), FieldError.codeInvalid);
       expect(Validators.code('123456'), isNull);
       expect(Validators.code('١٢٣٤٥٦'), isNull);
+    });
+
+    test('otpCode follows the length from the API (4-8), any 4-8 digits when unknown', () {
+      expect(Validators.otpCode('', 4), FieldError.required);
+      expect(Validators.otpCode('1234', 4), isNull);
+      expect(Validators.otpCode('123456', 4), FieldError.otpCodeInvalid);
+      expect(Validators.otpCode('123456', 6), isNull);
+      expect(Validators.otpCode('1234', 6), FieldError.otpCodeInvalid);
+      expect(Validators.otpCode('١٢٣٤', 4), isNull);
+      expect(Validators.otpCode('12a4', 4), FieldError.otpCodeInvalid);
+      expect(Validators.otpCode('1234', null), isNull);
+      expect(Validators.otpCode('12345678', null), isNull);
+      expect(Validators.otpCode('123', null), FieldError.otpCodeInvalid);
+      expect(Validators.otpCode('123456789', null), FieldError.otpCodeInvalid);
+      expect(Validators.otpCode('1234', 99), isNull, reason: 'out-of-range length is ignored');
+      expect(Validators.otpMaxLength(4), 4);
+      expect(Validators.otpMaxLength(null), 8);
+      expect(Validators.otpMaxLength(2), 8);
+    });
+
+    test('normalizeCode trims and converts Arabic-Indic digits', () {
       expect(Validators.normalizeCode(' ١٢٣٤٥٦ '), '123456');
     });
   });

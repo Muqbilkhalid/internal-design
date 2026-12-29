@@ -36,9 +36,6 @@ public sealed class AuthOptions
     /// <summary>Life of a password reset link.</summary>
     public int PasswordResetMinutes { get; set; } = 60;
 
-    /// <summary>Wrong code entries allowed per token before it is dead (ERD: max 5).</summary>
-    public int CodeMaxAttempts { get; set; } = 5;
-
     /// <summary>Minimum seconds between two emails of the same kind to the same account (contract G3: 60 s).</summary>
     public int ResendGapSeconds { get; set; } = 60;
 
@@ -50,9 +47,6 @@ public sealed class AuthOptions
 
     /// <summary>Life of a mobile sign-in code (SMS).</summary>
     public int OtpMinutes { get; set; } = 5;
-
-    /// <summary>Wrong entries allowed per mobile code.</summary>
-    public int OtpMaxAttempts { get; set; } = 5;
 
     /// <summary>Minimum seconds between two codes to the same number (also used for the admin second factor).</summary>
     public int OtpResendGapSeconds { get; set; } = 60;

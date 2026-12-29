@@ -17,7 +17,11 @@ public class ProductionStartupGuardTests
         ["Senders:Email:Provider"] = "Smtp",
         ["Senders:Email:Smtp:Host"] = "smtp.example.test",
         ["Senders:Email:Smtp:FromAddress"] = "no-reply@example.test",
-        ["Senders:Sms:Provider"] = "Acme",
+        ["Senders:Sms:Provider"] = "Msegat",
+        ["Senders:Sms:Msegat:UserName"] = "u",
+        ["Senders:Sms:Msegat:ApiKey"] = "k",
+        ["Senders:Sms:Msegat:Sender"] = "Masar",
+        ["Sms:OtpCodeLength"] = "6",
         ["Senders:Push:Provider"] = "Fcm",
         ["Senders:Push:Fcm:CredentialsJson"] = "{}",
     };
@@ -127,6 +131,68 @@ public class ProductionStartupGuardTests
         var v = ValidApi();
         v[$"Senders:{kind}:Provider"] = provider;
         Assert.Contains(Api(v), p => p.StartsWith($"Senders:{kind}:Provider", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_api_refuses_an_unsupported_sms_provider()
+    {
+        var v = ValidApi();
+        v["Senders:Sms:Provider"] = "Acme";
+        Assert.Contains(Api(v), p => p.StartsWith("Senders:Sms:Provider is not supported", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Senders:Sms:Msegat:UserName")]
+    [InlineData("Senders:Sms:Msegat:ApiKey")]
+    [InlineData("Senders:Sms:Msegat:Sender")]
+    public void The_api_requires_the_msegat_settings(string key)
+    {
+        var v = ValidApi();
+        v.Remove(key);
+        var problems = Api(v);
+        Assert.Contains(problems, p => p.StartsWith(key, StringComparison.Ordinal));
+        Assert.DoesNotContain(problems, p => p.Contains("=k", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_api_refuses_the_free_test_sender()
+    {
+        var v = ValidApi();
+        v["Senders:Sms:Msegat:Sender"] = "Auth-Mseg";
+        Assert.Contains(Api(v), p => p.StartsWith("Senders:Sms:Msegat:Sender is the free test sender", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("4")]
+    [InlineData("5")]
+    [InlineData("9")]
+    [InlineData("abc")]
+    public void The_api_refuses_a_short_or_bad_otp_code_length(string length)
+    {
+        var v = ValidApi();
+        v["Sms:OtpCodeLength"] = length;
+        Assert.Contains(Api(v), p => p.StartsWith("Sms:OtpCodeLength", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("6")]
+    [InlineData("8")]
+    [InlineData("")]
+    public void The_api_accepts_a_production_otp_code_length(string length)
+    {
+        var v = ValidApi();
+        v["Sms:OtpCodeLength"] = length;
+        Assert.Empty(Api(v));
+    }
+
+    [Theory]
+    [InlineData("AR")]
+    [InlineData("EN")]
+    public void The_api_refuses_the_free_test_otp_text(string language)
+    {
+        var v = ValidApi();
+        v[$"Sms:Templates:Otp:{language}"] = "pin code is: {code}";
+        Assert.Contains(Api(v), p => p.StartsWith($"Sms:Templates:Otp:{language}", StringComparison.Ordinal));
     }
 
     [Theory]

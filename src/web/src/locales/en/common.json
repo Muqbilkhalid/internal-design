@@ -48,7 +48,8 @@
     "otpVerifyTitle": "Enter the code",
     "otpVerifyLead": "We sent a code to {{mobile}}.",
     "codeResent": "A new code was sent",
-    "code": "6-digit code",
+    "code": "Code",
+    "codeHelp": "Enter the {{length}}-digit code we sent you",
     "verify": "Verify",
     "resendIn": "Resend in {{seconds}} s",
     "resend": "Resend code",
@@ -99,6 +100,8 @@
       "passwordRequired": "Enter your password",
       "nameRequired": "Enter your full name",
       "codeInvalid": "Enter the 6-digit code",
+      "otpCodeLength": "Enter the {{length}}-digit code",
+      "otpCodeAny": "Enter the code (4 to 8 digits)",
       "passwordMismatch": "The passwords do not match"
     },
     "external": {
@@ -124,6 +127,7 @@
     "admin_email_already_registered": "This email already has an account (a client or another user), so it cannot be used here. Use another email.",
     "mobile_already_registered": "This mobile number is already registered",
     "invalid_or_expired_code": "The code is wrong or has expired",
+    "otp_attempts_exceeded": "Too many wrong attempts – request a new code.",
     "invalid_or_expired_token": "The link is invalid or has expired",
     "invalid_provider_token": "The sign-in with the provider could not be verified",
     "mfa_unavailable": "The second step is not available for this account. Contact the platform team",

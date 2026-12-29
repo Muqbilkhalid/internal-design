@@ -20,6 +20,8 @@ The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository)
 - `docs/build/p8-m6-verification.md`: p8 M6 TL verification (t26): M6 criteria vs evidence (API integration 326/326, browser 118/118, mobile Android + iOS 27.3, real Google/Apple sign-in, UAT-01..17 none open), email auto-linking review (safe, audited), code changed, open items, delete-by-hand list
 - `docs/build/p8-m5-verification.md`: p8 M5 verification: tasks t1–t6, tests 170/6/303, smoke 41/0/10, Worker on staging, cleanup trial, TL fixes (Redis key, ClamAV, uploads volume, CodePepper guard), open points (senders, S3)
 - `docs/build/p9-m1-notes.md`: p9 M1 working notes per task (t1 SMTP email, t2/t2b FCM push + banner keys, t3 S3 storage, t4 storage copy, t5 guard, t8 app push texts: settings, live checks, test counts)
+- `docs/build/p9-m2-verification.md`: p9 M2 verification (Msegat SMS OTP sender): scope, settings names, progress per task with test counts, open points
+- `docs/build/p11-m1-verification.md`: p11 M1 verification (SMS settings in the DB + code lock rules, CR-2/CR-3): scope, task list t1–t6, progress per task, open points
 - `docs/build/p9-m1-verification.md`: p9 M1 verification: acceptance vs evidence, test counts, pending Mac/client items, TL review (R-1..R-5), decisions D-1..D-5, provider settings the client must supply
 - `docs/build/p8-m5/t1-backend.md`: p8 M5 t1 backend go-live settings: per-user rate limits (SEC-03), forwarded headers (SEC-04), DB pool cap + start-up guard (PERF-02), tests, smoke 41/0/10
 - `docs/build/p8-m5/t2-containers.md`: p8 M5 t2 Worker Dockerfile, compose (api, worker, web), nginx security headers (SEC-10), `deploy-worker.ps1`, Worker log evidence on staging, images unbuilt, smoke 41/0/10
@@ -248,4 +250,6 @@ The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository)
 - [plan/minutes/2026-12-21.md](plan/minutes/2026-12-21.md): Minutes — 2026-12-21 — B1 done, onboarding design approved (variant A), B2 proposed
 - [plan/minutes/2026-12-22.md](plan/minutes/2026-12-22.md): Minutes — 2026-12-22 — B2 M4–M6 delivered, PM recommendations applied
 - [plan/change-requests/CR-1.md](plan/change-requests/CR-1.md): CR-1 — real email/SMS/push providers + S3 storage before go-live (pending client)
+- [plan/change-requests/CR-2.md](plan/change-requests/CR-2.md): CR-2 — admin SMS settings page (provider, sender, template, code length) → phase p11
+- [plan/change-requests/CR-3.md](plan/change-requests/CR-3.md): CR-3 — 3 tries per email/SMS code, account locked after 3 failed codes, admin reactivates (questions to client)
 - [plan/minutes/2026-12-23.md](plan/minutes/2026-12-23.md): Minutes — 2026-12-23 — B4 M7 delivered, B5 approved, client's answers on k6, browsers, pen-test, lawyer review, cloud timing

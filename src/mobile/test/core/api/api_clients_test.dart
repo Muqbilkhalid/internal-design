@@ -129,6 +129,9 @@ void main() {
       expect(adapter.last.data, {'mobile': '+966512345678', 'language': 'AR'});
       expect(result.expiresInSeconds, 300);
       expect(result.resendAfterSeconds, 60, reason: 'int32 may arrive as a string');
+      expect(result.codeLength, isNull, reason: 'an older API sends no codeLength');
+      expect(OtpRequested.fromJson({'codeLength': '4'}).codeLength, 4);
+      expect(OtpRequested.fromJson({'codeLength': 6}).codeLength, 6);
 
       adapter.body = _tokens;
       await api.verifyOtp(mobile: '+966512345678', code: '123456');

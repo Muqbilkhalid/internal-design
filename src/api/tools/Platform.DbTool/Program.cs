@@ -365,7 +365,7 @@ static async Task<int> VerifyAsync()
         Console.WriteLine("confirmed retention policies  : " + policies);
         Console.WriteLine("show_trgm(normalize_search('مجلس رجال')) <> '{}' : " + trgm);
         Console.WriteLine("objects not owned by dsr_owner: " + notOwned);
-        failures += tables == 54 ? 0 : 1;   // 49 from InitialSchema + idempotency_keys (B2 M1) + freelancer_rating_summary (B4 M2) + service_status_counts, client_wait_services, freelancer_workload (B4 M3)
+        failures += tables == 55 ? 0 : 1;   // + platform_settings (p11 M1); 49 from InitialSchema + idempotency_keys (B2 M1) + freelancer_rating_summary (B4 M2) + service_status_counts, client_wait_services, freelancer_workload (B4 M3)
         failures += services == 16 ? 0 : 1;
         failures += trgm ? 0 : 1;
         failures += notOwned == 0 ? 0 : 1;
