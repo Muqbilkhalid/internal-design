@@ -10,9 +10,10 @@
 # Passwords come from the container environment (set from /opt/masar/.env by compose.yml) and are passed to psql as
 # variables, so they never appear in a file or in the shell's command line. Nothing here contains a secret value.
 #
-# NOT done here (milestone M3 / DBA): the final grants. `dsr_app` has only the default rights until the migrations
-# run (every migration GRANTs its own tables); M3 runs infra/db/fix-grants-p8m2.sql once after the first `migrate`
-# (production-readiness 04) and adds the read-only/backup users.
+# NOT done here: the final table grants (they need the tables). Until the ProductionGrants EF migration exists
+# (p10 m3 t6), run infra/db/fix-grants-p8m2.sql once as postgres after the first `migrate`; deploy.sh runs the
+# read-only infra/db/check-grants.sql after every migration and fails the deploy if the grants are wrong.
+# dsr_app CONNECTION LIMIT 60 (DBA R3M3-4: below max_connections=100; real use api 40 + worker 10 + migrate 5).
 set -euo pipefail
 
 : "${POSTGRES_APP_DB:?POSTGRES_APP_DB is not set}"
@@ -44,7 +45,7 @@ ALTER ROLE dsr_migrator SET lock_timeout = '5s';
 ALTER ROLE dsr_retention SET statement_timeout = '5min';
 ALTER ROLE dsr_retention SET lock_timeout = '10s';
 ALTER ROLE dsr_retention SET idle_in_transaction_session_timeout = '2min';
-ALTER ROLE dsr_app CONNECTION LIMIT 120;
+ALTER ROLE dsr_app CONNECTION LIMIT 60;
 
 CREATE DATABASE :"dbname" OWNER dsr_owner ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'und' TEMPLATE template0;
 

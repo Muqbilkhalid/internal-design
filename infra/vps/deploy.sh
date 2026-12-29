@@ -115,6 +115,17 @@ main() {
     migrated=1
     compose --profile tools run --rm -T migrate migrate \
       || die "migration failed. The running stack was NOT changed. EF applies each migration in a transaction; check the output above, restore from backup if unsure"
+
+    # m3 (R3M3-2/-4): read-only grants check; a failure stops the deploy before the new images start.
+    local grants_sql="$REPO_DIR/infra/db/check-grants.sql" bad
+    if [[ -f $grants_sql ]]; then
+      bad="$(compose exec -T postgres sh -c 'psql -X -q -At -U postgres -d "$POSTGRES_APP_DB" -v ON_ERROR_STOP=1' <"$grants_sql")" \
+        || die "grants check could not run; the running stack was NOT changed"
+      [[ -z $bad ]] || die "grants check FAILED ($bad). Run infra/db/fix-grants-p8m2.sql as postgres (runbook 06 / backup-restore §9.3), then deploy again. Running stack NOT changed"
+      info "grants check: OK"
+    else
+      warn "no $grants_sql: grants check skipped"
+    fi
   else
     info "--skip-migrate: migrations and the pre-migrate hook are skipped"
   fi

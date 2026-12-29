@@ -111,6 +111,17 @@ if [[ -x /usr/local/sbin/masar-backup ]]; then
     fi
   done
 fi
+# ---- database grants (m3 R3M3-2/-4: same read-only check as deploy.sh)
+GRANTS_SQL=${GRANTS_SQL:-/opt/masar/repo/infra/db/check-grants.sql}
+pg_cid=$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" \
+  --filter label=com.docker.compose.service=postgres 2>/dev/null | head -1)
+if [[ -f $GRANTS_SQL && -n $pg_cid ]]; then
+  if bad=$(docker exec -i "$pg_cid" sh -c 'psql -X -q -At -U postgres -d "$POSTGRES_APP_DB" -v ON_ERROR_STOP=1' <"$GRANTS_SQL" 2>/dev/null); then
+    [[ -z $bad ]] || add 1 "database grants drift: $bad (run infra/db/fix-grants-p8m2.sql)"
+  else
+    add 1 "database grants check could not run"
+  fi
+fi
 if [[ -f /run/reboot-required ]]; then
   pkgs=$(paste -sd, - </run/reboot-required.pkgs 2>/dev/null || true)
   add 1 "reboot required by updates${pkgs:+ ($pkgs)}: plan a reboot (sudo reboot), it is never automatic"

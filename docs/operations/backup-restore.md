@@ -158,9 +158,32 @@ sudo bash /opt/masar/repo/infra/vps/restore.sh pcloud:<file>.tar.gpg --compare-l
 ```
 
 `restore.sh` only restores into a scratch database named `restore_*`, checks it and drops it (`--keep` keeps it).
-A full recovery (replace the live database or set up a new server) is a manual procedure, written and timed in the
-move-to-new-server drill (m3 t5): bootstrap + harden → copy `.env`, `secrets/`, `/etc/masar/backup.key` → restore
-globals, dump and uploads → `fix-grants-p8m2.sql` → deploy the same tag.
+A full recovery (replace the live database or set up a new server) is a manual procedure, proven in the
+move-to-new-server drill (m3 t5, 2026-12-29). Step by step: `vps-runbook/04-move-server-and-next.md` §1 step 8.
+In short:
+1. Bootstrap and harden the new server.
+2. Copy `.env`, `secrets/` and `/etc/masar/backup.key`.
+3. Start only `postgres`. The init script creates the roles; **do not apply `globals.sql`**.
+4. Restore: `pg_restore --clean --if-exists`.
+5. `infra/db/check-grants.sql` must print an empty line.
+6. Unpack the uploads.
+7. Deploy the same tag.
+
+`.env`, `secrets/` and `backup.key` must be in the client's password manager too. Without the key no backup can be read.
+Keep a second copy of the key (printed, in a safe) and rotate it yearly, keeping the old key for old backups (R3M3-12).
+
+**Restores bring back erased personal data** (DBA R3M3-3): see runbook 04 §1 step 8.8. The privacy policy draft
+should say that backups are kept up to 30 days (passed to the lawyer list by the PM).
+
+Grants: `deploy.sh` runs the read-only `infra/db/check-grants.sql` after the migrations and stops the deploy if it
+finds a problem. The checks are:
+- PUBLIC has rights on schema `public` or on the database
+- `dsr_app` can DELETE `app.cities`
+- the default privileges give `dsr_app` more than SELECT
+- the `dsr_app` connection limit is not between 1 and 60
+
+`masar-healthcheck` runs the same check every 5 minutes as a WARN. The repair script is `infra/db/fix-grants-p8m2.sql`;
+it becomes an EF migration in m3 t6.
 
 ### 9.4 Drill results
 
@@ -168,6 +191,15 @@ globals, dump and uploads → `fix-grants-p8m2.sql` → deploy the same tag.
 |---|---|---|---|---|---|---|---|
 | 2026-12-29 | local, full (`m3-drill`) | 284 KB | 0.2 s | 0.7 s | 0.4 s | 1.6 s | identical to live (55 tables, 116 rows, 15 migrations, grants) |
 | 2026-12-29 | local, pre-migrate (db only) | 272 KB | 0.1 s | 0.7 s | 0.4 s | 1.5 s | identical to live |
-| _pending_ | **pCloud** (m3 done-when) | | | | | | waits for the client's pCloud connection |
+| 2026-12-29 | **pCloud**, `first-offsite` (m3 done-when), download 3.0 s | 284 KB | 0.1 s | 0.8 s | 0.4 s | 4.6 s | **identical to live** (+ schema ACL / default-privilege hash) |
+| 2026-12-29 | **pCloud**, `m3-probe` (1 upload probe file), download 2.9 s | 344 KB | 0.1 s | 0.7 s | 0.3 s | 4.4 s | identical to live; probe file sha256 matches the original |
+| 2026-12-29 | **pCloud → fresh postgres** (move drill, new volume, init from repo) | 344 KB | 3.4 s incl. download | 0.7 s | 1.2 s | 8.1 s | data, table grants, DB ACL, roles identical; `check-grants` empty; `dsr_app` can log in and read, DELETE on cities denied; uploads 1/1 + sha256 match |
 
-Backup run times (2026-12-29): full 1.4 s (dump 0.3 s, uploads 0 files, encrypt 0.8 s); pre-migrate 0.8 s.
+Backup run times (2026-12-29): full 1.4 s (dump 0.3 s, uploads 0 files, encrypt 0.8 s); pre-migrate 0.8 s; full with
+pCloud upload 5.7 s (upload 4.9 s, 348 KB). First upload checked: size and SHA-1 on pCloud equal the local file.
+These are prelaunch sizes. Re-measure at about 1 GB or 100k rows (R3M3-8).
+
+Planned, not built (m3 t7, DBA R3M3-6/-7):
+- a monthly backup kept 12 months in `masar-backups/monthly/`; waits for the client's yes/no and pCloud space
+- a free-space check before each backup (≥ 3 × the last bundle)
+- uploads split out of the nightly bundle: a weekly full copy plus a sync of the immutable files

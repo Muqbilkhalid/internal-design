@@ -40,7 +40,7 @@ say() { printf '%s [restore] %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
 el() { awk -v a="$1" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}'; }
 
 WORK=$(mktemp -d /var/tmp/masar-restore-XXXXXX)
-cleanup() { ((KEEP)) || rm -rf "$WORK"; }
+cleanup() { ((KEEP)) || { rm -rf "$WORK"; q postgres "drop database if exists \"$DBN\" with (force)" >/dev/null 2>&1 || true; }; }
 trap cleanup EXIT
 T0=$(date +%s.%N)
 
@@ -71,7 +71,9 @@ CHECK_SQL="select (select count(*) from pg_tables where schemaname='app')
  ||' rows_md5='||(select md5(string_agg(tablename||'='||(xpath('/row/c/text()', query_to_xml(format('select count(*) c from %I.%I', schemaname, tablename), false, true, '')))[1]::text, ',' order by tablename)) from pg_tables where schemaname='app')
  ||' rows='||(select sum((xpath('/row/c/text()', query_to_xml(format('select count(*) c from %I.%I', schemaname, tablename), false, true, '')))[1]::text::bigint) from pg_tables where schemaname='app')
  ||' migrations='||(select count(*)||'/'||max(migration_id) from app.__ef_migrations_history)
- ||' grants_md5='||(select md5(string_agg(c.relname||coalesce(c.relacl::text,'')||pg_get_userbyid(c.relowner), ',' order by c.relname)) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='app' and c.relkind in ('r','S','v','m'))"
+ ||' grants_md5='||(select md5(string_agg(c.relname||coalesce(c.relacl::text,'')||pg_get_userbyid(c.relowner), ',' order by c.relname)) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='app' and c.relkind in ('r','S','v','m'))
+ ||' acl_md5='||(select md5(coalesce((select string_agg(nspname||coalesce(nspacl::text,''), ',' order by nspname) from pg_namespace where nspname in ('app','hangfire','public')),'')
+                          ||coalesce((select string_agg(x, ',' order by x) from (select pg_get_userbyid(defaclrole)::text||' '||defaclnamespace::regnamespace::text||' '||defaclobjtype::text||' '||coalesce(defaclacl::text,'') x from pg_default_acl) d),'')))"
 t=$(date +%s.%N)
 R=$(q "$DBN" "$CHECK_SQL")
 say "restored: tables=$R"
