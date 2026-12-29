@@ -5,6 +5,9 @@ Owner: DBA (local now) / DevOps (cloud). Written by the Tech Lead in p8 M2 (2026
 (details in `docs/operations/environments.md` §5). No passwords are in this document. The scripts read them from
 user-secrets and `pgpass.conf`, and the cloud scripts read them from the secret store.
 
+> **Production is the netcup VPS (p10 R1, 2026-12-28).** The VPS backup (encrypted, nightly, off-server to pCloud)
+> is in **§9**. Sections 1–7 describe local staging and the earlier cloud proposal; §7 is superseded by §9.
+
 ## 1. Targets
 
 | | Local staging (now) | Production (cloud, proposal) |
@@ -120,3 +123,51 @@ The policy is in `environments.md` §7, and the DBA and the client confirm it on
   - put dumps in the repo or in `docs/`
   - write passwords into scripts or docs
   - run drills against production without the client's approval
+
+## 9. Production VPS (netcup, p10 R1 m3)
+
+Scripts in `infra/vps/`; evidence in `docs/testing/runs/2026-12-29-r1-m3-backups.md`.
+
+### 9.1 What runs
+
+| Item | Setting |
+|---|---|
+| Nightly backup | `masar-backup.timer`, **00:30 UTC** (03:30 Riyadh), catches up after downtime |
+| Before every migration | `deploy.sh` → `/opt/masar/hooks/pre-migrate` → database dump, local only. If it fails, deploy stops before migrating |
+| Contents of one backup | `db.dump` (`pg_dump -Fc -Z 6`, taken first), `globals.sql` (roles, no passwords), `uploads.tar` (uploads volume, taken after the dump), `manifest.txt` (release, migrations, file count, sha256) |
+| Encryption | gpg symmetric AES-256 on the server, passphrase `/etc/masar/backup.key` (root 600, generated on the server). **The client keeps a copy in his password manager**: without it no backup can be restored |
+| Local copies | `/opt/masar/backups/masar-<UTC stamp>-<reason>.tar.gpg`, kept 14 days, never fewer than the newest 3 |
+| Off-server | rclone to the client's dedicated pCloud account (US), folder `masar-backups`, files older than 30 days deleted; pCloud Rewind stays on. Connected by the client (runbook part 06); until then the backup stays local and logs a WARN |
+| Alerts | failure → `masar-alert` (crit) in the journal + `alerts.log`; `masar-healthcheck` WARNs when the last local or off-server backup is older than 26 h |
+| Logs | `/var/log/masar/backup.log`; status: `sudo masar-backup --status` |
+
+### 9.2 Targets (VPS)
+
+| | Value |
+|---|---|
+| RPO | up to 24 h (nightly) + a dump before every migration. PITR/WAL archiving is not set up (one VPS; revisit when data grows) |
+| RTO | local restore ~2 s of database work today (§9.4). A new server: ~1 h (bootstrap + harden + restore + DNS), to be measured in the move drill |
+
+### 9.3 Commands
+
+```bash
+sudo masar-backup                                   # full backup now (also uploads to pCloud if connected)
+sudo masar-backup --status
+sudo bash /opt/masar/repo/infra/vps/restore.sh /opt/masar/backups/<file>.tar.gpg --compare-live   # drill
+sudo bash /opt/masar/repo/infra/vps/restore.sh pcloud:<file>.tar.gpg --compare-live               # drill from pCloud
+```
+
+`restore.sh` only restores into a scratch database named `restore_*`, checks it and drops it (`--keep` keeps it).
+A full recovery (replace the live database or set up a new server) is a manual procedure, written and timed in the
+move-to-new-server drill (m3 t5): bootstrap + harden → copy `.env`, `secrets/`, `/etc/masar/backup.key` → restore
+globals, dump and uploads → `fix-grants-p8m2.sql` → deploy the same tag.
+
+### 9.4 Drill results
+
+| Date | Source | Size | Decrypt | pg_restore | Checks | Total | Result |
+|---|---|---|---|---|---|---|---|
+| 2026-12-29 | local, full (`m3-drill`) | 284 KB | 0.2 s | 0.7 s | 0.4 s | 1.6 s | identical to live (55 tables, 116 rows, 15 migrations, grants) |
+| 2026-12-29 | local, pre-migrate (db only) | 272 KB | 0.1 s | 0.7 s | 0.4 s | 1.5 s | identical to live |
+| _pending_ | **pCloud** (m3 done-when) | | | | | | waits for the client's pCloud connection |
+
+Backup run times (2026-12-29): full 1.4 s (dump 0.3 s, uploads 0 files, encrypt 0.8 s); pre-migrate 0.8 s.

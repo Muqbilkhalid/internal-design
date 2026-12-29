@@ -100,6 +100,17 @@ failed_units=$(systemctl list-units --state=failed --plain --no-legend 2>/dev/nu
 [[ -n $failed_units ]] && add 1 "failed systemd units: $failed_units"
 systemctl is-active --quiet fail2ban || add 1 "fail2ban is not running"
 nft list table inet masar_host >/dev/null 2>&1 || add 2 "host firewall table inet masar_host is missing"
+# ---- backups (m3: masar-backup writes these stamps)
+if [[ -x /usr/local/sbin/masar-backup ]]; then
+  for kind in last-ok last-offsite; do
+    f=/var/lib/masar-backup/$kind
+    if [[ ! -f $f ]]; then
+      add 1 "backup: no $kind yet$([[ $kind == last-offsite ]] && echo ' (pCloud not connected?)')"
+    elif (( $(date +%s) - $(stat -c %Y "$f") > ${BACKUP_MAX_AGE_HOURS:-26} * 3600 )); then
+      add 1 "backup: $kind older than ${BACKUP_MAX_AGE_HOURS:-26} h ($(cat "$f"))"
+    fi
+  done
+fi
 if [[ -f /run/reboot-required ]]; then
   pkgs=$(paste -sd, - </run/reboot-required.pkgs 2>/dev/null || true)
   add 1 "reboot required by updates${pkgs:+ ($pkgs)}: plan a reboot (sudo reboot), it is never automatic"
