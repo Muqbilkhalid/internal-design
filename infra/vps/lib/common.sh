@@ -176,8 +176,13 @@ validate_env() {
     [[ ";$hosts;" == *";$domain;"* ]] || _fail "ALLOWED_HOSTS must contain DOMAIN (otherwise every request is rejected)"
     [[ $bind != 127.0.0.1 ]] || warn "DOMAIN is set but PUBLIC_BIND_IP=127.0.0.1: the site is not reachable from outside (domain mode wants 0.0.0.0, ports 80/443)"
     [[ "$(env_get PUBLIC_URL)" == "https://$domain"* ]] || warn "PUBLIC_URL does not start with https://$domain (links in emails would be wrong)"
-    # p10 m4 B0-2: Caddy builds www.<DOMAIN> from it, so a domain that already starts with www. would give www.www.
-    [[ $domain != www.* ]] || _fail "DOMAIN must be the bare domain (e.g. masar-tech.io); www.<DOMAIN> is added and redirected by Caddy"
+  fi
+  # p10 m4 t7b: www.<DOMAIN> -> https://<DOMAIN> only on request (WWW_REDIRECT=on); default off (app on a subdomain).
+  v="$(env_get WWW_REDIRECT)"
+  [[ -z $v || $v == off || $v == on ]] || _fail "WWW_REDIRECT must be empty, off or on"
+  if [[ $v == on ]]; then
+    [[ -n $domain ]] || _fail "WWW_REDIRECT=on needs a DOMAIN"
+    [[ $domain != www.* ]] || _fail "WWW_REDIRECT=on with DOMAIN=$domain would give www.www.: use the bare domain"
   fi
   # p10 m4 B0-1: HSTS max-age (seconds) used by Caddy. Empty = compose default 86400 (1 day, preview).
   v="$(env_get HSTS_MAX_AGE)"

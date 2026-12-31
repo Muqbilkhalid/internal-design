@@ -7,7 +7,7 @@ Runbook: `docs/operations/vps-runbook.md`; step A run log: `docs/testing/runs/20
 | File | What |
 |---|---|
 | `compose.yml` | caddy, web (nginx), api, worker, postgres 17, redis, clamav, `migrate` (profile `tools`) |
-| `Caddyfile` | one file, mode by `DOMAIN`: empty = HTTP on 127.0.0.1 only; set = automatic TLS, HSTS from `HSTS_MAX_AGE` (Caddy only, one header) and `www.<DOMAIN>` → 301 to `https://<DOMAIN>` with its own certificate; preview gate by `ACCESS_GATE` |
+| `Caddyfile` | one file, mode by `DOMAIN`: empty = HTTP on 127.0.0.1 only; set = automatic TLS, HSTS from `HSTS_MAX_AGE` (Caddy only, one header); `www.<DOMAIN>` → 301 to `https://<DOMAIN>` only with `WWW_REDIRECT=on` (default off; Masar runs on `design-app.masar-tech.io`); preview gate by `ACCESS_GATE` |
 | `.env.example` | every setting name, grouped, with how to generate each value (names only) |
 | `postgres/init/10-roles-and-database.sh` | first start only: roles `dsr_owner/migrator/app/retention`, database, schemas, `pg_trgm` |
 

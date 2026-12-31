@@ -2,7 +2,9 @@
 
 Written 2026-12-31 by the Tech Lead. Status 2026-12-31 11:55 UTC: **B0–B6 done.** `https://masar-tech.io` is live
 behind the gate (prelaunch, tag `9d8ac0e`, 7/7, Let's Encrypt for apex + www, HSTS 1 day, 80/443 open), all 12 checks
-pass (run log `docs/testing/runs/2026-12-31-r1-m4a.md`, "Step B"). Next = **B7** client + tester (§5.5) → "site OK".
+pass (run log `docs/testing/runs/2026-12-31-r1-m4a.md`, "Step B"). **Client decision 2026-12-31: the app moves to
+`design-app.masar-tech.io`** (apex kept free) → §7a: client pushes 5 files + adds A `design-app` ("DNS changed") → TL
+switch + checks → client deletes A `@` + CNAME `www` → B7 on the new name.
 Client pushes `infra/vps/harden.sh` (finding T7-1, health-check URLs). Before step B: tag `4ab9c38`, SSH tunnel only.
 
 What step B gives: `https://masar-tech.io` reachable from the internet with a Let's Encrypt certificate, but **only
@@ -231,6 +233,68 @@ The step-B records do not block it, but they must change **before** anyone sends
 Options for the client (PM advises, client decides): a full mailbox (Google Workspace, Microsoft 365, Zoho Mail) or,
 for receive-only forwarding to an existing inbox, Cloudflare Email Routing (which writes its own MX + SPF; then step 2
 merges our values into its SPF record).
+
+## 7a. Move to design-app (client decision 2026-12-31)
+
+The app must run on **`design-app.masar-tech.io`**; the apex `masar-tech.io` stays free (likely a future website).
+Live until the switch: `https://masar-tech.io` + `www` (tag `9d8ac0e`, gate on).
+
+**Code (t7b, done in the repo, validated on the VPS in `/tmp/t7b`, deleted):** the www redirect is now **opt-in**:
+`WWW_REDIRECT=on` in `.env` (default off) → compose `WWW_MODE`; before, every DOMAIN got a `www.` site. `deploy.sh`
+(`lib/common.sh`) no longer refuses every `www.` domain; it refuses `WWW_REDIRECT` other than empty/off/on, `on` without
+a DOMAIN and `on` with a `www.` DOMAIN. Everything else already works with any host name: health check (reads DOMAIN),
+gate cookie (host-only, no `Domain=`), web + API on one origin (no CORS list in the stack), `PUBLIC_URL` / `ALLOWED_HOSTS`
+from `.env`. Validation: `caddy validate` 10/10 (no domain / subdomain / bare × www off/on × gate off/basic; subdomain
+with www off = one host only), `docker compose config` (live `.env` → `WWW_MODE: off`; with `WWW_REDIRECT=on` → `on`),
+`validate_env` 5 cases as expected, `bash -n` + shellcheck clean.
+Files for the client to push: `infra/vps/compose.yml`, `infra/vps/lib/common.sh`, `infra/vps/Caddyfile` (comment),
+`infra/vps/.env.example`, `infra/vps/README.md` (no chmod).
+Note: once pushed, any deploy with `DOMAIN=masar-tech.io` would drop the www site (WWW_REDIRECT is not set) → push and
+switch together (steps below).
+
+### Client: Cloudflare (DNS → Records), in two rounds
+
+**Round 1 (before the switch, nothing breaks):**
+
+| Action | Type | Name | Content | Proxy | TTL |
+|---|---|---|---|---|---|
+| **Add** | A | `design-app` | `152.53.179.190` | **DNS only (grey)** | Auto |
+
+No AAAA. Then push the 5 files and tell us **"DNS changed"**.
+
+**Round 2 (after we say "switched", same day):**
+
+| Action | Type | Name | Why |
+|---|---|---|---|
+| **Delete** | A | `@` (masar-tech.io) | after the switch the server has no site for the apex: visitors would get a certificate error |
+| **Delete** | CNAME | `www` | same |
+
+Keep unchanged: **CAA** `@` (applies to all subdomains; Let's Encrypt allowed), **TXT `@` `v=spf1 -all`** and **TXT
+`_dmarc`** (`sp=reject` also protects `design-app.masar-tech.io` from being faked as a mail sender; nothing sends mail
+from it). Nothing else changes in Cloudflare (§3 still applies). When a website comes on the apex later, its records are
+added then; if that site sends HSTS with `includeSubDomains` it also covers design-app (fine, it is https only).
+Outside Cloudflare (step C, not now): if Google/Apple web sign-in is configured for the VPS, the authorized JavaScript
+origin / return URL must be `https://design-app.masar-tech.io` (never the apex).
+
+### TL: switch (after "DNS changed"), as `deploy`
+
+1. `git pull --ff-only`; `dig +short design-app.masar-tech.io @1.1.1.1` and on the VPS = `152.53.179.190`, no AAAA.
+2. `.env` (sudo sed, one key each, copy to `/opt/masar/.env.pre-t7b`): `DOMAIN=design-app.masar-tech.io`,
+   `PUBLIC_URL=https://design-app.masar-tech.io`, `ALLOWED_HOSTS=design-app.masar-tech.io`; no `WWW_REDIRECT`; rest as is
+   (gate basic, prelaunch, HSTS 86400, ports 80/443).
+3. `sudo bash infra/vps/deploy.sh` (full; ~1 min) → 7/7, Caddy log "certificate obtained successfully" for
+   `design-app.masar-tech.io` only. The preview is down only between the deploy and the certificate (seconds).
+4. Re-run the 12 checks of §5.4 on `design-app.masar-tech.io`; row 5 becomes "`www.design-app` has no DNS/no site" and
+   the apex answers nothing with a valid certificate for it; `masar-healthcheck` OK over https (it reads DOMAIN).
+5. Tell the client **"switched"** → round 2. After the A `@` is gone: `dig masar-tech.io A` empty.
+6. Old certificates for `masar-tech.io` / `www` stay in the `caddy-data` volume (not served, not renewed, expire
+   2027-03-31): harmless, left alone. Then delete `/opt/masar/.env.pre-stepb` and `/opt/masar/.env.pre-t7b` after the
+   client's "site OK".
+7. Client + tester try `https://design-app.masar-tech.io` (§5.5, same gate login; the gate cookie for the old name does
+   not carry over, they log in once more).
+
+Going back: `.env` keys back from `/opt/masar/.env.pre-t7b` + `deploy.sh --no-build --skip-migrate` (only while the
+apex DNS records still exist), else §5.6 (tunnel only).
 
 ## 8. After step B
 

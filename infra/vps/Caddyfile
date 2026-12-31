@@ -24,8 +24,8 @@
 # HSTS (p10 m4 B0-1): set HERE only, from HSTS_MAX_AGE (seconds; compose default 86400 = 1 day for the preview, 31536000
 #   at the launch), on https responses only (never in the HTTP-only prelaunch mode). The '>' (deferred set) REPLACES any
 #   HSTS header from upstream (the API's UseHsts), so exactly one header is sent. nginx no longer sends HSTS.
-# WWW (B0-2): WWW_MODE=on (compose sets it when DOMAIN is not empty) adds the site www.<DOMAIN> with its own certificate
-#   that answers 301 -> https://<DOMAIN>{uri}. WWW_MODE empty/off (prelaunch, no domain) = no www site.
+# WWW (B0-2, t7b): WWW_MODE=on (compose: from WWW_REDIRECT=on in .env, default off) adds the site www.<DOMAIN> with its
+#   own certificate that answers 301 -> https://<DOMAIN>{uri}. Default off = no www site (app on a subdomain).
 # Caddy sets X-Forwarded-For/-Proto itself and replaces any value sent by the client (no trusted_proxies configured).
 {
 	admin off
