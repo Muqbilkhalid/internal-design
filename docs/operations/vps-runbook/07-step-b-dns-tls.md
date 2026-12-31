@@ -1,7 +1,9 @@
 # 07 – Step B: DNS, TLS and the preview gate for masar-tech.io (p10 m4 t7)
 
-Written 2026-12-31 by the Tech Lead. Status: **ready for the client** (§2). Nothing in this step has been changed on
-the VPS or in Cloudflare yet. Live before step B: tag `4ab9c38`, prelaunch mode, SSH tunnel only, ports 80/443 closed.
+Written 2026-12-31 by the Tech Lead. Status 2026-12-31 11:55 UTC: **B0–B6 done.** `https://masar-tech.io` is live
+behind the gate (prelaunch, tag `9d8ac0e`, 7/7, Let's Encrypt for apex + www, HSTS 1 day, 80/443 open), all 12 checks
+pass (run log `docs/testing/runs/2026-12-31-r1-m4a.md`, "Step B"). Next = **B7** client + tester (§5.5) → "site OK".
+Client pushes `infra/vps/harden.sh` (finding T7-1, health-check URLs). Before step B: tag `4ab9c38`, SSH tunnel only.
 
 What step B gives: `https://masar-tech.io` reachable from the internet with a Let's Encrypt certificate, but **only
 behind the preview gate** (browser login + `noindex`). The app stays in `APP_MODE=prelaunch` (email codes still go
@@ -15,9 +17,9 @@ Rules: no passwords, tokens or `.env` values in chat, docs or git. The client ty
 
 | # | Who | What | Done when |
 |---|---|---|---|
-| B0 | TL (repo only) – **done 2026-12-31** | Small code changes this step needs (§6). The client pushes them | pushed, VPS `git pull` |
-| B1 | **Client** | Adds the DNS records in Cloudflare (§2) and leaves the other settings alone (§3) | client says **"DNS added"** (§4) |
-| B2 | TL | Checks propagation (§5.1) | all records answer from 1.1.1.1 and 8.8.8.8 |
+| B0 | TL (repo only) – **done 2026-12-31** | Small code changes this step needs (§6). The client pushes them | **done**: pushed, VPS repo at `9d8ac0e` (live tag still `4ab9c38`) |
+| B1 | **Client** | Adds the DNS records in Cloudflare (§2) and leaves the other settings alone (§3) | **done 2026-12-31**: "DNS added", evidence `07-step2.png` (5 records, A + CNAME DNS only) |
+| B2 | TL | Checks propagation (§5.1) | **done 2026-12-31** (§5.1 result) |
 | B3 | **Client** (as `khalid`) | Runs `gate-password.sh` (hidden input) and sets `ACCESS_GATE=basic` (§5.2) | client says **"gate set"** |
 | B4 | Client | Gives the gate user + password **privately** to the tester (never in the team chat) | – |
 | B5 | TL (as `deploy`) | Domain values in `.env`, `harden.sh --open-web`, deploy, certificate, HSTS 1 day, health check over https (§5.3) | 7/7 healthy, certificate issued |
@@ -103,18 +105,39 @@ Expect A = `152.53.179.190` (also for `www` through the CNAME), CAA `0 issue "le
 **AAAA empty, MX empty**. Records usually appear within minutes. If not after 1 hour: check the record names in
 Cloudflare (Name `@`, not `masar-tech.io.masar-tech.io`). Run the same `dig` on the VPS (it uses its own resolver).
 
+**Result 2026-12-31 (TL, `dig` on the VPS against 1.1.1.1, 8.8.8.8 and the VPS's own resolver; DNS tools on the
+Windows server need approval, so not run there):** A `masar-tech.io` = `152.53.179.190` (all three); `www` = CNAME
+`masar-tech.io.` → `152.53.179.190`; TXT `v=spf1 -all`; `_dmarc` = `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`;
+AAAA and MX empty. **CAA** answers `0 issue "letsencrypt.org"` **plus** `issue`/`issuewild` for comodoca.com,
+digicert.com, pki.goog and ssl.com, and `issuewild "letsencrypt.org"`. Those extra entries are added by Cloudflare
+itself because its Universal SSL is on for the zone; that is what the warning icon next to the CAA record in the
+dashboard means. **It does not matter for us:** Let's Encrypt is allowed, so Caddy can get its certificate; the
+proxy being off doesn't change it. The only effect is that the CAA list is wider than "Let's Encrypt only"
+(acceptable). Leave it as it is (switching Universal SSL off would remove the extras, but would break HTTPS if the
+proxy is ever turned on).
+
 ### 5.2 B3 – Client: gate password and `ACCESS_GATE=basic` (as `khalid`)
 
+Log in as `khalid` (`ssh khalid@152.53.179.190`), then copy-paste:
+
 ```bash
-sudo bash /opt/masar/repo/infra/vps/gate-password.sh --user <gate user name, e.g. masar-preview>
-#   types the password twice (hidden); writes GATE_USER, GATE_PASSWORD_HASH (bcrypt, base64), GATE_TOKEN into /opt/masar/.env
 sudo sed -i 's/^ACCESS_GATE=.*/ACCESS_GATE=basic/' /opt/masar/.env
-sudo grep -c '^ACCESS_GATE=basic$' /opt/masar/.env      # must print 1
+sudo grep -c '^ACCESS_GATE=basic$' /opt/masar/.env
+sudo bash /opt/masar/repo/infra/vps/gate-password.sh --user masar-preview --apply
 ```
 
-Do **not** run `--apply`: the TL's deploy in B5 applies it together with the domain. Use a long password (≥ 16
-characters, e.g. from a password manager), keep it in your password manager and give it privately to the tester.
-Changing it later = run the script again with `--apply` (this also signs out everyone holding the 7-day gate cookie).
+- Line 2 must print `1`.
+- Line 3 asks for the password twice; nothing is shown while you type. It writes `GATE_USER`, the bcrypt hash and
+  the gate token into `/opt/masar/.env`, checks the `.env`, and with `--apply` recreates **only** the Caddy
+  container (a few seconds; the app is not restarted, no migration). From then on the gate is on, also on the SSH
+  tunnel (`http://localhost:8080` asks for this login). The domain is switched on later by the TL (B5).
+- Use a long password (≥ 16 characters, from a password manager). Give it to the tester privately; never in the team
+  chat. Then tell us **"gate set"**.
+- If line 3 stops with an error, nothing is applied: send us the error text (it contains no secret).
+- Changing it later = run line 3 again (this also signs out everyone holding the 7-day gate cookie).
+
+Note: `--apply` loads the pulled B0 Caddyfile/compose (validated in §6) with the current images; the TL then checks
+through the tunnel: 401 without the login, 200 with the gate header, `/healthz` from the server still 200.
 
 ### 5.3 B5 – TL: switch on the domain (as `deploy`, after "DNS added" + "gate set" + B0 pulled)
 
@@ -148,7 +171,7 @@ Changing it later = run the script again with `--apply` (this also signs out eve
 | 8 | TLS versions: `openssl s_client -tls1_1 …` fails, `-tls1_2` and `-tls1_3` work | as stated |
 | 9 | Open ports from outside (`Test-NetConnection masar-tech.io -Port N`): 22, 80, 443 open; 5432, 6379, 8080, 8443 closed | as stated |
 | 10 | Wrong gate password (basic auth with a wrong one) → 401; 10 wrong tries don't block SSH (fail2ban jails only sshd) | as stated |
-| 11 | **T5-8 client IP**: after the tester (or the client) signs in once (B7), the newest sign-in row in `audit_log` / the API log shows the caller's **public** IP, not `172.29.42.x`, `10.x` or `127.0.0.1`. The client confirms it is their address (only "yes/no" in chat) | public IP recorded |
+| 11 | **T5-8 client IP**: the API keeps no IP in audit rows; proof = 65 × `POST /api/v1/auth/refresh` (no body, gate header) from a public address with a spoofed `X-Forwarded-For` → API log `Rate limit hit … from <real address>` (not the spoofed one, not `172.29.42.x`/`127.0.0.1`). Done 2026-12-31 | real IP logged |
 | 12 | `status.sh`: 7/7 healthy, same dp-keys key id, `deploy-history` has the step-B deploy; `masar-healthcheck` OK | as stated |
 
 ### 5.5 B7 – Client and tester try the site

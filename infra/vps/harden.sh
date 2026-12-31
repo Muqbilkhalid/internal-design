@@ -346,13 +346,21 @@ UPLOADS_WARN_GB=40
 MEM_WARN_PCT=10
 SWAP_WARN_PCT=50
 EXPECTED_CONTAINERS=7
-HEALTH_URL=http://127.0.0.1:8080/healthz
-APP_URL=http://127.0.0.1:8080/health/ready
+# HEALTH_URL / APP_URL: leave unset. The script uses http://127.0.0.1:8080/... without a DOMAIN and
+# https://<DOMAIN>/... (curl --resolve to 127.0.0.1) with one. Setting them here overrides that.
 REMIND_HOURS=6
 # Email later: point this at an executable script that sends stdin as the body and $1 as the subject,
 # e.g. /etc/masar/alert-email.sh (see docs/operations/vps-runbook/05-host-hardening.md section 6).
 ALERT_HOOK=""
 EOF
+  fi
+  # p10 m4 t7: files created before B0-3 pinned the tunnel URLs, which hid the https://DOMAIN check. Comment out
+  # exactly those default lines (custom URLs are kept).
+  local pinned='^(HEALTH_URL=http://127\.0\.0\.1:8080/healthz|APP_URL=http://127\.0\.0\.1:8080/health/ready)$'
+  if [[ -f /etc/masar/healthcheck.conf ]] && grep -qE "$pinned" /etc/masar/healthcheck.conf; then
+    sed -i -E "s#$pinned#\# \1   (old default, unset since p10 m4 t7)#" /etc/masar/healthcheck.conf
+    info "healthcheck.conf: old fixed health URLs commented out (the script picks the URL from DOMAIN)"
+    CHANGES=$((CHANGES + 1))
   fi
   put_file /etc/systemd/system/masar-healthcheck.service 644 <<'EOF' && reload=1
 # Managed by infra/vps/harden.sh (p10 R1 m2).
