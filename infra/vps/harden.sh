@@ -7,7 +7,8 @@
 #   --admin-user  users allowed to log in over SSH (default: khalid deploy). Each must have a valid key in
 #                 ~/.ssh/authorized_keys and be in the sudo group, otherwise the SSH step is refused (no lock-out).
 #   --open-web    open 80/tcp, 443/tcp and 443/udp (only when DOMAIN is set and APP_MODE=production; m4)
-#   --ignore-ip   address fail2ban never bans (the team's own egress IP); repeatable
+#   --ignore-ip   address fail2ban never bans (the team's own egress IP); repeatable. Saved to
+#                 /etc/masar/fail2ban-ignore.list; a run without --ignore-ip reuses that list (T3-1)
 #   --swap-gb     swap file size (default 4)
 #   --skip-ssh    leave sshd untouched
 #
@@ -172,8 +173,21 @@ EOF
 harden_firewall
 
 # ------------------------------------------------------------------------------------------------ 4. fail2ban
+IGNORE_FILE=/etc/masar/fail2ban-ignore.list   # T3-1: the team IPs survive a plain re-run without --ignore-ip
 harden_fail2ban() {
-  local ignore="127.0.0.1/8 ::1 ${IGNORE_IPS[*]}"
+  local ip ignore
+  if [[ ${#IGNORE_IPS[@]} -gt 0 ]]; then
+    for ip in "${IGNORE_IPS[@]}"; do
+      [[ $ip =~ ^[0-9A-Fa-f.:/]+$ ]] || die "--ignore-ip: not an IP or CIDR: $ip"
+    done
+    printf '%s\n' "${IGNORE_IPS[@]}" | put_file "$IGNORE_FILE" 644 || true
+  elif [[ -s $IGNORE_FILE ]]; then
+    mapfile -t IGNORE_IPS < <(grep -Ev '^[[:space:]]*(#|$)' "$IGNORE_FILE" | tr -d '[:space:]')
+    info "fail2ban: ignore list from $IGNORE_FILE (${#IGNORE_IPS[@]} entries)"
+  else
+    warn "fail2ban: no --ignore-ip and no $IGNORE_FILE: the team IP is not protected from bans"
+  fi
+  ignore="127.0.0.1/8 ::1 ${IGNORE_IPS[*]}"
   if put_file /etc/fail2ban/jail.d/00-masar.local 644 <<EOF; then
 # Managed by infra/vps/harden.sh (p10 R1 m2).
 [DEFAULT]

@@ -1,7 +1,8 @@
 # infra/vps: the production stack (one Linux VPS)
 
-Status: written in p10 R1 M1 t1, **never built or started** (no Docker on the dev server). t2 adds `deploy.sh`,
-the bootstrap script and the runbook; t3/t4 build and start it on a Docker host.
+Status (2026-12-31): running on the VPS in prelaunch mode since p10 R1 m1; m2 `harden.sh`, m3 backups/restore and
+m4 step A (DP keys, `ProductionGrants`, free-space checks, preview gate, auto-rollback drill) are verified there.
+Runbook: `docs/operations/vps-runbook.md`; step A run log: `docs/testing/runs/2026-12-31-r1-m4a.md`.
 
 | File | What |
 |---|---|
@@ -40,6 +41,9 @@ override the path with `MASAR_ENV`). Releases: `/opt/masar/releases/{current,pre
 | `lib/common.sh` | shared helpers (sourced): logging, safe `.env` parser (never `source`), validation, compose wrapper, health wait, release records |
 | `bootstrap.sh [--repo <url> --ref <ref>] [--force]` | as root, once per server (re-runnable): Docker + compose plugin, log limits, layout, `.env` with random secrets only where empty. Leaves `APP_MODE` and `DOMAIN` empty |
 | `deploy.sh [--tag <tag>] [--no-build] [--skip-migrate]` | validate `.env`, build 4 images, postgres up, `hooks/pre-migrate` (m3 backup), migrate, `up -d`, wait healthy, auto-rollback of the images on failure, prune old images (`KEEP_RELEASES`, default 5) |
+| (health wait) | `HEALTH_TIMEOUT` (default 600 s, for ClamAV's first start); a service restarting `WAIT_MAX_RESTARTS` times (default 3) during the wait = failed at once → auto-rollback within seconds (T4-1) |
+| `harden.sh` | host hardening (m2); `--ignore-ip` is saved to `/etc/masar/fail2ban-ignore.list` and reused by later plain runs (T3-1) |
+| `gate-password.sh [--apply]` | preview gate login (client, sudo): hidden password → `GATE_USER`, `GATE_PASSWORD_HASH`, `GATE_TOKEN` in `.env` |
 | `rollback.sh [--to <tag>]` | back to the previous tag (images only; migrations are NOT reversed) |
 | `status.sh` | containers, health, tags, volume sizes, last log lines |
 

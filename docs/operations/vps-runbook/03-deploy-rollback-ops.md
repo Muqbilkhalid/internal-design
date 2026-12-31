@@ -28,6 +28,32 @@ If the new release is not healthy, the script **puts the previous images back** 
 
 If the tag was pruned, rebuild it: check out that commit and `deploy.sh --tag <tag>`.
 
+### 3a. Auto-rollback drill (failed deploy, m4 A4)
+
+When `deploy.sh` sees that the new tag doesn't become healthy, it writes `deploy-failed` + `auto-rollback` in
+`history.log` and an alert line, and starts the previous tag again (images only). The drill below needs no commit, no
+change in `.env` or compose and no migration. It takes about 3–4 minutes and the API is down for about 3 of them, so
+don't run it after launch without a maintenance window.
+
+```bash
+cd /opt/masar/repo; CUR=$(cat /opt/masar/releases/current)
+D=$(mktemp -d); printf 'FROM masar-api:%s\nENTRYPOINT ["dotnet","/nonexistent-drill.dll"]\n' "$CUR" > $D/Dockerfile
+sudo docker build -q -t masar-api:drillbroken $D; rm -rf $D
+for s in worker web migrate; do sudo docker tag masar-$s:$CUR masar-$s:drillbroken; done
+sudo env HEALTH_TIMEOUT=120 bash infra/vps/deploy.sh --tag drillbroken --no-build --skip-migrate   # expect exit 1
+tail -2 /opt/masar/releases/history.log; sudo tail -1 /var/log/masar/alerts.log; bash infra/vps/status.sh
+for s in api worker web migrate; do sudo docker image rm masar-$s:drillbroken; done
+```
+
+Expected result: `releases/current` is unchanged, 7/7 healthy on `$CUR`, and the migration history is unchanged.
+
+Crash loops (T4-1, fixed 2026-12-31 in `lib/common.sh` `wait_healthy`): a service whose container restarts
+`WAIT_MAX_RESTARTS` times (default 3) during the wait counts as failed at once, so the rollback starts after a few
+seconds instead of after `HEALTH_TIMEOUT` (600 s, kept for ClamAV's slow first start). Expected in the drill:
+"service(s) failed after ~5–20s: api(crash loop: 3 restarts, …)", rollback done in about 1 minute in total. The
+`HEALTH_TIMEOUT=120` in the command above is now only a safety net. A service that hangs without restarting still
+waits the full timeout.
+
 ## 4. Health and status
 
 - `bash infra/vps/status.sh`: containers, health, current/previous tags, volume sizes, last log lines.

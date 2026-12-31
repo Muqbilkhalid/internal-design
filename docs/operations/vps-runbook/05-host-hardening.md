@@ -50,7 +50,9 @@ timer times are in UTC (03:00 Riyadh = 00:00 UTC).
 
 - Status: `sudo fail2ban-client status sshd`.
 - Unban: `sudo fail2ban-client set sshd unbanip <ip>`.
-- The team's egress IP is in `ignoreip`. If the client gets banned, they wait 1 h, or use another network, or unban
+- The team's egress IP is in `ignoreip`. `--ignore-ip` values are saved to `/etc/masar/fail2ban-ignore.list` (one per
+  line); a later run without `--ignore-ip` reuses that list (T3-1), a run with `--ignore-ip` replaces it. To change the
+  list, edit the file and re-run `harden.sh`. If the client gets banned, they wait 1 h, or use another network, or unban
   from the netcup console.
 
 ## 5. Health check and alerts

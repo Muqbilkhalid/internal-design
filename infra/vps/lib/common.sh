@@ -257,17 +257,32 @@ images_exist() {
   return "$ok"
 }
 
-# Waits until EVERY service of the stack is running and healthy. Returns 1 on timeout or when one has exited.
-# Optional argument: timeout in seconds (default $HEALTH_TIMEOUT).
+# Waits until EVERY service of the stack is running and healthy. Returns 1 on timeout, when one has exited, or
+# when one is crash-looping: its container restarted WAIT_MAX_RESTARTS times (default 3) since the wait began (T4-1;
+# Docker's restart back-off reaches 3 restarts within ~10 s, so a broken release fails fast instead of after
+# HEALTH_TIMEOUT). Optional argument: timeout in seconds (default $HEALTH_TIMEOUT).
 # shellcheck disable=SC2120
 wait_healthy() {
-  local timeout=${1:-$HEALTH_TIMEOUT} start=$SECONDS last=-100 svc line state health json
-  local -a expected pending failed
+  local timeout=${1:-$HEALTH_TIMEOUT} start=$SECONDS last=-100 svc line state health json cid cnt
+  local max_restarts=${WAIT_MAX_RESTARTS:-3}
+  local -a expected pending failed ids
+  local -A base=() restarts=()
+  [[ $max_restarts =~ ^[1-9][0-9]*$ ]] || max_restarts=3
   mapfile -t expected < <(compose config --services)
   [[ ${#expected[@]} -gt 0 ]] || { err "compose reports no services"; return 1; }
-  info "waiting up to ${timeout}s for healthy: ${expected[*]}"
+  info "waiting up to ${timeout}s for healthy (crash loop = ${max_restarts} restarts): ${expected[*]}"
   while :; do
     json="$(compose ps -a --format json 2>/dev/null || true)"
+    # Restart counts per container id; the first value seen is the baseline (old containers keep old counts).
+    restarts=()
+    mapfile -t ids < <(compose ps -aq 2>/dev/null || true)
+    if [[ ${#ids[@]} -gt 0 ]]; then
+      while read -r svc cid cnt; do
+        [[ -n $cid && $cnt =~ ^[0-9]+$ ]] || continue
+        [[ -n ${base[$cid]:-} ]] || base[$cid]=$cnt
+        restarts[$svc]=$((cnt - base[$cid]))
+      done < <(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.RestartCount}}' "${ids[@]}" 2>/dev/null || true)
+    fi
     pending=()
     failed=()
     for svc in "${expected[@]}"; do
@@ -282,12 +297,14 @@ wait_healthy() {
         failed+=("$svc($state)")
       elif [[ $state == running && $health == healthy ]]; then
         :
+      elif (( ${restarts[$svc]:-0} >= max_restarts )); then
+        failed+=("$svc(crash loop: ${restarts[$svc]} restarts, $state)")
       else
         pending+=("$svc(${state}${health:+/$health})")
       fi
     done
     if [[ ${#failed[@]} -gt 0 ]]; then
-      err "service(s) stopped: ${failed[*]}"
+      err "service(s) failed after $((SECONDS - start))s: ${failed[*]}"
       compose logs --tail 30 --no-color "${failed[@]%%\(*}" >&2 || true
       return 1
     fi

@@ -27,18 +27,62 @@ public sealed class UnverifiedAccountCleaner(AppDbContext db, IOptions<AuthOptio
 
         var now = clock.GetUtcNow();
         var cutoff = now.AddDays(-days);
-        var ids = await db.Set<AppUser>().AsNoTracking()
-            .Where(u => u.Status == UserStatus.Active && !u.EmailConfirmed && u.Email != null && u.PasswordHash != null && !u.MobileConfirmed && u.CreatedAt < cutoff)
-            .Where(u => !db.Set<ExternalLogin>().Any(l => l.UserId == u.Id))
-            .Where(u => !db.Set<RoleGrant>().Any(g => g.UserId == u.Id && g.Role != "CLIENT"))
-            .OrderBy(u => u.CreatedAt)
-            .Select(u => u.Id)
-            .Take(BatchSize)
-            .ToListAsync(ct);
+        var closed = 0;
 
+        // M4A-1: candidates are read page by page (keyset on CreatedAt, Id). Project owners are skipped inside the loop,
+        // so a page made only of them must not end the run: keep paging until BatchSize accounts are closed or the
+        // candidates run out.
+        DateTimeOffset? afterCreated = null;
+        var afterId = Guid.Empty;
+        while (closed < BatchSize)
+        {
+            var query = db.Set<AppUser>().AsNoTracking()
+                .Where(u => u.Status == UserStatus.Active && !u.EmailConfirmed && u.Email != null && u.PasswordHash != null && !u.MobileConfirmed && u.CreatedAt < cutoff)
+                .Where(u => !db.Set<ExternalLogin>().Any(l => l.UserId == u.Id))
+                .Where(u => !db.Set<RoleGrant>().Any(g => g.UserId == u.Id && g.Role != "CLIENT"));
+            if (afterCreated is { } ac)
+            {
+                var aid = afterId;
+                query = query.Where(u => u.CreatedAt > ac || (u.CreatedAt == ac && u.Id.CompareTo(aid) > 0));
+            }
+
+            var page = await query
+                .OrderBy(u => u.CreatedAt).ThenBy(u => u.Id)
+                .Select(u => new { u.Id, u.CreatedAt })
+                .Take(BatchSize)
+                .ToListAsync(ct);
+            if (page.Count == 0)
+            {
+                break;
+            }
+
+            afterCreated = page[^1].CreatedAt;
+            afterId = page[^1].Id;
+            closed += await CloseAsync(page.Select(p => p.Id), now, BatchSize - closed, ct);
+            if (page.Count < BatchSize)
+            {
+                break;
+            }
+        }
+
+        if (closed > 0)
+        {
+            logger.LogInformation("Closed {Count} sign-ups not verified within {Days} days", closed, days);
+        }
+
+        return closed;
+    }
+
+    private async Task<int> CloseAsync(IEnumerable<Guid> ids, DateTimeOffset now, int limit, CancellationToken ct)
+    {
         var closed = 0;
         foreach (var id in ids)
         {
+            if (closed >= limit)
+            {
+                break;
+            }
+
             var hasProjects = await db.Database
                 .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM app.projects WHERE client_id = {id}")
                 .SingleAsync(ct) > 0;
@@ -69,11 +113,6 @@ public sealed class UnverifiedAccountCleaner(AppDbContext db, IOptions<AuthOptio
             await tx.CommitAsync(ct);
             db.ChangeTracker.Clear();
             closed++;
-        }
-
-        if (closed > 0)
-        {
-            logger.LogInformation("Closed {Count} sign-ups not verified within {Days} days", closed, days);
         }
 
         return closed;

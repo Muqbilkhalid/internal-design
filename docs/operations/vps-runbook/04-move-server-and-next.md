@@ -42,15 +42,15 @@ The stack is portable: a new server + the config + a backup + DNS. Plan a mainte
 |---|---|---|
 | **m2 Hardening (DONE 2026-12-28)** | `harden.sh`: SSH keys only (no root/password login), nftables (22 now; 80/443 with `--open-web` in m4), fail2ban, security updates, UTC + time sync, swap, sysctl, journald/logrotate, health check + alerts (email hook later). DNS/SPF/DKIM/DMARC moved to m4 (needs the domain) | New part 5; part 0 "After m2" |
 | **m3 Database and backups** | Production database setup with the DBA (roles, grants, `fix-grants-p8m2.sql`, tuning), nightly dump + `uploads` archive, encryption before upload, off-server copy to pCloud with rclone, retention, the `pre-migrate` hook, restore script, restore test, restore runbook | Part 3 (rollback with database), part 4 (move: exact restore commands) |
-| **m4 Production deploy + smoke** | The approved release: provider settings, domain and TLS, production mode, first admin, a production smoke script, go/no-go list | Part 2 (checklist done), part 3 (smoke) |
+| **m3 status** | DONE 2026-12-29 (nightly encrypted backup, pCloud copy, restore + move drills) | Part 6, `backup-restore.md` §9 |
+| **m4 Production deploy + smoke** | Step A DONE 2026-12-31 (run log `testing/runs/2026-12-31-r1-m4a.md`): Data Protection keys on a volume + in backups, `ProductionGrants` migration, free-space checks, auto-rollback drill + crash-loop fast fail (T4-1), Caddy preview gate (off until step B), fail2ban ignore list kept (T3-1). Step B: DNS, `--open-web`, TLS, HSTS 1 day, gate on, healthcheck over https. Step C: `APP_MODE=production` behind the gate with real providers, production smoke | Part 2 §6 (gate), part 3 §3a/§6a, part 5 §4 |
 | m5 (Tech Lead review) | Review of the package; monitoring and alerts (`backups-monitoring.md`): uptime check, disk alert, error alerts, recipients | Part 3 (health, logs) |
 
 ## 3. What is not verified yet
 
-- **Nothing in this runbook or in `infra/vps/` has been built or started.** The dev server has no Docker. Commands were written from the scripts and compose file; expect small corrections.
-- **t5** (build and start with dummy secrets on the VPS or another Docker host) waits for the VPS being handed over. When it runs, update: the dev-outbox path in part 3 section 5, the `bootstrap-admin` command in part 1 step 8, ClamAV start time and RAM in part 3 section 7, the `restart`/stop-grace claims.
-- Not covered yet: real SMTP, FCM and Msegat delivery, TLS issuance, backups and restores, external uptime monitoring, iOS push on a real iPhone. (Firewall and host alerts: m2, verified.)
-- Open client inputs: domain, SMTP provider, Msegat account and sender name, production FCM key, pCloud account and a token typed by the client, SSH access for the team.
+- Built and running on the VPS since m1 (prelaunch, SSH tunnel); m2 hardening, m3 backups/restores and m4 step A are verified there (run logs in `testing/runs/`).
+- Not verified yet: the T4-1 crash-loop fast fail on the real stack (re-run the §3a drill after the push), the preview gate on the real stack with the domain, TLS issuance, real SMTP/FCM/Msegat from the VPS, production mode with the startup guard on, external uptime monitoring, iOS push on a real iPhone.
+- Open client inputs: DNS records at Cloudflare (step B), gate password (`gate-password.sh`), Gmail app password, Msegat production credentials, new Firebase production key (step C), a real mailbox for support@masar-tech.io before launch.
 
 ## 4. Risks
 
