@@ -7,11 +7,57 @@
 #                                  redirects HTTP to HTTPS and serves 443 (also HTTP/3). Needs DNS pointing at the VPS,
 #                                  ports 80 and 443 reachable, and PUBLIC_BIND_IP=0.0.0.0 (see .env.example).
 #
+# PREVIEW GATE (p10 m4 A5): ACCESS_GATE=off (default) | basic, passed by compose. deploy.sh (lib/common.sh) refuses a
+# DOMAIN or public bind without ACCESS_GATE=basic until PUBLIC_LAUNCH=yes. With basic:
+#   - every request needs the gate login (HTTP basic auth, user GATE_USER, bcrypt hash GATE_PASSWORD_HASH in base64),
+#     EXCEPT: /robots.txt (Disallow all), and the health paths (/healthz, /health/*, /api/health/*) when the caller is
+#     on a private address (the host healthcheck through the published port, docker's own checks).
+#   - a successful login also sets the cookie masar_gate=<GATE_TOKEN> (HttpOnly, Secure, SameSite=Lax, 7 days). The web
+#     app's own calls to /api and /hubs carry "Authorization: Bearer ..." which REPLACES the browser's basic login, so
+#     they pass the gate with that cookie instead (the browser sends it automatically, also on the WebSocket).
+#   - header "X-Masar-Gate: <GATE_TOKEN>" passes too (scripts, a future mobile test build). The mobile app does not send
+#     it today, so the app cannot use the gated domain: mobile tests stay on staging until launch.
+#   - X-Robots-Tag: noindex, nofollow on every response (also on 401).
+#   Let's Encrypt is not affected: Caddy answers the ACME challenges itself before any route (and uses TLS-ALPN on 443).
+#   Changing the password (gate-password.sh) also changes GATE_TOKEN, so old cookies stop working.
+#
 # HSTS: sent by nginx (security-headers.conf) only when Caddy tells it the request was https (X-Forwarded-Proto), so it
 # appears in domain mode and never in the HTTP-only prelaunch mode.
 # Caddy sets X-Forwarded-For/-Proto itself and replaces any value sent by the client (no trusted_proxies configured).
 {
 	admin off
+}
+
+(gate_off) {
+	# No gate: everything goes to the web container (prelaunch tunnel, and after the launch).
+}
+
+(gate_basic) {
+	header X-Robots-Tag "noindex, nofollow"
+
+	@robots path /robots.txt
+	respond @robots "User-agent: *
+Disallow: /
+" 200
+
+	# Needs the login unless: robots.txt, a health path from a private address, or the valid gate cookie/header.
+	# remote_ip = the direct peer (never X-Forwarded-For).
+	@needs_login {
+		not path /robots.txt
+		not {
+			path /healthz /health/* /api/health/*
+			remote_ip private_ranges
+		}
+		not header Cookie *masar_gate={$GATE_TOKEN}*
+		not header X-Masar-Gate {$GATE_TOKEN}
+	}
+	# route keeps the order: the cookie is set only AFTER a successful login (a 401 never carries it).
+	route @needs_login {
+		basic_auth {
+			{$GATE_USER} {$GATE_PASSWORD_HASH}
+		}
+		header Set-Cookie "masar_gate={$GATE_TOKEN}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax"
+	}
 }
 
 {$SITE_ADDRESS:http://:80} {
@@ -22,10 +68,16 @@
 
 	header -Server
 
+	# Caddy already hides Authorization and Cookie values in the access log; the gate header is removed here.
 	log {
 		output stdout
-		format json
+		format filter {
+			request>headers>X-Masar-Gate delete
+			wrap json
+		}
 	}
+
+	import gate_{$ACCESS_GATE:off}
 
 	reverse_proxy web:8080 {
 		# Long-lived WebSocket (SignalR) and streamed downloads: do not buffer.

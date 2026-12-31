@@ -15,6 +15,8 @@ class ApiException implements Exception {
     this.detail,
     this.traceId,
     this.fieldErrors = const {},
+    this.lockedUntil,
+    this.supportEmail,
   });
 
   factory ApiException.fromDio(DioException e) {
@@ -39,7 +41,22 @@ class ApiException implements Exception {
       detail: body?['detail'] as String?,
       traceId: body?['traceId'] as String?,
       fieldErrors: _parseErrors(body?['errors']),
+      lockedUntil: parseLockedUntil(body?['lockedUntil']),
+      supportEmail: parseSupportEmail(body?['supportEmail']),
     );
+  }
+
+  /// `account_locked` (403, p11): top-level `lockedUntil` (ISO UTC, may be null) -> local DateTime, or null.
+  static DateTime? parseLockedUntil(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    return DateTime.tryParse(value)?.toLocal();
+  }
+
+  /// `account_locked` (403, p11): top-level `supportEmail`, may be null or blank.
+  static String? parseSupportEmail(Object? value) {
+    if (value is! String) return null;
+    final text = value.trim();
+    return text.isEmpty ? null : text;
   }
 
   final ApiFailureKind kind;
@@ -49,6 +66,14 @@ class ApiException implements Exception {
   final String? detail;
   final String? traceId;
   final Map<String, List<String>> fieldErrors;
+
+  /// Only with `account_locked`: when the lock ends (local time), null = no end known.
+  final DateTime? lockedUntil;
+
+  /// Only with `account_locked`: the support address to show, null = none configured.
+  final String? supportEmail;
+
+  bool get isAccountLocked => code == 'account_locked';
 
   bool get isConnectivity =>
       kind == ApiFailureKind.network || kind == ApiFailureKind.timeout;

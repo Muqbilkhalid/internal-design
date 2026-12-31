@@ -4,6 +4,168 @@
  */
 
 export interface paths {
+    "/api/v1/admin/settings/sms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SmsSettingsView"];
+                        "application/json": components["schemas"]["SmsSettingsView"];
+                        "text/json": components["schemas"]["SmsSettingsView"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmsSettingsUpdate"];
+                    "text/json": components["schemas"]["SmsSettingsUpdate"];
+                    "application/*+json": components["schemas"]["SmsSettingsUpdate"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SmsSettingsView"];
+                        "application/json": components["schemas"]["SmsSettingsView"];
+                        "text/json": components["schemas"]["SmsSettingsView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settings/sms/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmsTestRequest"];
+                    "text/json": components["schemas"]["SmsTestRequest"];
+                    "application/*+json": components["schemas"]["SmsTestRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SmsTestResult"];
+                        "application/json": components["schemas"]["SmsTestResult"];
+                        "text/json": components["schemas"]["SmsTestResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/freelancers": {
         parameters: {
             query?: never;
@@ -25,6 +187,7 @@ export interface paths {
                     sort?: string;
                     page?: number | string;
                     pageSize?: number | string;
+                    locked?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -342,6 +505,7 @@ export interface paths {
                     status?: string;
                     page?: number | string;
                     pageSize?: number | string;
+                    locked?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -555,6 +719,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AdminUserItem"];
+                        "application/json": components["schemas"]["AdminUserItem"];
+                        "text/json": components["schemas"]["AdminUserItem"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/clients": {
         parameters: {
             query?: never;
@@ -569,6 +794,7 @@ export interface paths {
                     status?: string;
                     page?: number | string;
                     pageSize?: number | string;
+                    locked?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -6504,6 +6730,13 @@ export interface components {
             invitedAt: null | string;
             /** Format: date-time */
             lastSignInAt: null | string;
+            /** @default false */
+            isLocked: boolean;
+            lockReason?: null | string;
+            /** Format: date-time */
+            lockedUntil?: null | string;
+            /** Format: date-time */
+            lockedAt?: null | string;
         };
         AskRequest: {
             question?: null | string;
@@ -6708,6 +6941,13 @@ export interface components {
                 [key: string]: number | string;
             };
             consents: components["schemas"]["ConsentInfo"][];
+            /** @default false */
+            isLocked: boolean;
+            lockReason?: null | string;
+            /** Format: date-time */
+            lockedUntil?: null | string;
+            /** Format: date-time */
+            lockedAt?: null | string;
         };
         ConsentInfo: {
             documentType: string;
@@ -6901,6 +7141,13 @@ export interface components {
             /** Format: date-time */
             lastSignInAt: null | string;
             statusReason: null | string;
+            /** @default false */
+            isLocked: boolean;
+            lockReason?: null | string;
+            /** Format: date-time */
+            lockedUntil?: null | string;
+            /** Format: date-time */
+            lockedAt?: null | string;
         };
         FreelancerListItem: {
             /** Format: uuid */
@@ -6925,6 +7172,13 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             lastSignInAt: null | string;
+            /** @default false */
+            isLocked: boolean;
+            lockReason?: null | string;
+            /** Format: date-time */
+            lockedUntil?: null | string;
+            /** Format: date-time */
+            lockedAt?: null | string;
         };
         FreelancerRefDto: {
             /** Format: uuid */
@@ -7099,7 +7353,7 @@ export interface components {
             /** Format: int32 */
             resendAfterSeconds: number | string;
             /** Format: int32 */
-            codeLength?: number | string;
+            codeLength: number | string;
         };
         OtpVerifyBody: {
             mobile: null | string;
@@ -7505,6 +7759,60 @@ export interface components {
             reminderDue: boolean;
             /** @default false */
             rated: boolean;
+        };
+        SmsSettingsUpdate: {
+            provider: null | string;
+            senderName: null | string;
+            otpTemplateAr: null | string;
+            otpTemplateEn: null | string;
+            /** Format: int32 */
+            otpCodeLength: null | number | string;
+            /** Format: int32 */
+            wrongTriesPerCode: null | number | string;
+            /** Format: int32 */
+            failedCodesBeforeLock: null | number | string;
+            /** Format: int32 */
+            lockMinutes: null | number | string;
+            supportEmail: null | string;
+            /** Format: uint32 */
+            version: null | number | string;
+        };
+        SmsSettingsView: {
+            provider: string;
+            senderName: string;
+            otpTemplateAr: string;
+            otpTemplateEn: string;
+            /** Format: int32 */
+            otpCodeLength: number | string;
+            /** Format: int32 */
+            wrongTriesPerCode: number | string;
+            /** Format: int32 */
+            failedCodesBeforeLock: number | string;
+            /** Format: int32 */
+            lockMinutes: number | string;
+            supportEmail: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: uuid */
+            updatedBy: null | string;
+            updatedByName: null | string;
+            /** Format: uint32 */
+            version: number | string;
+            credentialsSet: boolean;
+            /** Format: double */
+            balance: null | number | string;
+            balanceError: null | string;
+            productionMode: boolean;
+        };
+        SmsTestRequest: {
+            phone: null | string;
+            language: null | string;
+        };
+        SmsTestResult: {
+            toMasked: string;
+            language: string;
+            /** Format: int32 */
+            codeLength: number | string;
         };
         SpaceDto: {
             /** Format: uuid */

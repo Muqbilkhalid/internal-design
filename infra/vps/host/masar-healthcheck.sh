@@ -21,6 +21,9 @@ set -uo pipefail
 CONF=/etc/masar/healthcheck.conf
 DISK_WARN=80
 DISK_CRIT=90
+MIN_FREE_GB=10           # WARN below this many GB free on a checked file system (m4 R3M3-7)
+MIN_FREE_GB_CRIT=5       # CRIT below this (= deploy.sh DEPLOY_MIN_FREE_GB default)
+UPLOADS_WARN_GB=40       # WARN when the uploads volume passes this size
 MEM_WARN_PCT=10          # warn when MemAvailable is below this % of RAM
 SWAP_WARN_PCT=50
 EXPECTED_CONTAINERS=7
@@ -51,10 +54,21 @@ for path in / /var/lib/docker /opt/masar; do
   read -r fs pct < <(df -P "$path" | awk 'NR==2 {gsub("%","",$5); print $1, $5}')
   [[ -n ${seen[$fs]:-} ]] && continue
   seen[$fs]=1
+  free_gb=$(df -Pk "$path" | awk 'NR==2 {print int($4 / 1048576)}')
   if ((pct >= DISK_CRIT)); then add 2 "disk $path ${pct}% used (>= ${DISK_CRIT}%)"
   elif ((pct >= DISK_WARN)); then add 1 "disk $path ${pct}% used (>= ${DISK_WARN}%)"; fi
-  disk_summary="${disk_summary:-}${disk_summary:+, }$path ${pct}%"
+  # m4 R3M3-7: absolute floor too (deploy needs 5 GB, a backup ~2x data + 1 GB).
+  if ((free_gb < MIN_FREE_GB_CRIT)); then add 2 "disk $path only ${free_gb} GB free (< ${MIN_FREE_GB_CRIT} GB: deploys and backups will refuse)"
+  elif ((free_gb < MIN_FREE_GB)); then add 1 "disk $path only ${free_gb} GB free (< ${MIN_FREE_GB} GB)"; fi
+  disk_summary="${disk_summary:-}${disk_summary:+, }$path ${pct}% (${free_gb} GB free)"
 done
+# ---- data growth (m4 R3M3-7): uploads volume and local backups, in MB, logged every run for the trend.
+vol_mb() { local mp; mp=$(docker volume inspect "$1" -f '{{.Mountpoint}}' 2>/dev/null) && du -sm "$mp" 2>/dev/null | cut -f1; }
+uploads_mb=$(vol_mb masar_uploads); uploads_mb=${uploads_mb:-?}
+backups_mb=$(du -sm /opt/masar/backups 2>/dev/null | cut -f1); backups_mb=${backups_mb:-?}
+if [[ $uploads_mb =~ ^[0-9]+$ ]] && ((uploads_mb > UPLOADS_WARN_GB * 1024)); then
+  add 1 "uploads volume ${uploads_mb} MB (> ${UPLOADS_WARN_GB} GB: plan more disk or object storage, runbook 03 section 6a)"
+fi
 
 # ---- memory and swap
 read -r mem_total mem_avail swap_total swap_free < <(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2}
@@ -117,7 +131,7 @@ pg_cid=$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJEC
   --filter label=com.docker.compose.service=postgres 2>/dev/null | head -1)
 if [[ -f $GRANTS_SQL && -n $pg_cid ]]; then
   if bad=$(docker exec -i "$pg_cid" sh -c 'psql -X -q -At -U postgres -d "$POSTGRES_APP_DB" -v ON_ERROR_STOP=1' <"$GRANTS_SQL" 2>/dev/null); then
-    [[ -z $bad ]] || add 1 "database grants drift: $bad (run infra/db/fix-grants-p8m2.sql)"
+    [[ -z $bad ]] || add 1 "database grants drift: $bad (drift after the ProductionGrants migration: repair with infra/db/fix-grants-p8m2.sql)"
   else
     add 1 "database grants check could not run"
   fi
@@ -130,7 +144,7 @@ fi
 # ---- summary line (journal, every run)
 names=(OK WARN CRIT)
 status=${names[$level]}
-summary="$status | disk ${disk_summary:-?} | mem ${mem_pct}% free | swap ${swap_used_pct}% used | containers $containers_summary"
+summary="$status | disk ${disk_summary:-?} | mem ${mem_pct}% free | swap ${swap_used_pct}% used | containers $containers_summary | uploads ${uploads_mb} MB | backups ${backups_mb} MB"
 prio=(info warning crit)
 logger -t masar-health -p "user.${prio[$level]}" -- "$summary${problems[*]:+ | ${problems[*]}}"
 echo "$summary"

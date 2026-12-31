@@ -5,11 +5,12 @@ import { Button, Card, Field, Input } from '../../shared/ui';
 import { USER_STATUSES, getClient, listClients } from './adminService';
 import { LoadState, PageHeader, Pager, SelectField, StatusBadge, Table, Td, Th, formatDate, useLoad } from './ui';
 import { UserActions } from './UserActions';
+import { LockBadge, LockBlock, LockedFilter } from './LockInfo';
 
 /** /admin/clients: list with search and status filter. */
 export function ClientsPage() {
   const { t, i18n } = useTranslation();
-  const [filters, setFilters] = useState({ status: '', q: '', page: 1 });
+  const [filters, setFilters] = useState({ status: '', locked: '', q: '', page: 1 });
   const [search, setSearch] = useState('');
   const { data, error, loading, reload } = useLoad(() => listClients(filters), JSON.stringify(filters));
   return (
@@ -34,6 +35,7 @@ export function ClientsPage() {
             </option>
           ))}
         </SelectField>
+        <LockedFilter value={filters.locked} onChange={(locked) => setFilters({ ...filters, locked, page: 1 })} />
         <div className="flex items-end">
           <Button type="submit" variant="secondary">
             {t('admin.searchButton')}
@@ -67,6 +69,9 @@ export function ClientsPage() {
                     </Td>
                     <Td>
                       <StatusBadge status={c.status} />
+                      <div>
+                        <LockBadge user={c} />
+                      </div>
                     </Td>
                     <Td>{formatDate(c.createdAt, i18n.language)}</Td>
                     <Td>
@@ -117,6 +122,7 @@ export function ClientDetailPage() {
               </div>
               <UserActions kind="clients" user={data} onChanged={reload} />
             </Card>
+            <LockBlock user={data} />
             <Card>
               <dl className="flex flex-col gap-2 text-sm">
                 <Row label={t('auth.email')}>

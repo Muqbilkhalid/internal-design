@@ -27,6 +27,7 @@ public static class IdentityServiceCollectionExtensions
         services.TryAddSingleton<IExternalTokenVerifier, ExternalTokenVerifier>();
         services.AddMemoryCache();
         services.AddSingleton<ActiveUserGuard>();
+        services.AddScoped<CodeLockService>();
         services.AddScoped<ActionTokenService>();
         services.AddScoped<EmailAccountService>();
         services.AddScoped<IProjectSubmitGuard, ProjectSubmitGuard>();

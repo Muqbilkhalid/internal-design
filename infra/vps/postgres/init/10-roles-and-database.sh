@@ -10,9 +10,9 @@
 # Passwords come from the container environment (set from /opt/masar/.env by compose.yml) and are passed to psql as
 # variables, so they never appear in a file or in the shell's command line. Nothing here contains a secret value.
 #
-# NOT done here: the final table grants (they need the tables). Until the ProductionGrants EF migration exists
-# (p10 m3 t6), run infra/db/fix-grants-p8m2.sql once as postgres after the first `migrate`; deploy.sh runs the
-# read-only infra/db/check-grants.sql after every migration and fails the deploy if the grants are wrong.
+# NOT done here: the final table grants (they need the tables). The EF migration 20261231010000_ProductionGrants
+# (p10 m4) applies them during the normal `migrate`; deploy.sh then runs the read-only infra/db/check-grants.sql
+# and fails the deploy if the grants are wrong. infra/db/fix-grants-p8m2.sql stays as the manual drift repair.
 # dsr_app CONNECTION LIMIT 60 (DBA R3M3-4: below max_connections=100; real use api 40 + worker 10 + migrate 5).
 set -euo pipefail
 

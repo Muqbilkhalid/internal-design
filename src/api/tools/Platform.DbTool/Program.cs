@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 using Platform.Persistence;
 
@@ -34,7 +35,8 @@ try
             await InfoAsync();
             return 0;
         case "migrate":
-            await MigrateAsync();
+            // "migrate --to <MigrationId>" moves to that migration (runs Down() when it is older): rollback drills only.
+            await MigrateAsync(args.Length > 2 && args[1] == "--to" ? args[2] : null);
             return 0;
         case "verify":
             return await VerifyAsync();
@@ -290,11 +292,7 @@ static async Task SetupAsync(string db)
 
 static async Task InfoAsync()
 {
-    var secrets = ReadSecrets();
-    if (!secrets.TryGetValue("ConnectionStrings:Migrator", out var cs))
-    {
-        throw new InvalidOperationException("ConnectionStrings:Migrator not set; run 'setup' first.");
-    }
+    var cs = RequireConnection("Migrator"); // honours DSR_TARGET_DATABASE, like migrate
 
     await using var connection = new NpgsqlConnection(cs);
     await connection.OpenAsync();
@@ -321,15 +319,54 @@ static string RequireConnection(string key)
         throw new InvalidOperationException("ConnectionStrings:" + key + " not set; run 'setup' first.");
     }
 
+    // DSR_TARGET_DATABASE always wins over the database inside the stored connection string (scratch drills).
+    if (Environment.GetEnvironmentVariable("DSR_TARGET_DATABASE") is { Length: > 0 } target)
+    {
+        cs = new NpgsqlConnectionStringBuilder(cs) { Database = target }.ConnectionString;
+    }
+
     return cs;
 }
 
-static async Task MigrateAsync()
+// Prints only the database name and login the connection reaches (never the connection string).
+static async Task<string> ConnectedDatabaseAsync(string cs)
 {
-    await using var context = MigratorContextFactory.Create(RequireConnection("Migrator"));
+    await using var connection = new NpgsqlConnection(cs);
+    await connection.OpenAsync();
+    await using var cmd = new NpgsqlCommand("select current_database(), current_user", connection);
+    await using var reader = await cmd.ExecuteReaderAsync();
+    await reader.ReadAsync();
+    var db = reader.GetString(0);
+    Console.WriteLine("Connected database: " + db + " (login " + reader.GetString(1) + ")");
+    return db;
+}
+
+static async Task MigrateAsync(string? target = null)
+{
+    var cs = RequireConnection("Migrator");
+    var connected = await ConnectedDatabaseAsync(cs);
+    if (Environment.GetEnvironmentVariable("DSR_TARGET_DATABASE") is { Length: > 0 } expected && connected != expected)
+    {
+        throw new InvalidOperationException("Connected to '" + connected + "', expected '" + expected + "'; nothing migrated.");
+    }
+
+    if (target is not null && Environment.GetEnvironmentVariable("DSR_TARGET_DATABASE") is not { Length: > 0 })
+    {
+        throw new InvalidOperationException("migrate --to needs DSR_TARGET_DATABASE (rollback drills on a scratch database only).");
+    }
+
+    await using var context = MigratorContextFactory.Create(cs);
     var pending = (await context.Database.GetPendingMigrationsAsync()).ToList();
     Console.WriteLine("Pending migrations: " + (pending.Count == 0 ? "none" : string.Join(", ", pending)));
-    await context.Database.MigrateAsync();
+    if (target is not null)
+    {
+        Console.WriteLine("Target migration: " + target);
+        await context.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().MigrateAsync(target);
+    }
+    else
+    {
+        await context.Database.MigrateAsync();
+    }
     var applied = (await context.Database.GetAppliedMigrationsAsync()).ToList();
     Console.WriteLine("Applied migrations: " + string.Join(", ", applied));
 }

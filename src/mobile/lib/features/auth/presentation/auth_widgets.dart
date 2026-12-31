@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:masar_client/core/auth/auth_models.dart';
 import 'package:masar_client/core/l10n/account_strings.dart';
@@ -7,6 +8,7 @@ import 'package:masar_client/core/l10n/app_localizations.dart';
 import 'package:masar_client/core/theme/app_tokens.dart';
 import 'package:masar_client/core/validation/validators.dart';
 import 'package:masar_client/features/shell/presentation/language_switch_button.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Page frame of the signed-out screens: app bar (with the language switch), safe area, scrolling padded column.
 class AuthFormScaffold extends StatelessWidget {
@@ -78,27 +80,69 @@ class SubmitButton extends StatelessWidget {
 }
 
 /// Error text announced to screen readers (live region).
-class ErrorMessage extends StatelessWidget {
+class ErrorMessage extends StatefulWidget {
   const ErrorMessage(this.message, {super.key});
 
   final String? message;
 
+  /// Only the locked-account message (p11) carries an email address; it becomes a tappable `mailto:` link.
+  static final RegExp emailPattern = RegExp(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}');
+
+  @override
+  State<ErrorMessage> createState() => _ErrorMessageState();
+}
+
+class _ErrorMessageState extends State<ErrorMessage> {
+  TapGestureRecognizer? _tap;
+
+  @override
+  void dispose() {
+    _tap?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _mail(String email) async {
+    try {
+      await launchUrl(Uri(scheme: 'mailto', path: email));
+    } catch (_) {
+      // No mail app: the address stays visible and selectable.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final text = message;
+    final text = widget.message;
     if (text == null) return const SizedBox.shrink();
+    final style =
+        Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppTokens.error);
+    final match = ErrorMessage.emailPattern.firstMatch(text);
+    _tap?.dispose();
+    _tap = null;
+    final Widget body;
+    if (match == null) {
+      body = Text(text, style: style);
+    } else {
+      final email = match.group(0)!;
+      final tap = TapGestureRecognizer()..onTap = () => _mail(email);
+      _tap = tap;
+      body = Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            TextSpan(text: text.substring(0, match.start)),
+            TextSpan(
+              text: email,
+              recognizer: tap,
+              style: style?.copyWith(decoration: TextDecoration.underline),
+            ),
+            TextSpan(text: text.substring(match.end)),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: AppTokens.space4),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          text,
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(color: AppTokens.error),
-        ),
-      ),
+      child: Semantics(liveRegion: true, child: body),
     );
   }
 }

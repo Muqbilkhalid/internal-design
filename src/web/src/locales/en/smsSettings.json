@@ -1,0 +1,122 @@
+{
+  "smsSettings": {
+    "title": "SMS settings",
+    "intro": "How sign-in codes are sent and how many wrong codes lock an account.",
+    "loadFailed": "Could not load the settings",
+    "sections": {
+      "provider": "Provider and texts",
+      "codes": "Codes and locks",
+      "status": "Status"
+    },
+    "provider": "Provider",
+    "providers": { "Msegat": "Msegat (real SMS)", "Dev": "Dev (no real SMS)" },
+    "senderName": "Sender name",
+    "senderHelp": "Up to 30 characters. The approved sender at the provider.",
+    "templateAr": "Arabic text",
+    "templateEn": "English text",
+    "templateHelp": "Must contain {code}. {minutes} is optional.",
+    "preview": "Preview",
+    "codeLength": "Code length",
+    "codeLengthHelp": "4 to 8 digits. Production needs at least 6.",
+    "wrongTries": "Wrong tries per code",
+    "wrongTriesHelp": "1 to 10. Applies to codes created after saving.",
+    "failedCodes": "Failed codes before lock",
+    "failedCodesHelp": "1 to 10 codes in a row, each used up by wrong tries.",
+    "lockMinutes": "Lock duration (minutes)",
+    "lockMinutesHelp": "1 to 43 200 (30 days). Stored in minutes.",
+    "lockHours": "About {{hours}} hours",
+    "supportEmail": "Support email",
+    "supportEmailHelp": "Shown to locked users so they can ask for help.",
+    "credentials": "Provider credentials",
+    "credentialsSet": "Set",
+    "credentialsMissing": "Not set",
+    "credentialsNote": "Credentials are secrets on the server and cannot be changed here.",
+    "balance": "Provider balance",
+    "balanceNone": "Not available",
+    "balanceError": {
+      "not_configured": "No balance check for this provider",
+      "timeout": "The provider did not answer in time",
+      "unavailable": "The provider is not available",
+      "invalid_login": "The provider refused the login. Check the credentials",
+      "insufficient_balance": "The provider balance is empty",
+      "ip_not_allowed": "The provider does not allow this server's address",
+      "generic": "Could not read the balance"
+    },
+    "productionNotice": "Production mode: the provider must be Msegat with credentials set, the sender must be your approved one (not the free-test sender), the code must be at least 6 digits and the texts cannot be the free-test text.",
+    "updatedBy": "Last changed {{when}} by {{who}}",
+    "updatedSystem": "Last changed {{when}}",
+    "save": "Save",
+    "saved": "SMS settings saved",
+    "unsaved": "No changes to save",
+    "conflict": "Someone else changed these settings. Reload to see the latest values, then repeat your change.",
+    "reload": "Reload",
+    "rule": {
+      "required": "This is required",
+      "too_long": "This is too long",
+      "must_contain_code": "The text must contain {code}",
+      "out_of_range": "This number is out of the allowed range",
+      "invalid_value": "This value is not allowed",
+      "invalid_email": "Enter a valid email address",
+      "not_allowed_in_production": "Not allowed in production mode"
+    },
+    "ruleField": {
+      "otpCodeLength": { "not_allowed_in_production": "Production needs a code of at least 6 digits" },
+      "provider": { "not_allowed_in_production": "Production needs the Msegat provider with credentials set", "invalid_value": "Choose Msegat or Dev" },
+      "senderName": { "not_allowed_in_production": "Production needs your approved sender, not the free-test sender" },
+      "otpTemplateAr": { "not_allowed_in_production": "Production cannot use the free-test text" },
+      "otpTemplateEn": { "not_allowed_in_production": "Production cannot use the free-test text" }
+    },
+    "test": {
+      "open": "Send test SMS",
+      "title": "Send a test SMS",
+      "note": "Sends a dummy code with the saved settings (not the unsaved form). Up to 5 per hour.",
+      "phone": "Saudi mobile number",
+      "phoneHelp": "For example 05xxxxxxxx",
+      "language": "Language of the text",
+      "send": "Send",
+      "close": "Close",
+      "sent": "Sent to {{to}} ({{language}}, {{length}} digits).",
+      "rate_limited": "You reached 5 test messages this hour. Try again later.",
+      "failed": "The provider could not send the message: {{reason}}",
+      "reason": {
+        "not_configured": "the provider is not configured",
+        "timeout": "the provider did not answer in time",
+        "unavailable": "the provider is not available",
+        "invalid_login": "the provider refused the login",
+        "insufficient_balance": "the balance is empty",
+        "ip_not_allowed": "this server's address is not allowed",
+        "invalid_sender": "the sender name is not approved",
+        "invalid_number": "the number was refused",
+        "generic": "unknown reason"
+      }
+    }
+  },
+  "accountLocked": {
+    "message": "Your account is locked, please contact support.",
+    "until": "Locked until {{when}}.",
+    "contact": "Support:"
+  },
+  "userLock": {
+    "title": "Account locked",
+    "badge": "Locked",
+    "badgeUntil": "Locked until {{when}}",
+    "reasonLabel": "Reason",
+    "lockedAt": "Locked at",
+    "lockedUntil": "Locked until",
+    "reason": {
+      "too_many_wrong_codes": "Too many wrong codes in a row",
+      "unknown": "Not given"
+    },
+    "filter": "Lock",
+    "filterLocked": "Locked",
+    "filterNotLocked": "Not locked",
+    "unlock": "Unlock",
+    "unlockTitle": "Unlock {{name}}?",
+    "unlockText": "The user can sign in again at once and the failed-code count starts over.",
+    "unlocked": "The account was unlocked"
+  },
+  "admin": {
+    "nav": { "smsSettings": "SMS settings" },
+    "navHint": { "smsSettings": "Sign-in code texts, code length and account lock rules" }
+  }
+}

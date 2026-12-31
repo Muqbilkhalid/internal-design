@@ -11,6 +11,9 @@ export type ProblemDetails = components['schemas']['ProblemDetails'] & {
   code?: string | null;
   traceId?: string | null;
   errors?: Record<string, string[]> | null;
+  /** 403 `account_locked` (p11): until when and whom to write to. */
+  lockedUntil?: string | null;
+  supportEmail?: string | null;
 };
 
 /** Error thrown for non-2xx answers; carries the RFC 9457 body (`code`, `errors` by field). */

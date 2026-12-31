@@ -70,3 +70,30 @@ The init script runs only on the **first** start of an empty `pgdata` volume, so
 4. Restart the apps so they reconnect: `docker compose up -d --force-recreate api worker`. For `dsr_migrator` nothing needs a restart (used per deploy).
 5. For `POSTGRES_PASSWORD` (superuser): same steps with `ALTER ROLE postgres`, then recreate `postgres` last. Update the m3 backup job's setting too.
 6. Check: `bash infra/vps/status.sh` and `/api/health/ready`.
+
+## 6. Preview gate (until launch)
+
+A domain or public address is allowed only behind the gate until `PUBLIC_LAUNCH=yes` (`deploy.sh` refuses otherwise).
+`ACCESS_GATE=basic` = login on every page and API call, `X-Robots-Tag: noindex, nofollow`, `/robots.txt` disallows all.
+Open without login: `/robots.txt`, and the health paths (`/healthz`, `/health/*`, `/api/health/*`) from private
+addresses only (the server's own healthcheck). Let's Encrypt still works (Caddy answers the challenge itself).
+
+**Set or change the password (client, as khalid):**
+1. `sudo bash /opt/masar/repo/infra/vps/gate-password.sh [--user NAME]`: type the password twice (min. 12 characters,
+   nothing is shown). Only the bcrypt hash and a new random `GATE_TOKEN` go into `/opt/masar/.env`; old gate cookies stop
+   working. Keep the password in the password manager and share it only with the testers.
+2. Switch on: `ACCESS_GATE=basic` in `/opt/masar/.env`, then run the script again with `--apply` (re-asks the password,
+   recreates only caddy), or the team runs `deploy.sh`.
+3. Check: the site asks for the login; after it the web app works (the login sets the `masar_gate` cookie, which lets
+   the app's `/api` and `/hubs` calls through, because those carry their own `Authorization: Bearer`).
+
+**What testers need to know:** browsers ask once per session; the cookie lasts 7 days. The **mobile app cannot use the
+gated domain** (it does not send the gate cookie/header), so mobile tests stay on staging until launch, or a later test
+build sends `X-Masar-Gate: <GATE_TOKEN>` (app change, not built). Scripts may send that header too; treat the token like
+a password.
+
+**Switch off:** `ACCESS_GATE=off` is allowed only without `DOMAIN` and with `PUBLIC_BIND_IP=127.0.0.1` (tunnel), or at
+the launch.
+
+**At the launch (outside R1):** `PUBLIC_LAUNCH=yes`, `ACCESS_GATE=off`, empty `GATE_*`, `deploy.sh` (recreates caddy):
+no login, no noindex, `/robots.txt` comes from the web app again. Not allowed together with `APP_MODE=prelaunch`.

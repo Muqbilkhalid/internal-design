@@ -52,6 +52,12 @@ public sealed partial class AuthService
                 return Result.Failure<SignInOutcome>(user?.Status == UserStatus.Deactivated ? Deactivated : Unauthenticated);
             }
 
+            if (await locks.CheckAsync(user, ct) is { } linkedLocked)
+            {
+                await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "code_locked", ct, method: method);
+                return Result.Failure<SignInOutcome>(linkedLocked);   // the provider token proves the identity
+            }
+
             if (await IsAdminAsync(user.Id, ct))
             {
                 // p8 M7 rule 4: admins never sign in with Google/Apple (an identity linked before the rule is refused too).
@@ -73,6 +79,12 @@ public sealed partial class AuthService
                 {
                     await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "deactivated", ct, method: method);
                     return Result.Failure<SignInOutcome>(user.Status == UserStatus.Deactivated ? Deactivated : Unauthenticated);
+                }
+
+                if (await locks.CheckAsync(user, ct) is { } matchedLocked)
+                {
+                    await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "code_locked", ct, method: method);
+                    return Result.Failure<SignInOutcome>(matchedLocked);   // a verified provider email matched: the identity is proven
                 }
 
                 if (await IsAdminAsync(user.Id, ct))
@@ -394,6 +406,11 @@ public sealed partial class AuthService
         if (user is null || user.Status != UserStatus.Active)
         {
             return Result.Failure<SignInOutcome>(user?.Status == UserStatus.Deactivated ? Deactivated : InvalidInvitation);
+        }
+
+        if (await locks.CheckAsync(user, ct) is { } inviteLocked)
+        {
+            return Result.Failure<SignInOutcome>(inviteLocked);   // the invitation token proves the account
         }
 
         var now = clock.GetUtcNow();

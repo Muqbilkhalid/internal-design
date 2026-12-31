@@ -10,8 +10,10 @@ namespace Platform.Modules.Identity.Infrastructure;
 /// for a short time per user; the instance that changes a status calls <see cref="Invalidate"/>, other instances wait out
 /// the time to live.
 /// </summary>
-public sealed class ActiveUserGuard(IMemoryCache cache)
+public sealed class ActiveUserGuard(IMemoryCache cache, TimeProvider? clock = null)
 {
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     /// <summary>How long a status answer is reused (at most one minute: the longest a token of a deactivated user can live elsewhere).</summary>
     public static readonly TimeSpan Ttl = TimeSpan.FromSeconds(30);
 
@@ -26,7 +28,8 @@ public sealed class ActiveUserGuard(IMemoryCache cache)
             return known;
         }
 
-        var active = await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.Id == userId && u.Status == UserStatus.Active, ct);
+        var now = _clock.GetUtcNow();   // p11: an account locked after too many wrong codes is not active until the lock ends
+        var active = await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.Id == userId && u.Status == UserStatus.Active && (u.LockedUntil == null || u.LockedUntil <= now), ct);
         cache.Set(Key(userId), active, Ttl);
         return active;
     }

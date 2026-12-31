@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -139,6 +140,12 @@ try
         builder.Services.AddSingleton<IPushSender, DevPushSender>();
     builder.Services.AddAuthRateLimiting(builder.Configuration);
     builder.Services.AddForwardedHeadersFromConfiguration(builder.Configuration);   // SEC-04: only the listed proxies are trusted
+    // p10 m4 (T5-6): Data Protection keys on a volume when DataProtection:KeysPath is set (VPS compose), so they survive
+    // restarts and redeploys. Unset (dev, staging, tests) = the framework default.
+    var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Masar");
+    var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+    if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+        dataProtection.PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
     builder.Services.AddPersistence(
         builder.Configuration,
         IdentityModule.Assembly,

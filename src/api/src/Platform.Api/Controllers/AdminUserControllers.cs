@@ -23,8 +23,8 @@ public sealed class AdminFreelancersController(AdminUserService users) : Control
     public async Task<IActionResult> List(
         [FromQuery(Name = "role")] string[]? roles, [FromQuery(Name = "serviceId")] Guid[]? serviceIds, [FromQuery(Name = "cityId")] Guid[]? cityIds,
         [FromQuery] string? status, [FromQuery] string? q, [FromQuery] int? workloadMin, [FromQuery] int? workloadMax, [FromQuery] decimal? ratingMin,
-        [FromQuery] string? sort, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
-        => Respond(await users.ListFreelancersAsync(new FreelancerFilter(roles, serviceIds, cityIds, status, q, workloadMin, workloadMax, ratingMin, sort, page, pageSize), cancellationToken));
+        [FromQuery] string? sort, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] bool? locked = null, CancellationToken cancellationToken = default)
+        => Respond(await users.ListFreelancersAsync(new FreelancerFilter(roles, serviceIds, cityIds, status, q, workloadMin, workloadMax, ratingMin, sort, page, pageSize, locked), cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<FreelancerDetail>(StatusCodes.Status200OK)]
@@ -80,8 +80,8 @@ public sealed class AdminAdminsController(AdminUserService users) : ControllerBa
 {
     [HttpGet]
     [ProducesResponseType<PagedResult<AdminUserItem>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
-        => Respond(await users.ListAdminsAsync(q, status, page, pageSize, cancellationToken));
+    public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] bool? locked = null, CancellationToken cancellationToken = default)
+        => Respond(await users.ListAdminsAsync(q, status, page, pageSize, cancellationToken, locked));
 
     /// <summary>Invites a new admin by email. 409 <c>email_already_registered</c> (also when the email belongs to a client, BR-01).</summary>
     [HttpPost]
@@ -117,6 +117,27 @@ public sealed class AdminAdminsController(AdminUserService users) : ControllerBa
     private IActionResult Respond<T>(Result<T> result) => result.IsSuccess ? Ok(result.Value) : this.ToResult(result.Error);
 }
 
+/// <summary>Account locks of any user (CR-3).</summary>
+[ApiController]
+[Authorize(Policy = Policies.Admin)]
+[Route("api/v1/admin/users")]
+public sealed class AdminUserLocksController(AdminUserService users) : ControllerBase
+{
+    /// <summary>
+    /// Lifts the lock of a client, freelancer or admin now (audit USER_UNLOCKED). Idempotent: an account that is not locked answers 200 unchanged.
+    /// 404 <c>not_found</c> for an unknown account. Admin role with a second factor required.
+    /// </summary>
+    [HttpPost("{id:guid}/unlock")]
+    [ProducesResponseType<AdminUserItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Unlock(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await users.UnlockAsync(User.ToCurrentUser(), id, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToResult(result.Error);
+    }
+}
+
 /// <summary>Client accounts (FR-15).</summary>
 [ApiController]
 [Authorize(Policy = Policies.Admin)]
@@ -127,8 +148,8 @@ public sealed class AdminClientsController(AdminUserService users) : ControllerB
     [HttpGet]
     [ProducesResponseType<PagedResult<AdminUserItem>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
-        => Respond(await users.ListClientsAsync(q, status, page, pageSize, cancellationToken));
+    public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] bool? locked = null, CancellationToken cancellationToken = default)
+        => Respond(await users.ListClientsAsync(q, status, page, pageSize, cancellationToken, locked));
 
     /// <summary>Profile, contacts (visible to admins), status, project counts by status, consent dates.</summary>
     [HttpGet("{id:guid}")]

@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Navigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field, Input } from '../../shared/ui';
-import { errorMessage } from '../../shared/lib/errors';
+import { authError, isAttemptsExceeded } from './AccountLocked';
 import { mfaSend, mfaVerify } from './authService';
 import type { MfaChallenge } from './authService';
 import { AuthCard, AuthLink } from './components/parts';
@@ -25,13 +26,14 @@ export default function MfaPage() {
   // A resend returns a new challenge (new mfaToken, expiry, delay); the old token is dead, so replace it.
   const [sent, setSent] = useState<MfaChallenge | null>(null);
   const challenge = sent ?? initial;
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ReactNode>(null);
   const [resent, setResent] = useState(false);
   const { left, restart } = useCooldown(Number(challenge?.resendAfterSeconds ?? 60));
   const schema = useSchema(makeSchema);
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<{ code: string }>({ resolver: zodResolver(schema), defaultValues: { code: '' } });
 
@@ -43,7 +45,12 @@ export default function MfaPage() {
     try {
       await finish({ kind: 'tokens', tokens: await mfaVerify(challenge.mfaToken, code.trim()) });
     } catch (e) {
-      setFormError(errorMessage(e, t));
+      setFormError(authError(e, t));
+      if (isAttemptsExceeded(e)) {
+        // The code is used up: clear the field and let "send a new code" work at once.
+        reset({ code: '' });
+        restart(0);
+      }
     }
   });
 
@@ -55,7 +62,7 @@ export default function MfaPage() {
       setResent(true);
       restart(Number(next.resendAfterSeconds ?? 60));
     } catch (e) {
-      setFormError(errorMessage(e, t));
+      setFormError(authError(e, t));
     }
   }
 

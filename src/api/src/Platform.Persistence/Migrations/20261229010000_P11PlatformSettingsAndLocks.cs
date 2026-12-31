@@ -44,6 +44,9 @@ public sealed class P11PlatformSettingsAndLocks : Migration
                 CONSTRAINT ck_platform_settings__lock_minutes CHECK (lock_minutes BETWEEN 1 AND 43200),
                 CONSTRAINT ck_platform_settings__support_email CHECK (char_length(support_email) <= 254 AND position('@' in support_email) > 1)
             );
+            -- Explicit REVOKE: on a brand-new database the initial default privileges still give dsr_app DELETE
+            -- (the p8 M2 tightening lives in fix-grants-p8m2.sql, not in a migration). p11 t5 drill finding P11-DB-1.
+            REVOKE ALL ON app.platform_settings FROM dsr_app, dsr_retention;
             GRANT SELECT, INSERT, UPDATE ON app.platform_settings TO dsr_app;
             GRANT SELECT ON app.platform_settings TO dsr_retention;
 

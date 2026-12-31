@@ -22,6 +22,7 @@ public sealed partial class AuthService(
     ISmsSender sms,
     ISmsSettings smsSettings,
     ISecuritySettings securitySettings,
+    CodeLockService locks,
     IEmailSender email,
     IExternalTokenVerifier externalVerifier,
     ILogger<AuthService> logger,
@@ -303,6 +304,13 @@ public sealed partial class AuthService(
 
         user.AccessFailedCount = 0;
         user.LockoutEnd = null;
+        if (await locks.CheckAsync(user, ct) is { } codeLock)
+        {
+            // p11 (CR-3): only reached with the right password, so the lock is shown to the owner only (no enumeration).
+            await RecordAsync(user.Id, "SIGN_IN_FAILED", "FAILURE", "code_locked", ct);
+            return Result.Failure<SignInOutcome>(codeLock);
+        }
+
         if (await NeedsEmailVerificationAsync(user, ct))
         {
             // Only reached with the right password, so it reveals nothing to someone who does not know it.
@@ -376,6 +384,11 @@ public sealed partial class AuthService(
 
         if (token.RevokedAt is not null)
         {
+            if (token.RevokedReason == "LOCKED" && await locks.CheckAsync(token.UserId, ct) is { } stillLocked)
+            {
+                return Result.Failure<AuthTokens>(stillLocked);   // the session was ended by the code lock; the refresh token proves it was theirs
+            }
+
             if (token.RevokedReason == "DEACTIVATED"
                 && await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.Id == token.UserId && u.Status == UserStatus.Deactivated, ct))
             {
@@ -411,6 +424,12 @@ public sealed partial class AuthService(
             }
 
             return Result.Failure<AuthTokens>(Unauthenticated with { Message = "The refresh token is not valid." });
+        }
+
+        if (await locks.CheckAsync(user, ct) is { } lockedNow)
+        {
+            await RevokeFamilyAsync(token.FamilyId, "LOCKED", now, ct);
+            return Result.Failure<AuthTokens>(lockedNow);
         }
 
         if (await NeedsEmailVerificationAsync(user, ct))
@@ -463,6 +482,11 @@ public sealed partial class AuthService(
         if (user is null || user.Status != UserStatus.Active)
         {
             return Result.Failure<AuthTokens>(Unauthenticated with { Message = "The refresh token is not valid." });
+        }
+
+        if (await locks.CheckAsync(user, ct) is { } lockedInGrace)
+        {
+            return Result.Failure<AuthTokens>(lockedInGrace);
         }
 
         var (pair, _) = await IssueWithIdAsync(user, token.ClientType, token.FamilyId, token.AuthMethods, ct);
@@ -550,6 +574,11 @@ public sealed partial class AuthService(
     {
         var roles = await LoadRolesAsyncForNew(user, ct);
         var now = clock.GetUtcNow();
+        if (user.ConsecutiveFailedCodes != 0)
+        {
+            user.ConsecutiveFailedCodes = 0;   // p11 (CR-3): a successful sign-in resets the failed-codes-in-a-row counter
+        }
+
         var raw = JwtTokenService.NewRefreshToken();
         var refreshId = Guid.CreateVersion7();
         db.Add(new RefreshToken

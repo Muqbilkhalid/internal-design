@@ -13,7 +13,7 @@ public static class ApiProblems
     {
         "validation_failed" or "body_or_attachment_required" or "otp_attempts_exceeded" =>StatusCodes.Status400BadRequest,
         "unauthenticated" or "token_expired" => StatusCodes.Status401Unauthorized,
-        "forbidden" or "chat_read_only" or "account_deactivated" or "mfa_required" or "reauth_required"
+        "forbidden" or "chat_read_only" or "account_deactivated" or "account_locked" or "mfa_required" or "reauth_required"
             or "email_not_verified" or "external_sign_in_not_allowed" => StatusCodes.Status403Forbidden,
         "not_found" => StatusCodes.Status404NotFound,
         "status_changed" or "transition_not_allowed" or "email_already_registered" or "account_has_active_services" or "provider_already_linked"
@@ -32,7 +32,7 @@ public static class ApiProblems
         _ => StatusCodes.Status422UnprocessableEntity,
     };
 
-    public static ProblemDetails Create(HttpContext context, string code, string title, IReadOnlyDictionary<string, string[]>? errors = null)
+    public static ProblemDetails Create(HttpContext context, string code, string title, IReadOnlyDictionary<string, string[]>? errors = null, IReadOnlyDictionary<string, object?>? extensions = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         var problem = new ProblemDetails
@@ -42,6 +42,14 @@ public static class ApiProblems
             Status = StatusFor(code),
         };
         Decorate(context, problem, code, errors);
+        if (extensions is not null)
+        {
+            foreach (var (key, value) in extensions)
+            {
+                problem.Extensions[key] = value;   // e.g. account_locked: lockedUntil, supportEmail
+            }
+        }
+
         return problem;
     }
 
@@ -59,7 +67,7 @@ public static class ApiProblems
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(error);
-        var problem = Create(controller.HttpContext, error.Code, error.Message, error.Errors);
+        var problem = Create(controller.HttpContext, error.Code, error.Message, error.Errors, error.Extensions);
         var result = new ObjectResult(problem) { StatusCode = problem.Status };
         result.ContentTypes.Add(ContentType);
         return result;

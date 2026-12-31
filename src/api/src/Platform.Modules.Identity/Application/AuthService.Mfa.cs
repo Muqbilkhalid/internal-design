@@ -87,17 +87,22 @@ public sealed partial class AuthService
             return Result.Failure<MfaChallenge>(InvalidMfaToken);
         }
 
+        var user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.Id == row.UserId, ct);
+        if (user is null || user.Status != UserStatus.Active)
+        {
+            return Result.Failure<MfaChallenge>(InvalidMfaToken);
+        }
+
+        if (await locks.CheckAsync(user, ct) is { } sendLocked)
+        {
+            return Result.Failure<MfaChallenge>(sendLocked);   // the mfa token proves the password: the lock may be shown
+        }
+
         var o = authOptions.Value;
         var sentToday = await db.Set<OtpRequest>().AsNoTracking().CountAsync(r => r.UserId == row.UserId && r.Purpose == "MFA" && r.CreatedAt > now.AddDays(-1), ct);
         if (row.CreatedAt > now.AddSeconds(-o.OtpResendGapSeconds) || sentToday >= o.OtpPerDay * 2)
         {
             return Result.Failure<MfaChallenge>(new Error("rate_limited", "Wait a moment before asking for another code."));
-        }
-
-        var user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.Id == row.UserId, ct);
-        if (user is null || user.Status != UserStatus.Active)
-        {
-            return Result.Failure<MfaChallenge>(InvalidMfaToken);
         }
 
         await db.Set<OtpRequest>().Where(r => r.UserId == user.Id && r.Purpose == "MFA" && r.ConsumedAt == null)
@@ -124,6 +129,13 @@ public sealed partial class AuthService
             return Result.Failure<SignInOutcome>(row is null ? InvalidMfaToken : InvalidCode);
         }
 
+        var lockCandidate = await db.Set<AppUser>().AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.Status == UserStatus.Active, ct);
+        if (lockCandidate is not null && await locks.CheckAsync(lockCandidate, ct) is { } verifyLocked)
+        {
+            _ = actionTokens.HashOtp(row.Id, code);
+            return Result.Failure<SignInOutcome>(verifyLocked);   // the mfa token proves the password: the lock may be shown
+        }
+
         if (row.Attempts >= row.MaxAttempts)
         {
             _ = actionTokens.HashOtp(row.Id, code);
@@ -132,10 +144,11 @@ public sealed partial class AuthService
 
         if (!CryptographicOperations.FixedTimeEquals(actionTokens.HashOtp(row.Id, code), row.CodeHash))
         {
-            var exhausted = await RegisterWrongOtpTryAsync(row.Id, ct);   // atomic, same counter as the SMS codes
-            // p11 t4: a code that fails completely (exhausted) is where the failed-codes-in-a-row counter of the admin goes up.
+            var wrongTry = await RegisterWrongOtpTryAsync(row.Id, ct);   // atomic, same counter as the SMS codes
+            var exhausted = wrongTry.Exhausted;
             db.Add(NewEvent(row.UserId, "MFA_FAILED", "FAILURE", exhausted ? "mfa_bad_code_locked" : "bad_code", "MFA_EMAIL"));
             await db.SaveChangesAsync(ct);
+            await locks.CodeFailedAsync(row.UserId, wrongTry, ct);   // p11 t4: a code that failed completely counts once (an admin is only ever locked temporarily and never as the last admin)
             return Result.Failure<SignInOutcome>(exhausted ? OtpAttemptsExceeded : InvalidCode);
         }
 

@@ -46,7 +46,31 @@ If the tag was pruned, rebuild it: check out that commit and `deploy.sh --tag <t
 
 - Restart one service: `docker compose restart api` (config unchanged) or `docker compose up -d --force-recreate api` (after a `.env` change). Postgres: avoid restarting during work; it needs a clean stop (`docker compose stop postgres`, the default 10 s grace is raised in compose).
 - Order after a full reboot: Docker starts the stack itself (`restart: unless-stopped`); check `status.sh` after 3 minutes (ClamAV is slow).
-- Disk: `df -h /`, `docker system df`, `du -sh /opt/masar/backups`. Watch `uploads` and `pgdata` (in `status.sh`). Alert threshold proposal: 80 % used (m5).
+- Disk: `df -h /`, `docker system df`, `du -sh /opt/masar/backups`. Watch `uploads` and `pgdata` (in `status.sh`). Thresholds and automatic checks: section 6a.
+
+### 6a. Free-space checks and uploads growth (m4, R3M3-7)
+
+Nothing starts on a nearly full disk. Every refusal writes a crit line to the journal (`journalctl -t masar-alert`)
+and to `/var/log/masar/alerts.log`.
+
+| Where | Check | Setting (default) |
+|---|---|---|
+| `deploy.sh` step 0 | ≥ N GB free on `/var/lib/docker` before an image build, ≥ 1 GB in the backups folder before the pre-migrate dump; a failed deploy (not healthy → rollback) also alerts | `DEPLOY_MIN_FREE_GB` in `/opt/masar/.env` (5) |
+| `masar-backup` pre-flight | free space in `/opt/masar/backups` ≥ 2 × (database size + uploads + DP keys) + margin, else no backup and an alert; every `fail()` now also writes `alerts.log` | `BACKUP_MIN_FREE_GB` in `/etc/masar/backup.conf` (1) |
+| `masar-healthcheck` (5 min) | WARN < 10 GB free or ≥ 80 % used, CRIT < 5 GB or ≥ 90 %; alert only on a state change, then a reminder every 6 h | `MIN_FREE_GB`, `MIN_FREE_GB_CRIT`, `DISK_WARN/CRIT` in `/etc/masar/healthcheck.conf` |
+| `masar-healthcheck` summary | `uploads <MB> | backups <MB>` on every journal line (`journalctl -t masar-health`) = growth trend; WARN above the uploads limit | `UPLOADS_WARN_GB` (40) |
+
+**Uploads growth (estimate, assumption until real data exists):** design files/photos ≈ 50–150 MB per project
+(limits in the upload API). At 50 new projects a month that is ≈ 2.5–7.5 GB/month, so the 125 GB disk (≈ 110 GB free
+on 2026-12-31, uploads 4 KB) lasts more than a year, but every backup copies the whole uploads volume: local backups
+(14 days, min 3) can grow to 3–14 × uploads. **Action thresholds:** uploads > 40 GB (WARN) or free < 10 GB → plan one of:
+bigger netcup disk/plan, an attached storage volume for `masar_uploads`, or the S3 adapter (p9 M1, already built) with
+a Saudi object storage; and shorten `LOCAL_KEEP_DAYS` meanwhile. Check the trend monthly:
+`journalctl -t masar-health --since -30d | grep -o 'uploads [0-9]* MB' | sed -n '1p;$p'`.
+
+Forced test (after install, safe, no data change): `sudo BACKUP_MIN_FREE_GB=100000 masar-backup --db-only --local-only --reason t3-test`
+must refuse with "not enough free disk space" and add an alert line; `DEPLOY_MIN_FREE_GB=100000` (temporarily in `.env`)
+makes `deploy.sh` stop at step 0 before any change.
 - Images: pruned automatically by deploy. Manual: `docker image prune -f` (dangling only) and `docker builder prune -f --filter until=168h`. **Never** run `docker system prune --volumes` or `docker volume prune`: it can delete `pgdata` and `uploads`.
 - Never run `docker compose down -v`.
 

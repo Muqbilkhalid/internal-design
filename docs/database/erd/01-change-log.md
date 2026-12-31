@@ -1,6 +1,16 @@
 <!-- Part 1 of 9 of erd.md (database/erd.md). Contents: ../erd.md -->
 ## Change log
 
+### v1.4 (2026-12-29): p11 M1 (CR-2/CR-3), migrations `P11PlatformSettingsAndLocks` … `P11LockChecks`
+| Ref | Change |
+|---|---|
+| p11 t1 | New single-row table `app.platform_settings` (SMS + code-lock settings, no credentials). `users` + `consecutive_failed_codes`, `locked_until`, `locked_at`, `lock_reason` + partial index `ix_users__locked_until`. Details in part 04, §2.1a |
+| p11 t2/t4 | Enum lists: `audit_log.entity_type` + `PLATFORM_SETTINGS`; `refresh_tokens.revoked_reason` + `LOCKED` |
+| p11 t3 | `user_action_tokens` + `max_attempts smallint NOT NULL DEFAULT 3` (CHECK 1–10) |
+| P11-DB-1 | `REVOKE ALL` on `platform_settings` before its GRANTs: `dsr_app` has SELECT/INSERT/UPDATE only, even on a fresh database |
+| P11-DB-6/7 | `dsr_retention` has no access to `platform_settings`. Two CHECKs on `users`: `ck_users__lock_reason_with_lock`, `ck_users__lock_times_order` (added NOT VALID + VALIDATE) |
+| Review | `docs/database/reviews/2026-12-29-p11-m1.md` (approve with conditions) |
+
 ### v1.3 (2026-12-19): P3 M1 DBA review fixes, migration `20261219030000_P3M1Fixes`
 | Ref | Change |
 |---|---|

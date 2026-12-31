@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Apple } from 'lucide-react';
 import { Alert, Button } from '../../../shared/ui';
-import { errorMessage, needsProfile } from '../../../shared/lib/errors';
+import { needsProfile } from '../../../shared/lib/errors';
+import { authError } from '../AccountLocked';
 import { toLanguage } from '../../../shared/lib/i18n';
 import { signInExternal } from '../authService';
 import type { ExternalProvider } from '../authService';
@@ -15,7 +17,7 @@ export function ExternalSignIn({ mode }: { mode: 'signIn' | 'signUp' }) {
   const { t, i18n } = useTranslation();
   const { finish } = useAuthFlow();
   const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const googleRef = useRef<HTMLDivElement>(null);
   const googleConfigured = googleClientId() !== '';
@@ -30,7 +32,7 @@ export function ExternalSignIn({ mode }: { mode: 'signIn' | 'signUp' }) {
       if (needsProfile(e)) {
         await navigate('/auth/complete-profile', { state: { kind: provider, idToken, nonce } });
       } else {
-        setError(errorMessage(e, t));
+        setError(authError(e, t));
       }
     } finally {
       setBusy(false);

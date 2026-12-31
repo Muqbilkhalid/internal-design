@@ -217,5 +217,32 @@ Production, whatever `ApiDocs:Enabled` says.
 | Worker | `ConnectionStrings__Retention` | required (purge login) |
 | Worker | `Senders__Email__Provider`, `Senders__Push__Provider` | required only when `Notifications__DispatcherHost` = `Worker` |
 
-Email (`Smtp`) and push (`Fcm`) are implemented (p9 M1); until the SMS provider (Msegat, p9 M2) exists the SMS name cannot be a real one in
-practice. A new provider's implementation must be registered in `Platform.Api/Program.cs` (and the Worker) and added to the guard before it can be named here.
+Email (`Smtp`) and push (`Fcm`) are implemented (p9 M1); SMS (`Msegat`) is implemented (p9 M2). A new provider's
+implementation must be registered in `Platform.Api/Program.cs` (and the Worker) and added to the guard before it can be named here.
+
+## 11. SMS and code-lock settings in the database (p11, CR-2/CR-3)
+
+From p11 the SMS and lock settings live in **one row, `app.platform_settings`**, edited on the admin page
+(`/api/v1/admin/settings/sms`). Credentials are **never** in that row: they stay in the secret store as in §10.
+- **Seed on first read:**
+  - The first time the API reads the settings, it creates the row from configuration (`INSERT … ON CONFLICT DO NOTHING`):
+    `Senders:Sms:Provider`, `Senders:Sms:Msegat:Sender`, `Sms:OtpCodeLength`, `Sms:Templates:Otp:AR/EN`, `Sms:OtpMaxAttempts`.
+  - Security defaults: 3 failed codes before a lock, 1440 lock minutes, support email `support@masar-tech.io`.
+  - After that the **database wins**; the config values are only a fallback if the row can't be read.
+  - Staging therefore keeps 4 digits, `auth-mseg` and `Pin Code is: {code}`.
+- **Applied without a restart:** a save clears the in-memory copy at once. Another API instance would pick it up within 60 s
+  (prod runs 1 instance).
+- **Production:**
+  - The admin page refuses provider `Dev`, sender `auth-mseg`, the free-test text and a length below 6
+    (`not_allowed_in_production`).
+  - At startup the guard checks both the config (§10, still needed because the first start seeds from it) and the values in force.
+- **New setting `Sms:TestSendPerHour`** (default 5): test SMS per admin per hour from the page. It is counted in memory,
+  so it assumes one API instance.
+- **Code rules:** wrong tries per code and failed codes before a lock are read when a code is made; a change applies to new codes only.
+  The lock is 24 h by default; an admin can unlock early (`POST /api/v1/admin/users/{id}/unlock`).
+- **DbTool drills:**
+  - `DSR_TARGET_DATABASE=<scratch db>` makes `info` and `migrate` use that database whatever the stored connection string says.
+  - `migrate` prints `Connected database: …` and refuses if it doesn't match.
+  - `migrate --to <MigrationId>` (rollback, runs `Down()`) is refused without `DSR_TARGET_DATABASE`.
+  - Use it on scratch databases only (`docs/build/p11-m1-verification.md` "t5 drill log").
+- **Rollback after go-live:** see `docs/operations/backup-restore.md` §10. Rolling p11 back after go-live = restore, not `Down()`.

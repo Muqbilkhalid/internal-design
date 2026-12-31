@@ -6,11 +6,12 @@ import { Button, Field, Input } from '../../shared/ui';
 import { USER_STATUSES, WORK_ROLES, listFreelancers } from './adminService';
 import { LoadState, PageHeader, Pager, SelectField, StatusBadge, Table, Td, Th, formatDate, useLoad } from './ui';
 import { UserActions } from './UserActions';
+import { LockBadge, LockedFilter } from './LockInfo';
 
 /** /admin/freelancers: filters (status, work role, search), paging, row actions. */
 export default function FreelancersPage() {
   const { t, i18n } = useTranslation();
-  const [filters, setFilters] = useState({ status: '', role: '', q: '', page: 1 });
+  const [filters, setFilters] = useState({ status: '', locked: '', role: '', q: '', page: 1 });
   const [search, setSearch] = useState('');
   const { data, error, loading, reload } = useLoad(() => listFreelancers(filters), JSON.stringify(filters));
 
@@ -49,6 +50,7 @@ export default function FreelancersPage() {
             </option>
           ))}
         </SelectField>
+        <LockedFilter value={filters.locked} onChange={(locked) => setFilters({ ...filters, locked, page: 1 })} />
         <div className="flex items-end">
           <Button type="submit" variant="secondary">
             {t('admin.searchButton')}
@@ -85,6 +87,9 @@ export default function FreelancersPage() {
                     <Td>{f.workRoles.map((r) => t(`admin.workRole.${r}`, { defaultValue: r })).join(' / ')}</Td>
                     <Td>
                       <StatusBadge status={f.status} />
+                      <div>
+                        <LockBadge user={f} />
+                      </div>
                     </Td>
                     <Td>{t('admin.freelancers.workloadValue', { open: f.openWorkload, offers: f.pendingOffers })}</Td>
                     <Td>{formatDate(f.lastSignInAt, i18n.language)}</Td>

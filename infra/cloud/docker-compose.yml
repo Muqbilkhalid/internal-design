@@ -39,6 +39,8 @@ services:
       Scanner__ClamAvHost: ${CLAMAV_HOST:-clamav}
       Scanner__ClamAvPort: ${CLAMAV_PORT:-3310}
       Uploads__SigningKey: ${UPLOADS_SIGNING_KEY:?set UPLOADS_SIGNING_KEY}
+      # p10 m4 (T5-6): required by ProductionStartupGuard; the key ring must survive restarts (shared volume if 2+ instances).
+      DataProtection__KeysPath: /var/lib/dsr/dp-keys
       ForwardedHeaders__KnownProxies__0: ${FORWARDED_KNOWN_PROXY:-}
       ForwardedHeaders__KnownNetworks__0: ${FORWARDED_KNOWN_NETWORK:-}
       AllowedHosts: ${ALLOWED_HOSTS:?set ALLOWED_HOSTS}

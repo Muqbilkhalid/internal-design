@@ -19,6 +19,7 @@ public sealed class EmailAccountService(
     IOptions<AuthOptions> options,
     TimeProvider clock,
     ISecuritySettings securitySettings,
+    CodeLockService locks,
     ILogger<EmailAccountService> logger)
 {
     /// <summary>Same answer as the SMS codes: the last wrong try and every later try (even the right code) say 400 <c>otp_attempts_exceeded</c>.</summary>
@@ -79,10 +80,11 @@ public sealed class EmailAccountService(
 
             if (!CryptographicOperations.FixedTimeEquals(tokens.HashCode(token.UserId, code), token.CodeHash!))
             {
-                var exhausted = await RegisterWrongTryAsync(token.Id, ct);
-                // p11 t4: a code that fails completely (exhausted) is where the failed-codes-in-a-row counter of the user goes up.
+                var wrongTry = await locks.CountWrongTryAsync(CodeLockService.CodeTable.ActionToken, token.Id, ct);   // atomic: exactly one try completes a code
+                var exhausted = wrongTry.Exhausted;
                 db.Add(NewEvent(token.UserId, "EMAIL_VERIFICATION_FAILED", "FAILURE", exhausted ? "email_verify_bad_code_locked" : "bad_code", null));
                 await db.SaveChangesAsync(ct);
+                await locks.CodeFailedAsync(token.UserId, wrongTry, ct);   // p11 t4: a code that failed completely counts once for the user
                 return Result.Failure<VerifiedEmail>(exhausted ? AttemptsExceeded : InvalidCode);
             }
 
@@ -100,6 +102,12 @@ public sealed class EmailAccountService(
             return Result.Failure<VerifiedEmail>(InvalidCode);
         }
 
+        if (await locks.CheckAsync(user, ct) is { } accountLocked)
+        {
+            return Result.Failure<VerifiedEmail>(accountLocked);   // the link or the right code proves the mailbox: the lock may be shown
+        }
+
+        user.ConsecutiveFailedCodes = 0;   // p11: a correct code resets the failed-codes-in-a-row counter
         token.ConsumedAt = now;
         if (!user.EmailConfirmed)
         {
@@ -110,22 +118,6 @@ public sealed class EmailAccountService(
         await db.SaveChangesAsync(ct);
         await tokens.InvalidateOpenAsync(user.Id, ActionPurposes.EmailVerification, ct);
         return Result.Success(new VerifiedEmail(user, byCode));
-    }
-
-    /// <summary>
-    /// Counts one wrong try. The update only succeeds while tries are left, so parallel wrong tries cannot buy extra attempts.
-    /// Returns true when this try used up the last attempt (or none was left).
-    /// </summary>
-    private async Task<bool> RegisterWrongTryAsync(Guid tokenId, CancellationToken ct)
-    {
-        var rows = await db.Set<UserActionToken>().Where(t => t.Id == tokenId && t.Attempts < t.MaxAttempts)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Attempts, t => (short)(t.Attempts + 1)), ct);
-        if (rows == 0)
-        {
-            return true;
-        }
-
-        return await db.Set<UserActionToken>().AsNoTracking().Where(t => t.Id == tokenId).Select(t => t.Attempts >= t.MaxAttempts).FirstOrDefaultAsync(ct);
     }
 
     /// <summary>

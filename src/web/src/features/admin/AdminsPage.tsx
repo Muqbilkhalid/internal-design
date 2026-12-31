@@ -7,6 +7,7 @@ import { emailRule, fullNameRule, normalizeSaudiMobile } from '../auth/validatio
 import { USER_STATUSES, inviteAdmin, listAdmins } from './adminService';
 import { LoadState, Modal, PageHeader, Pager, Select, SelectField, StatusBadge, Table, Td, Th, formatDate, useLoad } from './ui';
 import { UserActions } from './UserActions';
+import { LockBadge, LockedFilter } from './LockInfo';
 
 function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
@@ -79,7 +80,7 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
 /** /admin/admins: list with filters, invite, deactivate / reactivate, resend invitation. */
 export default function AdminsPage() {
   const { t, i18n } = useTranslation();
-  const [filters, setFilters] = useState({ status: '', q: '', page: 1 });
+  const [filters, setFilters] = useState({ status: '', locked: '', q: '', page: 1 });
   const [search, setSearch] = useState('');
   const [inviting, setInviting] = useState(false);
   const [invited, setInvited] = useState(false);
@@ -112,6 +113,7 @@ export default function AdminsPage() {
             </option>
           ))}
         </SelectField>
+        <LockedFilter value={filters.locked} onChange={(locked) => setFilters({ ...filters, locked, page: 1 })} />
         <div className="flex items-end">
           <Button type="submit" variant="secondary">
             {t('admin.searchButton')}
@@ -141,6 +143,9 @@ export default function AdminsPage() {
                     </Td>
                     <Td>
                       <StatusBadge status={a.status} />
+                      <div>
+                        <LockBadge user={a} />
+                      </div>
                     </Td>
                     <Td>{formatDate(a.lastSignInAt, i18n.language)}</Td>
                     <Td>

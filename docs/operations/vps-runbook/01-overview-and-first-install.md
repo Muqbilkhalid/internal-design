@@ -64,7 +64,8 @@ You need: the VPS with root SSH (key login), Debian 13, the repo URL and a deplo
 8. **First admin**: run once, with the password in an environment variable you type yourself (it never goes in a file or in history):
    `cd /opt/masar/repo/infra/vps && read -rs P && docker compose --profile tools run --rm -T -e DSR_BOOTSTRAP_ADMIN_PASSWORD="$P" migrate bootstrap-admin --email <admin-email>; unset P`
    (Command shape from the setup notes in `infra/vps/README.md`; t5 confirms it. Admin sign-in needs an email code: in prelaunch it is in the dev outbox volume, see part 3, section 7.)
-9. **Database grants**: run `infra/db/fix-grants-p8m2.sql` once as a DBA step (m3 covers it; do not skip it before launch).
+9. **Database grants**: set automatically by the `ProductionGrants` EF migration during the first deploy; `deploy.sh` then runs
+   `infra/db/check-grants.sql` and stops if anything is wrong (repair for drift: `infra/db/fix-grants-p8m2.sql` as postgres).
 
 ## 4. Access over an SSH tunnel (prelaunch)
 

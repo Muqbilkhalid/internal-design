@@ -134,7 +134,7 @@ Scripts in `infra/vps/`; evidence in `docs/testing/runs/2026-12-29-r1-m3-backups
 |---|---|
 | Nightly backup | `masar-backup.timer`, **00:30 UTC** (03:30 Riyadh), catches up after downtime |
 | Before every migration | `deploy.sh` → `/opt/masar/hooks/pre-migrate` → database dump, local only. If it fails, deploy stops before migrating |
-| Contents of one backup | `db.dump` (`pg_dump -Fc -Z 6`, taken first), `globals.sql` (roles, no passwords), `uploads.tar` (uploads volume, taken after the dump), `manifest.txt` (release, migrations, file count, sha256) |
+| Contents of one backup | `db.dump` (`pg_dump -Fc -Z 6`, taken first), `globals.sql` (roles, no passwords), `uploads.tar` (uploads volume, taken after the dump), `dp-keys.tar` (API Data Protection key ring, volume `masar_dp-keys`, full backups since p10 m4; plain XML inside the encrypted bundle), `manifest.txt` (release, migrations, file counts incl. `dp_key_files`, sha256) |
 | Encryption | gpg symmetric AES-256 on the server, passphrase `/etc/masar/backup.key` (root 600, generated on the server). **The client keeps a copy in his password manager**: without it no backup can be restored |
 | Local copies | `/opt/masar/backups/masar-<UTC stamp>-<reason>.tar.gpg`, kept 14 days, never fewer than the newest 3 |
 | Off-server | rclone to the client's dedicated pCloud account (US), folder `masar-backups`, files older than 30 days deleted; pCloud Rewind stays on. Connected by the client (runbook part 06); until then the backup stays local and logs a WARN |
@@ -166,7 +166,7 @@ In short:
 3. Start only `postgres`. The init script creates the roles; **do not apply `globals.sql`**.
 4. Restore: `pg_restore --clean --if-exists`.
 5. `infra/db/check-grants.sql` must print an empty line.
-6. Unpack the uploads.
+6. Unpack the uploads and the Data Protection keys (`dp-keys.tar` → volume `masar_dp-keys`, before the API starts).
 7. Deploy the same tag.
 
 `.env`, `secrets/` and `backup.key` must be in the client's password manager too. Without the key no backup can be read.
@@ -182,8 +182,10 @@ finds a problem. The checks are:
 - the default privileges give `dsr_app` more than SELECT
 - the `dsr_app` connection limit is not between 1 and 60
 
-`masar-healthcheck` runs the same check every 5 minutes as a WARN. The repair script is `infra/db/fix-grants-p8m2.sql`;
-it becomes an EF migration in m3 t6.
+`masar-healthcheck` runs the same check every 5 minutes as a WARN. Since p10 m4 the grants are set by the EF migration
+`20261231010000_ProductionGrants` during the normal `migrate` (no manual step on a new server; Down is a no-op, so a
+rollback never loosens them). `infra/db/fix-grants-p8m2.sql` stays as the manual repair for drift. The connection
+limit is not in the migration (it needs CREATEROLE): the VPS init script sets it.
 
 ### 9.4 Drill results
 
@@ -203,3 +205,19 @@ Planned, not built (m3 t7, DBA R3M3-6/-7):
 - a monthly backup kept 12 months in `masar-backups/monthly/`; waits for the client's yes/no and pCloud space
 - a free-space check before each backup (≥ 3 × the last bundle)
 - uploads split out of the nightly bundle: a weekly full copy plus a sync of the immutable files
+
+## 10. Migration rollback rules (p11, DBA review 2026-12-29-p11-m1)
+- **After go-live, rolling back a release with migrations = restore**: use the pre-migrate dump that `deploy.sh` takes before every
+  migration (§9), not EF `Down()`. This applies to the p11 migrations in particular:
+  - `P11AuditPlatformSettings` `Down()` fails by design once `PLATFORM_SETTINGS` audit rows exist (append-only log);
+  - other `Down()`s drop the settings row and the lock data.
+
+  If only the code must go back, roll back the image (`rollback.sh`) and keep the schema. The p11 schema is additive, and older
+  code ignores it.
+- `Down()` is for **scratch-database drills only**: `DSR_TARGET_DATABASE=<scratch> DbTool migrate --to <MigrationId>`. DbTool
+  refuses a rollback without that variable and prints the database it is connected to.
+- **New CHECK constraints on large tables** are added `NOT VALID` and then `VALIDATE CONSTRAINT`, so writers are blocked only briefly
+  (pattern of `P11LockChecks`).
+- **A new server** gets its grants from the `ProductionGrants` migration (p10 m4) during the first `migrate`; no manual
+  `fix-grants-p8m2.sql` step. `check-grants.sql` must then pass before the deploy continues (drill:
+  `docs/testing/runs/2026-12-31-r1-m4a.md` §A2).

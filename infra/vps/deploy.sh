@@ -86,6 +86,13 @@ main() {
   export IMAGE_TAG
   compose config -q || die "compose file or .env is invalid (see the message above)"
 
+  # ---- 0. disk space (m4 R3M3-7): images are built in /var/lib/docker, the pre-migrate dump goes to the backups folder.
+  local min_gb
+  min_gb="$(env_get DEPLOY_MIN_FREE_GB 5)"
+  [[ $min_gb =~ ^[0-9]+$ ]] || die "DEPLOY_MIN_FREE_GB must be a whole number of GB"
+  [[ $DO_BUILD -eq 0 ]] || check_free_space /var/lib/docker "$min_gb" "deploy (image build)" || die "deploy stopped before any change"
+  [[ $DO_MIGRATE -eq 0 ]] || check_free_space "$(env_get BACKUP_DIR "$MASAR_HOME/backups")" 1 "deploy (pre-migrate dump)" || die "deploy stopped before any change"
+
   # ---- 1. images
   if [[ $DO_BUILD -eq 1 ]]; then
     info "building images (api, worker, web, migrate) ..."
@@ -119,9 +126,10 @@ main() {
     # m3 (R3M3-2/-4): read-only grants check; a failure stops the deploy before the new images start.
     local grants_sql="$REPO_DIR/infra/db/check-grants.sql" bad
     if [[ -f $grants_sql ]]; then
+      # shellcheck disable=SC2016 # $POSTGRES_APP_DB is expanded inside the container on purpose
       bad="$(compose exec -T postgres sh -c 'psql -X -q -At -U postgres -d "$POSTGRES_APP_DB" -v ON_ERROR_STOP=1' <"$grants_sql")" \
         || die "grants check could not run; the running stack was NOT changed"
-      [[ -z $bad ]] || die "grants check FAILED ($bad). Run infra/db/fix-grants-p8m2.sql as postgres (runbook 06 / backup-restore §9.3), then deploy again. Running stack NOT changed"
+      [[ -z $bad ]] || die "grants check FAILED ($bad). The ProductionGrants migration should have set them, so this is drift: repair with infra/db/fix-grants-p8m2.sql as postgres (connection limit: ALTER ROLE dsr_app CONNECTION LIMIT 60) (runbook 06 / backup-restore §9.3), then deploy again. Running stack NOT changed"
       info "grants check: OK"
     else
       warn "no $grants_sql: grants check skipped"
@@ -135,6 +143,7 @@ main() {
   if ! stack_up_tag "$TAG"; then
     err "the new release did not become healthy"
     release_log deploy-failed "$TAG" "from:${cur:-none}"
+    alert "deploy of $TAG failed (not healthy); automatic image rollback to ${cur:-nothing} follows"
     if [[ -n $cur && $cur != "$TAG" ]] && images_exist "$cur" api worker web >/dev/null 2>&1; then
       warn "rolling the IMAGES back to $cur automatically"
       if [[ $migrated -eq 1 ]]; then

@@ -223,3 +223,25 @@ Proof and details: `docs/build/p7-m2-verification.md` §1.
   sign-in/refresh of an unverified sign-up → 403 `email_not_verified`; `POST /auth/external/{provider}` and `POST /me/logins/{provider}` → 403
   `external_sign_in_not_allowed` for admins, 409 `email_already_registered` for a mobile-only account's email. Worker job purges unverified sign-ups
   after `Auth:UnverifiedAccountDays` (7). No migration. Details: `docs/build/p8-m7-verification.md` §2.
+
+### 11.5.x Additions of p11 M1 (SMS settings + code lock rules, CR-2/CR-3; 2026-12-29)
+Proof and details: `docs/build/p11-m1-verification.md` §3 (t2–t4). `openapi.json` + `src/web/src/api/generated/schema.d.ts`
+re-exported from staging on 2026-12-29.
+- **SMS settings (A + MFA):** `GET /admin/settings/sms` → `{ provider, senderName, otpTemplateAr, otpTemplateEn, otpCodeLength 4–8,
+  wrongTriesPerCode 1–10, failedCodesBeforeLock 1–10, lockMinutes 1–43200, supportEmail, updatedAt, updatedBy, updatedByName, version,
+  credentialsSet, balance, balanceError, productionMode }`. Credentials are never returned, only `credentialsSet`.
+  `PUT /admin/settings/sms` is a full replace with `version`:
+  - 400 `validation_failed` with field rule codes `required`, `too_long`, `must_contain_code`, `out_of_range`, `invalid_value`,
+    `invalid_email`, `not_allowed_in_production`;
+  - 409 `concurrency_conflict`.
+
+  `POST /admin/settings/sms/test` `{ phone, language }` → 200 `{ toMasked, language, codeLength }`; 429 `rate_limited` (5/h per admin);
+  422 `sms_test_failed` (`errors.reason`). Audit entity `PLATFORM_SETTINGS`: `SMS_SETTINGS_UPDATED`, `SMS_TEST_SENT`, `SMS_TEST_FAILED`.
+- **Code tries (all codes):** SMS sign-in/re-auth, `POST /auth/verify-email` (code) and `POST /auth/mfa/verify` answer
+  400 `otp_attempts_exceeded` on the try that uses the last attempt (default 3) and after it. A new code is needed.
+- **Account lock:** `account_locked` **403** `{ code, lockedUntil, supportEmail }` (via ProblemDetails extensions) on password, SMS verify,
+  email-code verify, MFA verify/send, Google/Apple, invitation accept, refresh. A locked user's access token is refused (401).
+  The SMS code request for a locked number stays silent (202).
+- **Admin users:** list items and details carry `isLocked`, `lockReason`, `lockedUntil`, `lockedAt`; the three lists accept `locked=true|false`;
+  `POST /admin/users/{id}/unlock` (A + MFA, any role, idempotent 200, 404 if unknown, audit `USER_UNLOCKED`).
+- **Migrations:** `P11PlatformSettingsAndLocks`, `P11AuditPlatformSettings`, `P11TokenMaxAttempts`, `P11LockRevokedReason`, `P11LockChecks`.

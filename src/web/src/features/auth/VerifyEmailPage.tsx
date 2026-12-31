@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field, Input, Spinner } from '../../shared/ui';
-import { errorMessage } from '../../shared/lib/errors';
+import { authError, isAttemptsExceeded } from './AccountLocked';
 import { useAuth } from './AuthContext';
 import { changeSignUpEmail, resendVerification, verifyEmail } from './authService';
 import { AuthCard, AuthLink, PasswordInput } from './components/parts';
@@ -33,7 +34,7 @@ export default function VerifyEmailPage() {
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState<string | null>(null);
   const [state, setState] = useState<'verifying' | 'form' | 'done'>(token ? 'verifying' : 'form');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ReactNode>(null);
   const [resent, setResent] = useState(false);
   const { left, restart } = useCooldown(0);
   const schema = useSchema(makeSchema);
@@ -53,7 +54,7 @@ export default function VerifyEmailPage() {
     verifyEmail({ token })
       .then(() => setState('done'))
       .catch((e: unknown) => {
-        setFormError(errorMessage(e, t));
+        setFormError(authError(e, t));
         setState('form');
       });
     // Runs once for the link; later language changes must not repeat the call.
@@ -72,7 +73,12 @@ export default function VerifyEmailPage() {
       }
       setState('done');
     } catch (e) {
-      setFormError(errorMessage(e, t));
+      setFormError(authError(e, t));
+      if (isAttemptsExceeded(e)) {
+        // The code is used up: clear it and let "send a new code" work at once.
+        setValue('code', '');
+        restart(0);
+      }
     }
   });
 
@@ -86,7 +92,7 @@ export default function VerifyEmailPage() {
       setResent(true);
       restart(60);
     } catch (e) {
-      setFormError(errorMessage(e, t));
+      setFormError(authError(e, t));
     }
   }
 
@@ -101,7 +107,7 @@ export default function VerifyEmailPage() {
       setChanging(false);
       restart(60);
     } catch (e) {
-      setFormError(errorMessage(e, t));
+      setFormError(authError(e, t));
     }
   }
 
@@ -175,7 +181,7 @@ function ChangeEmailForm({
   onSubmit,
   onCancel,
 }: {
-  error: string | null;
+  error: ReactNode;
   onSubmit: (newEmail: string, password: string) => Promise<void>;
   onCancel: () => void;
 }) {

@@ -20,6 +20,10 @@ extension AccountStrings on AppLocalizations {
   String get mobileHint => text('mobileHint');
   String get codeLabel => text('codeLabel');
   String get errorOtpAttemptsExceeded => text('errorOtpAttemptsExceeded');
+  String get accountLockedMessage => text('accountLockedMessage');
+  String accountLockedUntil(String when) =>
+      text('accountLockedUntil').replaceFirst('{when}', when);
+  String get accountLockedContact => text('accountLockedContact');
   String get passwordHint => text('passwordHint');
   String get savedMessage => text('savedMessage');
   String resendIn(int seconds) =>
@@ -184,6 +188,9 @@ const Map<String, String> accountStringsAr = {
   'codeInvalid': 'أدخل الرمز المكوّن من 6 أرقام.',
   'otpCodeInvalid': 'أدخل الرمز المرسل في الرسالة النصية.',
   'errorOtpAttemptsExceeded': 'محاولات خاطئة كثيرة – اطلب رمزًا جديدًا.',
+  'accountLockedMessage': 'حسابك مقفل، يرجى التواصل مع الدعم.',
+  'accountLockedUntil': 'مقفل حتى {when}.',
+  'accountLockedContact': 'الدعم:',
   'nameShort': 'أدخل اسمك الكامل.',
   'forgotPasswordLink': 'نسيت كلمة المرور؟',
   'signInWithMobile': 'الدخول برقم الجوال',
@@ -311,6 +318,9 @@ const Map<String, String> accountStringsEn = {
   'codeInvalid': 'Enter the 6-digit code.',
   'otpCodeInvalid': 'Enter the code from the text message.',
   'errorOtpAttemptsExceeded': 'Too many wrong attempts – request a new code.',
+  'accountLockedMessage': 'Your account is locked, please contact support.',
+  'accountLockedUntil': 'Locked until {when}.',
+  'accountLockedContact': 'Support:',
   'nameShort': 'Enter your full name.',
   'forgotPasswordLink': 'Forgot password?',
   'signInWithMobile': 'Sign in with mobile number',

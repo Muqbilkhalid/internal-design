@@ -12,7 +12,8 @@
            the temp folder); with -UploadsRoot they are matched to files on disk, and -DeleteFiles removes them.
            Cloud object storage: delete the keys of the list with the provider's tool.
            Covered QA prefixes (all through the e-mail/name rule ^qa- in the SQL): qa-smoke-*, qa-p3m1/m6/m7-*,
-           qa-p5m3/m5/m6-*, qa-p6m5/m6-*, qa-p7m7-*, qa-p8m3/m4-*, qa-p8m6-* (UAT dry run). uat-*@dsr.local accounts are
+           qa-p5m3/m5/m6-*, qa-p6m5/m6-*, qa-p7m7-*, qa-p8m3/m4-*, qa-p8m6-* (UAT dry run),
+           qa-p11m3-* (p11 M3 browser checks: clients plain/attempts/locked + test admins qa-p11m3-admin-*). uat-*@dsr.local accounts are
            NOT matched yet: add them when the client confirms the cleanup rule (after the UAT round).
            qa-p9m1-* (p9 M1 push checks, 2026-12-26): staging PROJECTS titled "qa-p9m1-t8 push check *", owned by a
            uat-* client, so they are removed only together with the uat-* accounts (same pending rule).

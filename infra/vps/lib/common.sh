@@ -110,7 +110,7 @@ _fail() { err "$*"; VALIDATION_ERRORS=$((VALIDATION_ERRORS + 1)); }
 
 # Returns 1 when something blocks the deploy. Prints names and reasons only, never values.
 validate_env() {
-  local mode domain bind perm k v hosts creds secrets_dir
+  local mode domain bind perm k v hosts creds secrets_dir gate public
   local -a required_secrets=(POSTGRES_PASSWORD DSR_MIGRATOR_PASSWORD DSR_APP_PASSWORD DSR_RETENTION_PASSWORD
     JWT_PRIVATE_KEY UPLOADS_SIGNING_KEY AUTH_CODE_PEPPER REDIS_PASSWORD)
   local -a required_plain=(PUBLIC_URL ALLOWED_HOSTS)
@@ -130,10 +130,31 @@ validate_env() {
   domain="$(env_get DOMAIN)"
   bind="$(env_get PUBLIC_BIND_IP 127.0.0.1)"          # compose defaults an empty value to 127.0.0.1
 
+  # m4 step A: preview gate (Caddy basic auth + noindex). Until launch a public site is only allowed behind it.
+  gate="$(env_get ACCESS_GATE off)"
+  case $gate in
+    off | basic) ;;
+    *) _fail "ACCESS_GATE must be 'off' or 'basic' (it is '$gate')" ;;
+  esac
+  if [[ $gate == basic ]]; then
+    [[ -n "$(env_get GATE_USER)" ]] || _fail "ACCESS_GATE=basic needs GATE_USER (run gate-password.sh)"
+    [[ "$(env_get GATE_USER)" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || _fail "GATE_USER must be 1-64 letters, digits, . _ -"
+    v="$(env_get GATE_PASSWORD_HASH)"
+    [[ -n $v ]] || _fail "ACCESS_GATE=basic needs GATE_PASSWORD_HASH (run gate-password.sh; never type a plain password into .env)"
+    [[ -z $v || $v =~ ^[A-Za-z0-9+/=]{40,}$ ]] || _fail "GATE_PASSWORD_HASH must be the base64 bcrypt hash written by gate-password.sh"
+    # Session token behind the gate cookie / X-Masar-Gate header (lets the web app's Bearer calls pass, see Caddyfile).
+    [[ "$(env_get GATE_TOKEN)" =~ ^[a-f0-9]{64}$ ]] || _fail "ACCESS_GATE=basic needs GATE_TOKEN (64 hex characters; run gate-password.sh)"
+  fi
+  public=0
+  [[ -z $domain && $bind == 127.0.0.1 ]] || public=1
+  if [[ $public -eq 1 && $gate != basic && "$(env_get PUBLIC_LAUNCH)" != yes ]]; then
+    _fail "DOMAIN or a public PUBLIC_BIND_IP needs ACCESS_GATE=basic until launch (PUBLIC_LAUNCH=yes is set only at the launch, outside R1)"
+  fi
+
   if [[ $mode == prelaunch ]]; then
-    # The startup guard is OFF in this mode: it must never be reachable from the internet.
-    [[ -z $domain ]] || _fail "APP_MODE=prelaunch is refused while DOMAIN is set (the production guard would be off on a public site)"
-    [[ $bind == 127.0.0.1 ]] || _fail "APP_MODE=prelaunch is refused unless PUBLIC_BIND_IP=127.0.0.1 (it is '$bind')"
+    # The startup guard is OFF in this mode: only reachable through the SSH tunnel, or behind the preview gate.
+    [[ $public -eq 0 || $gate == basic ]] || _fail "APP_MODE=prelaunch with DOMAIN or a public PUBLIC_BIND_IP is refused without ACCESS_GATE=basic"
+    [[ "$(env_get PUBLIC_LAUNCH)" != yes ]] || _fail "PUBLIC_LAUNCH=yes is refused with APP_MODE=prelaunch"
   fi
 
   for k in "${required_secrets[@]}" "${required_plain[@]}"; do
@@ -175,6 +196,31 @@ validate_env() {
 
   [[ $VALIDATION_ERRORS -eq 0 ]] || { err "$VALIDATION_ERRORS problem(s) in $MASAR_ENV (names only are shown; values are never printed)"; return 1; }
   info "env check ok (APP_MODE=$mode)"
+}
+
+# ---------------------------------------------------------------------------------------------------- disk space
+# m4 step A (R3M3-7). Alert = a crit line in the journal (tag masar-alert) and in /var/log/masar/alerts.log, the same
+# places masar-healthcheck uses. Never fails itself.
+alert() {
+  local subject
+  subject="[masar $(hostname -s)] ${SCRIPT_NAME:-masar}: $*"
+  logger -t masar-alert -p user.crit -- "$subject" 2>/dev/null || true
+  # /var/log/masar is root:adm 750; deploy.sh runs as `deploy` (passwordless sudo), so fall back to sudo -n.
+  { mkdir -p /var/log/masar && printf '%s %s\n' "$(_ts)" "$subject" >>/var/log/masar/alerts.log; } 2>/dev/null ||
+    printf '%s %s\n' "$(_ts)" "$subject" | sudo -n tee -a /var/log/masar/alerts.log >/dev/null 2>&1 || true
+}
+
+# check_free_space <path> <min GB> <what>: returns 1 (and alerts) when the file system of <path> has less free space.
+check_free_space() {
+  local path=$1 min_gb=$2 what=$3 free_kb
+  [[ -e $path ]] || path=/
+  free_kb="$(df -Pk "$path" | awk 'NR==2 {print $4}')"
+  if [[ -z $free_kb || $free_kb -lt $((min_gb * 1024 * 1024)) ]]; then
+    err "not enough free disk space for $what: $((${free_kb:-0} / 1024 / 1024)) GB free on $path, need $min_gb GB (prune images: docker image prune -a; old backups: runbook 03)"
+    alert "$what stopped: only $((${free_kb:-0} / 1024 / 1024)) GB free on $path (need $min_gb GB)"
+    return 1
+  fi
+  info "free space on $path: $((free_kb / 1024 / 1024)) GB (need $min_gb GB for $what)"
 }
 
 # ---------------------------------------------------------------------------------------------------- compose

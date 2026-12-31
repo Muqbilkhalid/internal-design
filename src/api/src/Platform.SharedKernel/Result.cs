@@ -1,7 +1,7 @@
 namespace Platform.SharedKernel;
 
 /// <summary>An expected failure: a stable machine-readable code (mapped to Problem Details) and a message.</summary>
-public sealed record Error(string Code, string Message, IReadOnlyDictionary<string, string[]>? Errors = null)
+public sealed record Error(string Code, string Message, IReadOnlyDictionary<string, string[]>? Errors = null, IReadOnlyDictionary<string, object?>? Extensions = null)
 {
     public static readonly Error None = new(string.Empty, string.Empty);
 }

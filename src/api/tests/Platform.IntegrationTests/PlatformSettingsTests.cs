@@ -245,4 +245,25 @@ public sealed class PlatformSettingsTests(ApiFactory factory)
             "select column_default from information_schema.columns where table_schema = 'app' and table_name = 'users' and column_name = 'consecutive_failed_codes'"));
         Assert.Equal(0L, await ScalarAsync<long>("select count(*) from app.users where locked_until is not null or consecutive_failed_codes <> 0"));
     }
+
+    // P11-DB-7: a reason only with a lock, and the lock never ends before it starts.
+    [Theory]
+    [InlineData("lock_reason = 'too_many_wrong_codes'")]
+    [InlineData("locked_until = now(), locked_at = now() + interval '1 hour', lock_reason = 'too_many_wrong_codes'")]
+    [InlineData("locked_until = now() + interval '1 day', locked_at = now()")]
+    public async Task The_users_table_refuses_an_inconsistent_lock(string set)
+    {
+        await using var c = await PlatformSettingsDb.OpenMigratorAsync(factory);
+        await using var tx = await c.BeginTransactionAsync(CancellationToken.None);
+        await using var cmd = new NpgsqlCommand($"update app.users set {set} where id = (select id from app.users order by id limit 1)", c, tx);
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync(CancellationToken.None));
+        Assert.Equal("23514", ex.SqlState);
+    }
+
+    // P11-DB-6: the retention role has no use for the settings row.
+    [Fact]
+    public async Task The_retention_role_cannot_read_the_settings()
+    {
+        Assert.False(await ScalarAsync<bool>("select has_table_privilege('dsr_retention', 'app.platform_settings', 'SELECT')"));
+    }
 }

@@ -39,9 +39,13 @@ export interface FreelancerFilters {
   role: string;
   q: string;
   page: number;
+  /** '' = all, 'true' = only locked, 'false' = only not locked. */
+  locked?: string;
 }
+/** The `locked` query parameter of the three user lists (omitted when empty). */
+const lockedParam = (v: string | undefined): boolean | undefined => (v === 'true' ? true : v === 'false' ? false : undefined);
 export async function listFreelancers(f: FreelancerFilters): Promise<Paged<FreelancerListItem>> {
-  const query = clean({ status: f.status, q: f.q.trim(), page: f.page, pageSize: PAGE_SIZE, role: f.role ? [f.role] : undefined });
+  const query = clean({ status: f.status, q: f.q.trim(), page: f.page, pageSize: PAGE_SIZE, role: f.role ? [f.role] : undefined, locked: lockedParam(f.locked) });
   return paged(unwrap(await api.GET('/api/v1/admin/freelancers', { params: { query } })));
 }
 export async function getFreelancer(id: string): Promise<FreelancerDetail> {
@@ -84,21 +88,27 @@ export async function setActive(kind: UserKind, id: string, active: boolean, rea
   );
 }
 
+/** Lifts a lock now (any role; idempotent: an unlocked account answers 200 unchanged). */
+export async function unlockUser(id: string): Promise<AdminUserItem> {
+  return unwrap(await api.POST('/api/v1/admin/users/{id}/unlock', { params: { path: { id } } }));
+}
+
 // ---- admins and clients
 export interface UserFilters {
   status: string;
   q: string;
   page: number;
+  locked?: string;
 }
 export async function listAdmins(f: UserFilters): Promise<Paged<AdminUserItem>> {
-  const query = clean({ status: f.status, q: f.q.trim(), page: f.page, pageSize: PAGE_SIZE });
+  const query = clean({ status: f.status, q: f.q.trim(), page: f.page, pageSize: PAGE_SIZE, locked: lockedParam(f.locked) });
   return paged(unwrap(await api.GET('/api/v1/admin/admins', { params: { query } })));
 }
 export async function inviteAdmin(body: S['AdminInviteRequest']): Promise<AdminUserItem> {
   return unwrap(await api.POST('/api/v1/admin/admins', { body }));
 }
 export async function listClients(f: UserFilters): Promise<Paged<AdminUserItem>> {
-  const query = clean({ status: f.status, q: f.q.trim(), page: f.page, pageSize: PAGE_SIZE });
+  const query = clean({ status: f.status, q: f.q.trim(), page: f.page, pageSize: PAGE_SIZE, locked: lockedParam(f.locked) });
   return paged(unwrap(await api.GET('/api/v1/admin/clients', { params: { query } })));
 }
 export async function getClient(id: string): Promise<ClientDetail> {

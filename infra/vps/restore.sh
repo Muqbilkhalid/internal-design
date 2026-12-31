@@ -94,6 +94,16 @@ if [[ -f $WORK/uploads.tar ]]; then
   if [[ $n == "$want" ]]; then say "uploads: $n files unpacked (manifest $want) in ${t_upl}s: OK"
   else say "uploads: $n files, manifest says $want: MISMATCH"; exit 1; fi
 fi
+# p10 m4 (T5-6): Data Protection key ring (backups made before m4 have none).
+if [[ -f $WORK/dp-keys.tar ]]; then
+  mkdir -p "$WORK/dp-keys" && tar -C "$WORK/dp-keys" -xf "$WORK/dp-keys.tar"
+  n=$(find "$WORK/dp-keys" -type f -name 'key-*.xml' | wc -l)
+  want=$(grep '^dp_key_files=' "$WORK/manifest.txt" | cut -d= -f2)
+  if [[ $n -ge 1 && $(find "$WORK/dp-keys" -type f | wc -l) == "$want" ]]; then say "dp-keys: $n key file(s) (manifest $want): OK"
+  else say "dp-keys: $n key file(s), manifest says $want: MISMATCH"; exit 1; fi
+else
+  say "dp-keys: not in this backup (made before p10 m4)"
+fi
 
 if ((KEEP)); then say "kept: database $DBN, files $WORK"; else q postgres "drop database \"$DBN\" with (force)"; say "scratch database dropped, files removed"; fi
 say "TIMINGS download=${t_dl}s decrypt=${t_dec}s restore=${t_rest}s checks=${t_chk}s uploads=${t_upl}s total=$(el "$T0")s"

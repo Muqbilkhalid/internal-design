@@ -63,6 +63,18 @@ public sealed partial class AdminUserService(
             _ => query,
         };
 
+    /// <summary><c>locked=true</c>: only accounts whose lock is in force; <c>locked=false</c>: only the others.</summary>
+    private IQueryable<AppUser> ApplyLocked(IQueryable<AppUser> query, bool? locked)
+    {
+        var now = clock.GetUtcNow();
+        return locked switch
+        {
+            true => query.Where(u => u.LockedUntil != null && u.LockedUntil > now),
+            false => query.Where(u => u.LockedUntil == null || u.LockedUntil <= now),
+            _ => query,
+        };
+    }
+
     private static IQueryable<AppUser> ApplySearch(IQueryable<AppUser> query, string? q)
     {
         if (string.IsNullOrWhiteSpace(q))
@@ -89,7 +101,15 @@ public sealed partial class AdminUserService(
     private static string? ValidStatusFilter(string? status)
         => string.IsNullOrWhiteSpace(status) || status.Trim().ToUpperInvariant() is "ACTIVE" or "INVITED" or "DEACTIVATED" ? null : "invalid";
 
-    private static AdminUserItem ToItem(AppUser u) => new(u.Id, u.FullName, u.Email, u.MobileE164, StatusOf(u), u.PreferredLanguage, u.CreatedAt, u.InvitedAt, u.LastSignInAt);
+    private AdminUserItem ToItem(AppUser u)
+    {
+        var l = Lock(u);
+        return new(u.Id, u.FullName, u.Email, u.MobileE164, StatusOf(u), u.PreferredLanguage, u.CreatedAt, u.InvitedAt, u.LastSignInAt, l.IsLocked, l.Reason, l.Until, l.At);
+    }
+
+    /// <summary>The lock as the admin sees it: only while it is still in force (an expired lock lifts itself on the next sign-in).</summary>
+    private (bool IsLocked, string? Reason, DateTimeOffset? Until, DateTimeOffset? At) Lock(AppUser u)
+        => u.LockedUntil is { } until && until > clock.GetUtcNow() ? (true, u.LockReason, until, u.LockedAt) : (false, null, null, null);
 
     private async Task<Result<AppUser>> LoadAsync(Guid id, string role, CancellationToken ct)
     {
@@ -414,7 +434,8 @@ public sealed partial class AdminUserService(
             services.Select(s => new NamedRef(s.Id, s.Code, s.NameAr, s.NameEn)).ToList(),
             cities.Select(c => new NamedRef(c.Id, c.Code, c.NameAr, c.NameEn)).ToList(),
             overview?.OpenWorkload ?? 0, overview?.PendingOffers ?? 0, overview?.AvgRating, overview?.RatingsCount ?? 0,
-            user.CreatedAt, user.InvitedAt, user.LastSignInAt, user.StatusReason));
+            user.CreatedAt, user.InvitedAt, user.LastSignInAt, user.StatusReason,
+            Lock(user).IsLocked, Lock(user).Reason, Lock(user).Until, Lock(user).At));
     }
 
     public async Task<Result<PagedResult<FreelancerListItem>>> ListFreelancersAsync(FreelancerFilter filter, CancellationToken ct)
@@ -431,7 +452,7 @@ public sealed partial class AdminUserService(
             return Result.Failure<PagedResult<FreelancerListItem>>(AdminUserErrors.Invalid(errors));
         }
 
-        var query = ApplySearch(ApplyStatus(UsersWithRole(FreelancerRole), filter.Status), filter.Q);
+        var query = ApplyLocked(ApplySearch(ApplyStatus(UsersWithRole(FreelancerRole), filter.Status), filter.Q), filter.Locked);
         if (roles.Count > 0) { query = query.Where(u => db.Set<FreelancerWorkRole>().Any(r => r.FreelancerId == u.Id && roles.Contains(r.WorkRole))); }
         if (filter.ServiceIds is { Count: > 0 } sids) { query = query.Where(u => db.Set<FreelancerServiceLink>().Any(s => s.FreelancerId == u.Id && sids.Contains(s.CatalogServiceId))); }
         if (filter.CityIds is { Count: > 0 } cids) { query = query.Where(u => db.Set<FreelancerCityLink>().Any(c => c.FreelancerId == u.Id && cids.Contains(c.CityId))); }
@@ -467,7 +488,8 @@ public sealed partial class AdminUserService(
                 roleRows.Where(r => r.FreelancerId == u.Id).Select(r => ApiRole(r.WorkRole)).Order().ToList(),
                 serviceRows.Where(s => s.FreelancerId == u.Id).Select(s => s.CatalogServiceId).ToList(),
                 cityRows.Where(c => c.FreelancerId == u.Id).Select(c => c.CityId).ToList(),
-                o?.OpenWorkload ?? 0, o?.PendingOffers ?? 0, o?.AvgRating, o?.RatingsCount ?? 0, u.CreatedAt, u.LastSignInAt);
+                o?.OpenWorkload ?? 0, o?.PendingOffers ?? 0, o?.AvgRating, o?.RatingsCount ?? 0, u.CreatedAt, u.LastSignInAt,
+                Lock(u).IsLocked, Lock(u).Reason, Lock(u).Until, Lock(u).At);
         }).ToList();
         return Result.Success(new PagedResult<FreelancerListItem>(items, filter.Page, filter.PageSize, total));
     }

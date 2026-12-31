@@ -183,6 +183,8 @@ public static class ProductionStartupGuard
             Required("Jwt:PrivateKey");
             // M5 review: the OTP/action-code pepper must be its own secret in Production, not derived from the JWT key.
             Required("Auth:CodePepper");
+            // p10 m4 (T5-6): without a persisted key ring every restart/redeploy makes data protected earlier unreadable.
+            Required("DataProtection:KeysPath");
             if ((configuration["Uploads:SigningKey"]?.Length ?? 0) < MinimumSigningKeyLength)
             {
                 problems.Add($"Uploads:SigningKey is required in Production, at least {MinimumSigningKeyLength} characters (set Uploads__SigningKey).");

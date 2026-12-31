@@ -43,6 +43,11 @@ internal static class AccountAnonymizer
         user.TwoFactorEnabled = false;
         user.AccessFailedCount = 0;
         user.LockoutEnd = null;
+        // p11 code lock (P11-DB-8): nothing of the lock survives the account.
+        user.ConsecutiveFailedCodes = 0;
+        user.LockedUntil = null;
+        user.LockedAt = null;
+        user.LockReason = null;
         user.Status = UserStatus.Deleted;
         user.StatusChangedAt = now;
         user.AnonymizedAt = now;

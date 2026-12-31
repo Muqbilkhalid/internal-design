@@ -1,7 +1,8 @@
 -- Read-only production grants check (p10 R1 m3, DBA review 2026-12-29 R3M3-2/R3M3-4).
 -- Run as postgres in the app database. Prints ONE line: empty = OK, otherwise a comma-separated list of problems.
 -- Used by infra/vps/deploy.sh (fails the deploy) and masar-healthcheck (WARN). Changes nothing.
--- Repair: infra/db/fix-grants-p8m2.sql (as postgres) and, for the connection limit,
+-- Normally clean after `migrate` (EF migration ProductionGrants). Drift repair: infra/db/fix-grants-p8m2.sql
+-- (as postgres) and, for the connection limit (not in the migration, set by the VPS init script),
 --   ALTER ROLE dsr_app CONNECTION LIMIT 60;
 SELECT concat_ws(',',
   CASE WHEN has_schema_privilege('public', 'public', 'USAGE') THEN 'public_has_usage_on_schema_public' END,

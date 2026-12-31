@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -7,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field, Input } from '../../shared/ui';
 import { ApiError } from '../../api/client';
 import { errorMessage, needsProfile } from '../../shared/lib/errors';
+import { authError } from './AccountLocked';
 import { toLanguage } from '../../shared/lib/i18n';
 import { requestOtp, verifyOtp } from './authService';
 import { AuthCard, AuthLink } from './components/parts';
@@ -31,7 +33,7 @@ export default function OtpVerifyPage() {
   const mobile = state?.mobile;
   const [codeLength, setCodeLength] = useState<number | undefined>(parseCodeLength(state?.codeLength));
   // `locked` arrives from the profile step when its re-sent code hit the 3-try limit.
-  const [formError, setFormError] = useState<string | null>(state?.locked ? t('errors.otp_attempts_exceeded') : null);
+  const [formError, setFormError] = useState<ReactNode>(state?.locked ? t('errors.otp_attempts_exceeded') : null);
   const [locked, setLocked] = useState(state?.locked === true);
   const [resent, setResent] = useState(false);
   const resendRef = useRef<HTMLButtonElement>(null);
@@ -59,7 +61,7 @@ export default function OtpVerifyPage() {
     } catch (e) {
       if (needsProfile(e)) await navigate('/auth/complete-profile', { replace: true, state: { kind: 'otp', mobile, code: code.trim(), codeLength } });
       else {
-        setFormError(errorMessage(e, t));
+        setFormError(authError(e, t));
         if (e instanceof ApiError && e.code === 'otp_attempts_exceeded') {
           setLocked(true);
           reset({ code: '' });

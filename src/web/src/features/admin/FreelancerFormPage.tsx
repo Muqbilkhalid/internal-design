@@ -9,6 +9,7 @@ import { loadChoices, createFreelancer, getFreelancer, updateFreelancer, WORK_RO
 import type { FreelancerDetail, FreelancerRequest, PublicLookup, PublicService } from './adminService';
 import { LoadState, Select, StatusBadge, useLoad, useName } from './ui';
 import { UserActions } from './UserActions';
+import { LockBlock } from './LockInfo';
 
 interface FormState {
   fullName: string;
@@ -159,6 +160,7 @@ export default function FreelancerFormPage() {
             <UserActions kind="freelancers" user={loaded} onChanged={detail.reload} />
           </Card>
         )}
+        {loaded && <LockBlock user={loaded} />}
         <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
           <Card className="flex flex-col gap-4">
             {saved && <Alert variant="success">{t('admin.saved')}</Alert>}

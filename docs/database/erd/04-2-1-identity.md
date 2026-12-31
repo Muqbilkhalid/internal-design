@@ -268,3 +268,34 @@ refuses even the retention role, so adding a policy later cannot purge consents.
   Purge through the trigger exception (§3.6).
 - `ix_security_events__identifier_time (identifier_hash, occurred_at DESC) WHERE outcome = 'FAILURE'`: brute-force analysis.
 
+### 2.1a Code lock and platform settings (v1.4, p11 CR-2/CR-3)
+**`users`: lock columns.** `consecutive_failed_codes int NOT NULL DEFAULT 0` (≥ 0), `locked_until timestamptz null`,
+`locked_at timestamptz null`, `lock_reason varchar(100) null` (`too_many_wrong_codes`).
+- **CHECKs:**
+  - `ck_users__lock_together`: locked_until and locked_at are both set or both null
+  - `ck_users__lock_reason_with_lock`: a reason exactly when there is a lock
+  - `ck_users__lock_times_order`: `locked_until >= locked_at`
+- **Index:** `ix_users__locked_until (locked_until) WHERE locked_until IS NOT NULL` serves the admin `locked=true` filter.
+- **Lifecycle:** a lock is cleared on the next check after `locked_until`, by an admin unlock, or by account anonymization.
+
+**`platform_settings`** (one row, `id smallint PK CHECK (id = 1)`, `xmin` = concurrency version):
+
+| Column | Type | Rule / default |
+|---|---|---|
+| sms_provider | varchar | `Msegat` or `Dev` (Production refuses `Dev` in the app) |
+| sms_sender_name | varchar(30) | |
+| otp_template_ar, otp_template_en | varchar(500) | must contain `{code}` |
+| otp_code_length | smallint | 4–8 (Production 6–8 in the app) |
+| wrong_tries_per_code | smallint | 1–10, default 3 |
+| failed_codes_before_lock | smallint | 1–10, default 3 |
+| lock_minutes | int | 1–43200, default 1440 |
+| support_email | varchar(254) | default `support@masar-tech.io` |
+| updated_at, updated_by | timestamptz, uuid FK users | |
+
+- **Credentials:** never stored.
+- **Seeding:** the row is created by the app on first read, from configuration.
+- **Grants:** `dsr_app` SELECT, INSERT, UPDATE (no DELETE); `dsr_retention` none.
+
+**`user_action_tokens.max_attempts`** (smallint, default 3, 1–10) and `otp_requests.max_attempts` are copied from the
+setting when the code is made.
+

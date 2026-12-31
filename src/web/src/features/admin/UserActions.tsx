@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Button } from '../../shared/ui';
 import { errorMessage } from '../../shared/lib/errors';
 import { useOptionalAuth } from '../auth/AuthContext';
-import { resendInvitation, setActive } from './adminService';
+import { useToast } from '../../shared/ui/Toast';
+import { resendInvitation, setActive, unlockUser } from './adminService';
 import type { UserKind } from './adminService';
 import { ConfirmDialog } from './ui';
 
 interface Props {
   kind: UserKind;
-  user: { id: string; fullName: string; status: string };
+  user: { id: string; fullName: string; status: string; isLocked?: boolean };
   /** Called after a change so the list or page reloads. */
   onChanged: () => void;
 }
@@ -18,7 +19,9 @@ interface Props {
 export function UserActions({ kind, user, onChanged }: Props) {
   const { t } = useTranslation();
   const auth = useOptionalAuth();
+  const toast = useToast();
   const [confirm, setConfirm] = useState(false);
+  const [unlock, setUnlock] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const status = user.status.toUpperCase();
@@ -52,6 +55,11 @@ export function UserActions({ kind, user, onChanged }: Props) {
             {t('admin.deactivate')}
           </Button>
         )}
+        {user.isLocked && (
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setUnlock(true)}>
+            {t('userLock.unlock')}
+          </Button>
+        )}
         {status === 'INVITED' && kind !== 'clients' && (
           <Button
             size="sm"
@@ -67,6 +75,19 @@ export function UserActions({ kind, user, onChanged }: Props) {
         <div className="max-w-xs">
           <Alert variant={note.ok ? 'success' : 'error'}>{note.text}</Alert>
         </div>
+      )}
+      {unlock && (
+        <ConfirmDialog
+          title={t('userLock.unlockTitle', { name: user.fullName })}
+          description={t('userLock.unlockText')}
+          confirmLabel={t('userLock.unlock')}
+          onClose={() => setUnlock(false)}
+          onConfirm={async () => {
+            await unlockUser(user.id);
+            toast.show(t('userLock.unlocked'), 'success');
+            onChanged();
+          }}
+        />
       )}
       {confirm && (
         <ConfirmDialog

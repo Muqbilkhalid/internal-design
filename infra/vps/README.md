@@ -56,5 +56,5 @@ Hooks for later milestones are comment lines only (`# m2:` in `bootstrap.sh`, `#
 1. `cp .env.example .env && chmod 600 .env`, fill the values (generate with the commands in the file).
 2. `docker compose config -q` then `docker compose build`.
 3. `docker compose up -d postgres redis clamav`, then `docker compose run --rm migrate migrate` and `verify`.
-4. `docker compose up -d`, then M3: grants (`infra/db/fix-grants-p8m2.sql`), backups.
+4. `docker compose up -d`, then M3: backups (grants come from the `ProductionGrants` migration and are checked by `deploy.sh`).
 5. `docker compose run --rm -e DSR_BOOTSTRAP_ADMIN_PASSWORD=... migrate bootstrap-admin --email ...` (first admin).

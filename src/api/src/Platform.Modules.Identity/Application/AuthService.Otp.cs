@@ -46,7 +46,9 @@ public sealed partial class AuthService
 
         var smsConfig = await smsSettings.GetAsync(ct);   // per request: length and texts can change without a restart
         var response = new OtpRequestedResponse(o.OtpMinutes * 60, o.OtpResendGapSeconds, smsConfig.OtpCodeLength);
-        var inactive = user is not null && user.Status != UserStatus.Active;
+        // p11 (CR-3): a locked number behaves like an inactive one here (nothing is sent, same answer: the request cannot be used to probe for
+        // accounts); the lock is shown at verify, see VerifyOtpAsync.
+        var inactive = user is not null && (user.Status != UserStatus.Active || user.LockedUntil > now);
         var id = Guid.NewGuid();
         // An inactive user gets a row too (nothing is sent, and the stored hash is of a random 256-bit value nobody knows, so no code
         // can ever match): wrong tries lock and the daily cap counts exactly as for an active or unknown number (t9, no enumeration).
@@ -101,6 +103,16 @@ public sealed partial class AuthService
         }
 
         var now = clock.GetUtcNow();
+        // p11 (CR-3): an account locked after too many wrong codes answers account_locked (with lockedUntil and the support email) on every try.
+        // Decision: no first factor exists before the code, and phone numbers are not secret in this product (any number can sign up with a code), so
+        // the lock is shown here; the request above stays silent. An expired lock is lifted by this check.
+        var lockCandidate = await db.Set<AppUser>().AsNoTracking().FirstOrDefaultAsync(u => u.MobileE164 == mobile && u.Status == UserStatus.Active, ct);
+        if (lockCandidate is not null && await locks.CheckAsync(lockCandidate, ct) is { } accountLocked)
+        {
+            _ = actionTokens.HashOtp(Guid.Empty, code);
+            return Result.Failure<SignInOutcome>(accountLocked);
+        }
+
         var otp = await db.Set<OtpRequest>().AsNoTracking()
             .Where(r => r.Destination == mobile && r.Purpose == "SIGN_IN" && r.ConsumedAt == null && r.ExpiresAt > now)
             .OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(ct);
@@ -119,10 +131,11 @@ public sealed partial class AuthService
 
         if (!CryptographicOperations.FixedTimeEquals(actionTokens.HashOtp(otp.Id, code), otp.CodeHash))
         {
-            var exhausted = await RegisterWrongOtpTryAsync(otp.Id, ct);
-            // p11 t4: when exhausted the code failed completely: count it for the user (consecutive failed codes) here.
+            var wrongTry = await RegisterWrongOtpTryAsync(otp.Id, ct);
+            var exhausted = wrongTry.Exhausted;
             db.Add(NewEvent(otp.UserId, "OTP_FAILED", "FAILURE", exhausted ? "bad_code_locked" : "bad_code", "OTP"));
             await db.SaveChangesAsync(ct);
+            await locks.CodeFailedAsync(otp.UserId, wrongTry, ct);   // p11 t4: this try failed the code completely: counts once for the user (null user = no account, nothing to lock)
             return Result.Failure<SignInOutcome>(exhausted ? OtpAttemptsExceeded : InvalidCode);
         }
 
@@ -180,17 +193,8 @@ public sealed partial class AuthService
     /// Counts one wrong try. The update only succeeds while tries are left, so two parallel wrong tries cannot buy extra attempts.
     /// Returns true when this try used up the last attempt (or none was left).
     /// </summary>
-    private async Task<bool> RegisterWrongOtpTryAsync(Guid otpId, CancellationToken ct)
-    {
-        var rows = await db.Set<OtpRequest>().Where(r => r.Id == otpId && r.Attempts < r.MaxAttempts)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Attempts, r => (short)(r.Attempts + 1)), ct);
-        if (rows == 0)
-        {
-            return true;
-        }
-
-        return await db.Set<OtpRequest>().AsNoTracking().Where(r => r.Id == otpId).Select(r => r.Attempts >= r.MaxAttempts).FirstOrDefaultAsync(ct);
-    }
+    private Task<CodeLockService.WrongTry> RegisterWrongOtpTryAsync(Guid otpId, CancellationToken ct)
+        => locks.CountWrongTryAsync(CodeLockService.CodeTable.OtpRequest, otpId, ct);   // UPDATE … RETURNING: exactly one try completes a code
 
     /// <summary>Email codes (verify email, MFA) stay 6 digits.</summary>
     private static string NewCode() => NewDigits(6);

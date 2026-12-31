@@ -79,13 +79,13 @@ public sealed partial class AdminUserService
 
     public Task<Result> ResendAdminInvitationAsync(CurrentUser actor, Guid id, CancellationToken ct) => ResendAsync(actor, id, AdminRole, ct);
 
-    public Task<Result<PagedResult<AdminUserItem>>> ListAdminsAsync(string? q, string? status, int page, int pageSize, CancellationToken ct)
-        => ListAsync(AdminRole, q, status, page, pageSize, ct);
+    public Task<Result<PagedResult<AdminUserItem>>> ListAdminsAsync(string? q, string? status, int page, int pageSize, CancellationToken ct, bool? locked = null)
+        => ListAsync(AdminRole, q, status, page, pageSize, ct, locked);
 
-    public Task<Result<PagedResult<AdminUserItem>>> ListClientsAsync(string? q, string? status, int page, int pageSize, CancellationToken ct)
-        => ListAsync(ClientRole, q, status, page, pageSize, ct);
+    public Task<Result<PagedResult<AdminUserItem>>> ListClientsAsync(string? q, string? status, int page, int pageSize, CancellationToken ct, bool? locked = null)
+        => ListAsync(ClientRole, q, status, page, pageSize, ct, locked);
 
-    private async Task<Result<PagedResult<AdminUserItem>>> ListAsync(string role, string? q, string? status, int page, int pageSize, CancellationToken ct)
+    private async Task<Result<PagedResult<AdminUserItem>>> ListAsync(string role, string? q, string? status, int page, int pageSize, CancellationToken ct, bool? locked = null)
     {
         var errors = PagingErrors(page, pageSize) ?? [];
         if (ValidStatusFilter(status) is { } bad) { errors["status"] = [bad]; }
@@ -94,7 +94,7 @@ public sealed partial class AdminUserService
             return Result.Failure<PagedResult<AdminUserItem>>(AdminUserErrors.Invalid(errors));
         }
 
-        var query = ApplySearch(ApplyStatus(UsersWithRole(role), status), q);
+        var query = ApplyLocked(ApplySearch(ApplyStatus(UsersWithRole(role), status), q), locked);
         var total = await query.CountAsync(ct);
         var users = await query.OrderByDescending(u => u.CreatedAt).ThenBy(u => u.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return Result.Success(new PagedResult<AdminUserItem>(users.Select(ToItem).ToList(), page, pageSize, total));
@@ -115,7 +115,46 @@ public sealed partial class AdminUserService
             .Select(c => new ConsentInfo(c.DocumentType, c.DocumentVersion, c.AcceptedAt)).ToListAsync(ct);
         return Result.Success(new ClientDetail(
             user.Id, user.FullName, user.Email, user.EmailConfirmed, user.MobileE164, user.MobileConfirmed, StatusOf(user), user.PreferredLanguage,
-            user.CreatedAt, user.LastSignInAt, user.StatusReason, counts.ToDictionary(c => c.Key, c => c.Count), consents));
+            user.CreatedAt, user.LastSignInAt, user.StatusReason, counts.ToDictionary(c => c.Key, c => c.Count), consents,
+            Lock(user).IsLocked, Lock(user).Reason, Lock(user).Until, Lock(user).At));
+    }
+
+    // ------------------------------------------------------------------ unlock (p11 t4)
+
+    /// <summary>
+    /// Lifts an account lock early (any role). Idempotent: an account that is not locked answers 200 unchanged, with no audit row.
+    /// Clears the lock columns and the failed-code counter; audit USER_UNLOCKED with the lock as "from" and no lock as "to".
+    /// </summary>
+    public async Task<Result<AdminUserItem>> UnlockAsync(CurrentUser actor, Guid id, CancellationToken ct)
+    {
+        var user = await db.Set<AppUser>().FirstOrDefaultAsync(u => u.Id == id && u.Status != UserStatus.Deleted, ct);
+        if (user is null)
+        {
+            return Result.Failure<AdminUserItem>(AdminUserErrors.NotFound);
+        }
+
+        var now = clock.GetUtcNow();
+        var wasLocked = user.LockedUntil is not null || user.ConsecutiveFailedCodes > 0 || user.LockReason is not null;
+        if (!wasLocked)
+        {
+            return Result.Success(ToItem(user));
+        }
+
+        var inForce = user.LockedUntil is { } until && until > now;
+        var before = new { user.LockedUntil, user.LockReason, user.LockedAt, user.ConsecutiveFailedCodes };
+        user.LockedUntil = null;
+        user.LockedAt = null;
+        user.LockReason = null;
+        user.ConsecutiveFailedCodes = 0;
+        if (inForce)
+        {
+            audit.Record(actor, new AuditEntry("USER_UNLOCKED", AuditEntityTypes.User, id, before,
+                new { LockedUntil = (DateTimeOffset?)null, LockReason = (string?)null, LockedAt = (DateTimeOffset?)null, ConsecutiveFailedCodes = 0 }));
+        }
+
+        await db.SaveChangesAsync(ct);
+        activeGuard.Invalidate(id);
+        return Result.Success(ToItem(user));
     }
 
     // ------------------------------------------------------------------ deactivate / reactivate (FR-13..FR-16, BR-22)

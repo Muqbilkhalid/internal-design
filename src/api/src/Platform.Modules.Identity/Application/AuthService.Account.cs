@@ -145,16 +145,23 @@ public sealed partial class AuthService
         var badShape = code.Length is < SmsSettingsSnapshot.MinCodeLength or > SmsSettingsSnapshot.MaxCodeLength || !code.All(char.IsAsciiDigit);
         if (badShape || !CryptographicOperations.FixedTimeEquals(actionTokens.HashOtp(otp.Id, code), otp.CodeHash))
         {
-            var exhausted = await RegisterWrongOtpTryAsync(otp.Id, ct);
-            // p11 t4: when exhausted the re-auth code failed completely: count it for the user here.
+            var wrongTry = await RegisterWrongOtpTryAsync(otp.Id, ct);
+            var exhausted = wrongTry.Exhausted;
             db.Add(NewEvent(userId, "OTP_FAILED", "FAILURE", exhausted ? "reauth_bad_code_locked" : "reauth_bad_code", "OTP"));
             await db.SaveChangesAsync(ct);
+            await locks.CodeFailedAsync(userId, wrongTry, ct);   // p11 t4: a re-auth code that failed completely counts once
             return exhausted ? ReauthOtpResult.AttemptsExceeded : ReauthOtpResult.Invalid;
         }
 
         // The code works once even when two requests race.
-        return await db.Set<OtpRequest>().Where(r => r.Id == otp.Id && r.ConsumedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct) == 1 ? ReauthOtpResult.Ok : ReauthOtpResult.Invalid;
+        var consumed = await db.Set<OtpRequest>().Where(r => r.Id == otp.Id && r.ConsumedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ConsumedAt, now), ct) == 1;
+        if (consumed)
+        {
+            await locks.ResetAsync(userId, ct);   // p11: a correct code resets the failed-codes-in-a-row counter
+        }
+
+        return consumed ? ReauthOtpResult.Ok : ReauthOtpResult.Invalid;
     }
 
     /// <summary>

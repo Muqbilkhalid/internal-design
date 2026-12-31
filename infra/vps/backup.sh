@@ -10,6 +10,7 @@
 #   db.dump      pg_dump -Fc of the app database (taken FIRST)
 #   globals.sql  roles without passwords (pg_dumpall --globals-only --no-role-passwords)
 #   uploads.tar  the uploads volume (taken AFTER the dump, so every file the dump refers to is in it)
+#   dp-keys.tar  the API's ASP.NET Data Protection key ring (volume dp-keys, p10 m4; full backups only)
 #   manifest.txt tag, migrations, sizes, sha256 of each part
 # Encryption: gpg symmetric AES-256 with the passphrase in /etc/masar/backup.key (root 600, generated here, never
 # printed). Without that passphrase no backup can be read: the client keeps a copy in his password manager.
@@ -31,12 +32,22 @@ LOG_FILE=/var/log/masar/backup.log
 LOCAL_KEEP_DAYS=${LOCAL_KEEP_DAYS:-14}
 LOCAL_KEEP_MIN=3
 REMOTE_KEEP_DAYS=${REMOTE_KEEP_DAYS:-30}
+# m4 R3M3-7: free space needed in BACKUP_DIR = 2 x estimated size (raw parts + encrypted file) + this margin.
+BACKUP_MIN_FREE_GB=${BACKUP_MIN_FREE_GB:-1}
+ALERT_LOG=/var/log/masar/alerts.log
 # shellcheck source=/dev/null
 [[ -r /etc/masar/backup.conf ]] && . /etc/masar/backup.conf
 
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 log() { printf '%s [backup] %s\n' "$(ts)" "$*" | tee -a "$LOG_FILE" >&2; }
-fail() { log "ERROR: $*"; logger -t masar-alert -p user.crit -- "[masar $(hostname -s)] backup FAILED: $*"; exit 1; }
+# Alert = crit line in the journal (tag masar-alert) and in alerts.log, the same places as masar-healthcheck.
+alert() {
+  local subject
+  subject="[masar $(hostname -s)] backup FAILED: $*"
+  logger -t masar-alert -p user.crit -- "$subject" 2>/dev/null || true
+  printf '%s %s\n' "$(ts)" "$subject" >>"$ALERT_LOG" 2>/dev/null || true
+}
+fail() { log "ERROR: $*"; alert "$*"; exit 1; }
 trap 'fail "unexpected error at line $LINENO"' ERR
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 mkdir -p "$(dirname "$LOG_FILE")" "$STATE_DIR"
@@ -142,6 +153,23 @@ flock -n 8 || fail "another backup is running"
 
 PG=$(pg_container); [[ -n $PG ]] || fail "postgres container is not running"
 DB=$(env_val POSTGRES_APP_DB dsr)
+
+# ---- pre-flight disk space (m4 R3M3-7): never start a backup that would fill the disk.
+[[ $BACKUP_MIN_FREE_GB =~ ^[0-9]+$ ]] || fail "BACKUP_MIN_FREE_GB must be a whole number of GB"
+est_kb=$(( $(psql_c "$DB" "select pg_database_size(current_database())") / 1024 ))
+if ((DB_ONLY == 0)); then
+  for vol in masar_uploads masar_dp-keys; do
+    mp=$(docker volume inspect "$vol" -f '{{.Mountpoint}}' 2>/dev/null) || continue
+    est_kb=$((est_kb + $(du -sk "$mp" | cut -f1)))
+  done
+fi
+need_kb=$((est_kb * 2 + BACKUP_MIN_FREE_GB * 1024 * 1024))
+free_kb=$(df -Pk "$BACKUP_DIR" | awk 'NR==2 {print $4}')
+if [[ -z $free_kb ]] || ((free_kb < need_kb)); then
+  fail "not enough free disk space in $BACKUP_DIR: $((${free_kb:-0} / 1024)) MB free, need $((need_kb / 1024)) MB (estimate $((est_kb / 1024)) MB x2 + ${BACKUP_MIN_FREE_GB} GB); no backup taken"
+fi
+log "free space ok: $((free_kb / 1024)) MB free, need $((need_kb / 1024)) MB (estimate $((est_kb / 1024)) MB)"
+
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 NAME="masar-$STAMP-$REASON"
 WORK=$(mktemp -d "$BACKUP_DIR/.work-XXXXXX")
@@ -160,17 +188,27 @@ if ((DB_ONLY == 0)); then
   up=$(docker volume inspect masar_uploads -f '{{.Mountpoint}}' 2>/dev/null) || fail "volume masar_uploads not found"
   tar -C "$up" --numeric-owner -cf "$WORK/uploads.tar" .
   files=$(find "$up" -type f | wc -l)
+  # p10 m4 (T5-6): the API's Data Protection key ring. Missing volume (stack older than m4) = warning, not a failure.
+  if dp=$(docker volume inspect masar_dp-keys -f '{{.Mountpoint}}' 2>/dev/null); then
+    tar -C "$dp" --numeric-owner -cf "$WORK/dp-keys.tar" .
+    dp_files=$(find "$dp" -type f | wc -l)
+  else
+    log "WARN: volume masar_dp-keys not found: Data Protection keys not in this backup"
+    dp_files="-"
+  fi
 else
-  files="-"
+  files="-"; dp_files="-"
 fi
 t_up=$(el "$t")
 data=(db.dump globals.sql)
 ((DB_ONLY)) || data+=(uploads.tar)
+if [[ -f $WORK/dp-keys.tar ]]; then data+=(dp-keys.tar); fi
 {
   echo "name=$NAME"; echo "created_utc=$STAMP"; echo "host=$(hostname -s)"; echo "db=$DB"
   echo "release=$(cat "$MASAR_HOME/releases/current" 2>/dev/null || echo unknown)"
   echo "migrations=$(psql_c "$DB" "select count(*)||' last='||max(migration_id) from app.__ef_migrations_history")"
   echo "upload_files=$files"
+  echo "dp_key_files=$dp_files"
   (cd "$WORK" && sha256sum "${data[@]}" | sed 's/^/sha256 /')
   (cd "$WORK" && du -b "${data[@]}" | awk '{print "bytes "$2"="$1}')
 } >"$WORK/manifest.txt"

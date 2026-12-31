@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field, Input } from '../../shared/ui';
-import { errorMessage } from '../../shared/lib/errors';
+import { authError } from './AccountLocked';
 import { setLanguage, toLanguage } from '../../shared/lib/i18n';
 import { signInExternal, verifyOtp } from './authService';
 import type { ExternalProvider } from './authService';
@@ -35,7 +36,7 @@ export default function CompleteProfilePage() {
   const navigate = useNavigate();
   const { finish } = useAuthFlow();
   const pending = location.state as Pending | null;
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ReactNode>(null);
   const schema = useSchema(makeSchema);
   const {
     register,
@@ -57,7 +58,7 @@ export default function CompleteProfilePage() {
           : await signInExternal(pending.kind, { idToken: pending.idToken, nonce: pending.nonce }, profile);
       await finish(outcome);
     } catch (e) {
-      setFormError(errorMessage(e, t));
+      setFormError(authError(e, t));
       // 3 wrong tries: back to the code page, locked, with the message and focus on "Resend code".
       if (pending.kind === 'otp' && (e as { code?: string }).code === 'otp_attempts_exceeded') {
         await navigate('/auth/otp/verify', { replace: true, state: { mobile: pending.mobile, codeLength: pending.codeLength, locked: true } });

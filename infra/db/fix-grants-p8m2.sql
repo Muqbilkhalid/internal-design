@@ -1,6 +1,7 @@
 -- p8 M2 t2: grants hardening. Idempotent, no passwords. Run as claudelocal_admin (member of dsr_owner) on dsr_dev and dsr_staging:
 --   psql -h localhost -U claudelocal_admin -d <db> -v ON_ERROR_STOP=1 -f fix-grants-p8m2.sql
--- Production: run by DevOps with the owner role after the first migration.
+-- Normal path since p10 m4: the EF migration 20261231010000_ProductionGrants applies the same statements on every
+-- database built by migrations. This script is now only the manual repair for drift (check-grants.sql reports it).
 SET ROLE dsr_owner;
 
 -- G1 PUBLIC must not have schema privileges. pg_trgm lives in public, so name the roles that need USAGE first.

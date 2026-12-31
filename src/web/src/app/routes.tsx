@@ -19,6 +19,7 @@ const adminPages: RouteObject[] = [
   { path: 'catalog', lazy: async () => ({ Component: (await import('../features/admin/CatalogPages')).CatalogPage }) },
   { path: 'lookups', lazy: async () => ({ Component: (await import('../features/admin/CatalogPages')).LookupsPage }) },
   { path: 'ratings', lazy: async () => ({ Component: (await import('../features/admin/RatingsPage')).default }) },
+  { path: 'settings/sms', lazy: async () => ({ Component: (await import('../features/admin/SmsSettingsPage')).default }) },
   { path: 'audit-log', lazy: async () => ({ Component: (await import('../features/admin/AuditLogPage')).default }) },
 ];
 

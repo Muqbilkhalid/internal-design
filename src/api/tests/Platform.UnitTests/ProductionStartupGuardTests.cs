@@ -12,6 +12,7 @@ public class ProductionStartupGuardTests
         ["ForwardedHeaders:KnownProxies:0"] = "10.0.0.5",
         ["Jwt:PrivateKey"] = "test-key",
         ["Auth:CodePepper"] = "test-pepper",
+        ["DataProtection:KeysPath"] = "/var/lib/masar/dp-keys",
         ["Uploads:SigningKey"] = new string('k', 32),
         ["Scanner:Provider"] = "ClamAv",
         ["Senders:Email:Provider"] = "Smtp",
@@ -69,6 +70,7 @@ public class ProductionStartupGuardTests
     [InlineData("Jwt:PrivateKey")]
     [InlineData("Auth:CodePepper")]
     [InlineData("Uploads:SigningKey")]
+    [InlineData("DataProtection:KeysPath")]
     public void The_api_refuses_a_missing_key_or_connection_string(string key)
     {
         var v = ValidApi();
@@ -214,7 +216,7 @@ public class ProductionStartupGuardTests
     [Fact]
     public void The_api_defaults_are_refused_because_nothing_is_configured()
     {
-        Assert.Equal(9, Api([]).Count);   // connection string, proxy settings, JWT key, code pepper, signing key, scanner, 3 senders
+        Assert.Equal(10, Api([]).Count);   // connection string, proxy settings, JWT key, code pepper, DP key folder, signing key, scanner, 3 senders
     }
 
     [Theory]

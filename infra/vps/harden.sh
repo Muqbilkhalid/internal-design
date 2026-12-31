@@ -325,6 +325,9 @@ harden_alerts() {
 # Masar health check settings (created by harden.sh once; edit here, harden.sh never overwrites this file).
 DISK_WARN=80
 DISK_CRIT=90
+MIN_FREE_GB=10
+MIN_FREE_GB_CRIT=5
+UPLOADS_WARN_GB=40
 MEM_WARN_PCT=10
 SWAP_WARN_PCT=50
 EXPECTED_CONTAINERS=7

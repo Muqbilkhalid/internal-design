@@ -26,6 +26,8 @@ String apiErrorText(
       return l10n.errorValidation;
     case 'account_deactivated':
       return l10n.errorAccountDeactivated;
+    case 'account_locked': // 403 (p11): message + until + support email, on every sign-in path
+      return accountLockedText(l10n, e);
     case kMfaNotSupportedCodeValue:
       return l10n.errorMfaNotSupported;
     case 'reauth_required':
@@ -53,6 +55,24 @@ String apiErrorText(
   if (e.status == 429) return l10n.errorTooManyAttempts;
   if (e.status == 426) return l10n.errorUpdateRequired;
   return l10n.errorUnexpected(e.traceId);
+}
+
+/// `yyyy-MM-dd HH:mm` in local time with Western digits (no locale digits, no Hijri).
+String formatLockedUntil(DateTime when) {
+  final t = when.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.year.toString().padLeft(4, '0')}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+}
+
+/// The locked-account message: "Your account is locked…", "Locked until <when>." (only when known) and
+/// "Support: <email>" (only when set). The email is turned into a mailto link by [ErrorMessage].
+String accountLockedText(AppLocalizations l10n, ApiException e) {
+  final parts = <String>[l10n.accountLockedMessage];
+  final until = e.lockedUntil;
+  if (until != null) parts.add(l10n.accountLockedUntil(formatLockedUntil(until)));
+  final email = e.supportEmail;
+  if (email != null && email.isNotEmpty) parts.add('${l10n.accountLockedContact} $email');
+  return parts.join(' ');
 }
 
 /// Same value as `kMfaNotSupportedCode` in auth_api.dart (kept literal so a `case` label stays a constant here).

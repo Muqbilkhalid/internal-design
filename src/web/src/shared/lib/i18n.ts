@@ -22,6 +22,19 @@ import enNotifications from '../../locales/en/notifications.json';
 import enDash from '../../locales/en/dashboards.json';
 import arClientDelivery from '../../locales/ar/clientDelivery.json';
 import enClientDelivery from '../../locales/en/clientDelivery.json';
+import arSms from '../../locales/ar/smsSettings.json';
+import enSms from '../../locales/en/smsSettings.json';
+
+/** p11: the SMS settings page strings; its admin nav label/hint join the existing `admin` group. */
+function withSms<B extends { admin: { nav: object; navHint: object } }>(base: B, sms: typeof enSms) {
+  return {
+    ...base,
+    smsSettings: sms.smsSettings,
+    userLock: sms.userLock,
+    accountLocked: sms.accountLocked,
+    admin: { ...base.admin, nav: { ...base.admin.nav, ...sms.admin.nav }, navHint: { ...base.admin.navHint, ...sms.admin.navHint } },
+  };
+}
 
 /** B2 strings live in `b2.json`; its `errors` and `fieldErrors` join the shared groups, the rest are new top-level groups. */
 function withB2<C extends { errors: object; fieldErrors: object }, B extends { errors: object; fieldErrors: object }>(common: C, b2: B) {
@@ -118,8 +131,8 @@ void i18n.use(initReactI18next).init({
   defaultNS: 'common',
   ns: ['common'],
   resources: {
-    ar: { common: { ...withB2(arCommon, arB2), ...arDetail, ...arQueue, ...arFreelancer, ...arDelivery, ...arClientDelivery, ...arAdminDelivery, chat: arChat.chat, notifications: arNotifications.notifications, ...arDash, errors: { ...withB2(arCommon, arB2).errors, ...arChat.errors } } },
-    en: { common: { ...withB2(enCommon, enB2), ...enDetail, ...enQueue, ...enFreelancer, ...enDelivery, ...enClientDelivery, ...enAdminDelivery, chat: enChat.chat, notifications: enNotifications.notifications, ...enDash, errors: { ...withB2(enCommon, enB2).errors, ...enChat.errors } } },
+    ar: { common: withSms({ ...withB2(arCommon, arB2), ...arDetail, ...arQueue, ...arFreelancer, ...arDelivery, ...arClientDelivery, ...arAdminDelivery, chat: arChat.chat, notifications: arNotifications.notifications, ...arDash, errors: { ...withB2(arCommon, arB2).errors, ...arChat.errors } }, arSms) },
+    en: { common: withSms({ ...withB2(enCommon, enB2), ...enDetail, ...enQueue, ...enFreelancer, ...enDelivery, ...enClientDelivery, ...enAdminDelivery, chat: enChat.chat, notifications: enNotifications.notifications, ...enDash, errors: { ...withB2(enCommon, enB2).errors, ...enChat.errors } }, enSms) },
   },
   interpolation: { escapeValue: false },
   react: { useSuspense: false },

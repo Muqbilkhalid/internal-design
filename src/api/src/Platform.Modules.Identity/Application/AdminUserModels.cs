@@ -5,7 +5,8 @@ namespace Platform.Modules.Identity.Application;
 /// <summary>A user in an admin list. <see cref="Status"/> is ACTIVE, DEACTIVATED or INVITED (invitation not accepted yet).</summary>
 public sealed record AdminUserItem(
     Guid Id, string FullName, string? Email, string? Mobile, string Status, string PreferredLanguage,
-    DateTimeOffset CreatedAt, DateTimeOffset? InvitedAt, DateTimeOffset? LastSignInAt);
+    DateTimeOffset CreatedAt, DateTimeOffset? InvitedAt, DateTimeOffset? LastSignInAt,
+    bool IsLocked = false, string? LockReason = null, DateTimeOffset? LockedUntil = null, DateTimeOffset? LockedAt = null);
 
 public sealed record NamedRef(Guid Id, string Code, string NameAr, string NameEn);
 
@@ -13,18 +14,21 @@ public sealed record NamedRef(Guid Id, string Code, string NameAr, string NameEn
 public sealed record FreelancerListItem(
     Guid Id, string FullName, string? Email, string? Mobile, string Status, string PreferredLanguage,
     IReadOnlyList<string> WorkRoles, IReadOnlyList<Guid> ServiceIds, IReadOnlyList<Guid> CityIds,
-    int OpenWorkload, int PendingOffers, decimal? AverageRating, int RatingsCount, DateTimeOffset CreatedAt, DateTimeOffset? LastSignInAt);
+    int OpenWorkload, int PendingOffers, decimal? AverageRating, int RatingsCount, DateTimeOffset CreatedAt, DateTimeOffset? LastSignInAt,
+    bool IsLocked = false, string? LockReason = null, DateTimeOffset? LockedUntil = null, DateTimeOffset? LockedAt = null);
 
 public sealed record FreelancerDetail(
     Guid Id, string FullName, string? Email, string? Mobile, string Status, string PreferredLanguage, string? Bio,
     IReadOnlyList<string> WorkRoles, IReadOnlyList<NamedRef> Services, IReadOnlyList<NamedRef> Cities,
     int OpenWorkload, int PendingOffers, decimal? AverageRating, int RatingsCount,
-    DateTimeOffset CreatedAt, DateTimeOffset? InvitedAt, DateTimeOffset? LastSignInAt, string? StatusReason);
+    DateTimeOffset CreatedAt, DateTimeOffset? InvitedAt, DateTimeOffset? LastSignInAt, string? StatusReason,
+    bool IsLocked = false, string? LockReason = null, DateTimeOffset? LockedUntil = null, DateTimeOffset? LockedAt = null);
 
 public sealed record ClientDetail(
     Guid Id, string FullName, string? Email, bool EmailConfirmed, string? Mobile, bool MobileConfirmed, string Status, string PreferredLanguage,
     DateTimeOffset CreatedAt, DateTimeOffset? LastSignInAt, string? StatusReason,
-    IReadOnlyDictionary<string, int> ProjectCounts, IReadOnlyList<ConsentInfo> Consents);
+    IReadOnlyDictionary<string, int> ProjectCounts, IReadOnlyList<ConsentInfo> Consents,
+    bool IsLocked = false, string? LockReason = null, DateTimeOffset? LockedUntil = null, DateTimeOffset? LockedAt = null);
 
 public sealed record ConsentInfo(string DocumentType, string DocumentVersion, DateTimeOffset AcceptedAt);
 
@@ -39,7 +43,7 @@ public sealed record StatusChangeRequest(string? Reason);
 
 public sealed record FreelancerFilter(
     IReadOnlyList<string>? Roles, IReadOnlyList<Guid>? ServiceIds, IReadOnlyList<Guid>? CityIds, string? Status, string? Q,
-    int? WorkloadMin, int? WorkloadMax, decimal? RatingMin, string? Sort, int Page, int PageSize);
+    int? WorkloadMin, int? WorkloadMax, decimal? RatingMin, string? Sort, int Page, int PageSize, bool? Locked = null);
 
 /// <summary>Stable error codes of the admin user management (409 conflicts, 422 business rules, 400 <c>validation_failed</c>).</summary>
 public static class AdminUserErrors

@@ -117,6 +117,8 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
       }
       if (mounted) context.go(AppRoutes.home);
     } on ApiException catch (e) {
+      // `otp_attempts_exceeded` (3 wrong tries): the code is dead; Resend is allowed at once (like the phone code).
+      if (e.code == 'otp_attempts_exceeded') _countdown.restart(0);
       if (mounted) setState(() => _error = apiErrorText(l10n, e));
       _retryFromScratch();
     } finally {

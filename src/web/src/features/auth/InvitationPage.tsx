@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -6,7 +7,8 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Field } from '../../shared/ui';
 import { ApiError } from '../../api/client';
-import { applyFieldErrors, errorMessage } from '../../shared/lib/errors';
+import { applyFieldErrors } from '../../shared/lib/errors';
+import { authError } from './AccountLocked';
 import { acceptInvitation } from './authService';
 import { AuthCard, AuthLink, Check, PasswordInput } from './components/parts';
 import { mustAccept, newPasswordRule } from './validation';
@@ -26,7 +28,7 @@ export default function InvitationPage() {
   const token = params.get('token') ?? '';
   const { finish } = useAuthFlow();
   const [state, setState] = useState<'form' | 'expired' | 'used'>(token ? 'form' : 'expired');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ReactNode>(null);
   const schema = useSchema(makeSchema);
   const {
     register,
@@ -44,7 +46,7 @@ export default function InvitationPage() {
       if (e instanceof ApiError && e.code === 'invalid_or_expired_token') setState('expired');
       // UAT-06: 409 invitation_already_used (older builds: 422 invitation_already_accepted).
       else if (e instanceof ApiError && (e.code === 'invitation_already_used' || e.code === 'invitation_already_accepted')) setState('used');
-      else if (!applyFieldErrors(e, setError, ['password', 'acceptTerms', 'acceptPrivacy'], t)) setFormError(errorMessage(e, t));
+      else if (!applyFieldErrors(e, setError, ['password', 'acceptTerms', 'acceptPrivacy'], t)) setFormError(authError(e, t));
     }
   });
 
