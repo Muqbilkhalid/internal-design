@@ -176,6 +176,14 @@ validate_env() {
     [[ ";$hosts;" == *";$domain;"* ]] || _fail "ALLOWED_HOSTS must contain DOMAIN (otherwise every request is rejected)"
     [[ $bind != 127.0.0.1 ]] || warn "DOMAIN is set but PUBLIC_BIND_IP=127.0.0.1: the site is not reachable from outside (domain mode wants 0.0.0.0, ports 80/443)"
     [[ "$(env_get PUBLIC_URL)" == "https://$domain"* ]] || warn "PUBLIC_URL does not start with https://$domain (links in emails would be wrong)"
+    # p10 m4 B0-2: Caddy builds www.<DOMAIN> from it, so a domain that already starts with www. would give www.www.
+    [[ $domain != www.* ]] || _fail "DOMAIN must be the bare domain (e.g. masar-tech.io); www.<DOMAIN> is added and redirected by Caddy"
+  fi
+  # p10 m4 B0-1: HSTS max-age (seconds) used by Caddy. Empty = compose default 86400 (1 day, preview).
+  v="$(env_get HSTS_MAX_AGE)"
+  [[ -z $v || $v =~ ^[0-9]{1,9}$ ]] || _fail "HSTS_MAX_AGE must be a number of seconds (86400 = 1 day, 31536000 = 1 year)"
+  if [[ $v =~ ^[0-9]+$ ]] && ((10#$v > 86400)) && [[ $gate == basic ]]; then
+    warn "HSTS_MAX_AGE=$v while the preview gate is on: use 86400 (1 day) until the launch"
   fi
 
   if [[ $mode == production ]]; then

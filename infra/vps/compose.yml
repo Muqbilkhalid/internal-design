@@ -167,6 +167,11 @@ services:
     environment:
       # Empty DOMAIN = plain HTTP on :80 (prelaunch). With a domain Caddy serves it with automatic TLS. See Caddyfile.
       SITE_ADDRESS: ${DOMAIN:-http://:80}
+      # p10 m4 B0-2: with a domain, www.<DOMAIN> gets its own certificate and a 301 to https://<DOMAIN>.
+      DOMAIN: ${DOMAIN:-}
+      WWW_MODE: ${DOMAIN:+on}
+      # p10 m4 B0-1: HSTS max-age in seconds, set by Caddy only (1 day while the preview gate is on; 31536000 at launch).
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-86400}
       # Preview gate (m4 A5): off | basic. deploy.sh refuses a DOMAIN / public bind without basic until PUBLIC_LAUNCH=yes.
       # The hash is base64 (no '$' for compose to interpolate); user, hash and token are written by gate-password.sh.
       ACCESS_GATE: ${ACCESS_GATE:-off}

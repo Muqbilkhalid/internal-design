@@ -7,7 +7,7 @@ Runbook: `docs/operations/vps-runbook.md`; step A run log: `docs/testing/runs/20
 | File | What |
 |---|---|
 | `compose.yml` | caddy, web (nginx), api, worker, postgres 17, redis, clamav, `migrate` (profile `tools`) |
-| `Caddyfile` | one file, mode by `DOMAIN`: empty = HTTP on 127.0.0.1 only; set = automatic TLS + HSTS (via nginx) |
+| `Caddyfile` | one file, mode by `DOMAIN`: empty = HTTP on 127.0.0.1 only; set = automatic TLS, HSTS from `HSTS_MAX_AGE` (Caddy only, one header) and `www.<DOMAIN>` → 301 to `https://<DOMAIN>` with its own certificate; preview gate by `ACCESS_GATE` |
 | `.env.example` | every setting name, grouped, with how to generate each value (names only) |
 | `postgres/init/10-roles-and-database.sh` | first start only: roles `dsr_owner/migrator/app/retention`, database, schemas, `pg_trgm` |
 
@@ -19,13 +19,13 @@ Traffic: client -> caddy (80/443, or 127.0.0.1:8080 in prelaunch) -> web/nginx:8
 | | `prelaunch` (`ASPNETCORE_ENVIRONMENT=Prelaunch`) | `production` |
 |---|---|---|
 | Startup guard | **off** (it checks `IsProduction` only) | on: refuses to start without Smtp email, non-dev SMS name, Fcm + key file, keys, ClamAv, pool caps, trusted proxy |
-| Allowed when | `DOMAIN` empty only (SSH tunnel; deploy.sh refuses otherwise) | any |
+| Allowed when | `DOMAIN` empty (SSH tunnel), or `DOMAIN` set behind the preview gate `ACCESS_GATE=basic` (m4 step B); never with `PUBLIC_LAUNCH=yes` | any (a public site still needs the gate until `PUBLIC_LAUNCH=yes`) |
 | Email / push senders | development senders (files in volume `dev-outbox`, **contains sign-in codes**), unless Smtp/Fcm are configured | real ones required |
 | SMS | `DevSmsSender` always (Program.cs registers it for any name) until p9 M2 | same: the guard accepts a non-dev name but SMS stays dev |
 | Scalar / OpenAPI | off (`ApiDocs__Enabled=false`) | off (also forced by code) |
 | TestSupport endpoint | off (also needs Development/Staging by code) | off (guard refuses it) |
 | Malware scanner | ClamAv (set in compose) | ClamAv (DevStub refused by code and guard) |
-| HSTS in the API | on over https only (`!IsDevelopment`) | same; nginx adds HSTS when Caddy says https |
+| HSTS | Caddy only, https only, `max-age=HSTS_MAX_AGE` (default 86400); it replaces the API's `UseHsts` header, nginx sends none | same (31536000 at the launch) |
 | Uploads signing key | compose requires it | required |
 | Smtp `Security=None` | allowed by code | refused |
 | Error details / dev outbox default path | no developer exception details (Development only); outbox path set to the volume | same |

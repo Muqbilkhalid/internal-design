@@ -6,7 +6,8 @@
 #
 #   --admin-user  users allowed to log in over SSH (default: khalid deploy). Each must have a valid key in
 #                 ~/.ssh/authorized_keys and be in the sudo group, otherwise the SSH step is refused (no lock-out).
-#   --open-web    open 80/tcp, 443/tcp and 443/udp (only when DOMAIN is set and APP_MODE=production; m4)
+#   --open-web    open 80/tcp, 443/tcp and 443/udp (m4 step B: only when DOMAIN is set and the site is either behind the
+#                 preview gate ACCESS_GATE=basic, prelaunch or production, or launched; see runbook part 07)
 #   --ignore-ip   address fail2ban never bans (the team's own egress IP); repeatable. Saved to
 #                 /etc/masar/fail2ban-ignore.list; a run without --ignore-ip reuses that list (T3-1)
 #   --swap-gb     swap file size (default 4)

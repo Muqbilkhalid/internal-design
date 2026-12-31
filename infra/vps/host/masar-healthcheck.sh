@@ -30,6 +30,26 @@ EXPECTED_CONTAINERS=7
 COMPOSE_PROJECT=masar
 HEALTH_URL=http://127.0.0.1:8080/healthz
 APP_URL=http://127.0.0.1:8080/health/ready   # API readiness (DB, Redis) through Caddy -> nginx -> API
+# p10 m4 B0-3: with a DOMAIN in the stack's .env (only DOMAIN and HTTPS_PORT are read from it) the app is checked over
+# https://<DOMAIN> with curl --resolve to 127.0.0.1 (so the real certificate and name are tested without leaving the
+# server; the preview gate lets health paths from private addresses through). No DOMAIN = the tunnel URLs above.
+# healthcheck.conf may still set HEALTH_URL/APP_URL (and HEALTH_RESOLVE=, empty, to drop --resolve).
+MASAR_ENV=/opt/masar/.env
+HEALTH_RESOLVE=""
+env_plain() { # key -> value of KEY= in MASAR_ENV (last one wins), without quotes/CR; never printed
+  [[ -r $MASAR_ENV ]] || return 0
+  sed -n "s/^$1=//p" "$MASAR_ENV" | tail -n 1 | tr -d "\"'\r "
+}
+health_domain=$(env_plain DOMAIN)
+if [[ -n $health_domain ]]; then
+  health_port=$(env_plain HTTPS_PORT)
+  [[ $health_port =~ ^[0-9]+$ ]] || health_port=443
+  health_base="https://$health_domain"
+  [[ $health_port == 443 ]] || health_base="$health_base:$health_port"
+  HEALTH_URL="$health_base/healthz"
+  APP_URL="$health_base/health/ready"
+  HEALTH_RESOLVE="$health_domain:$health_port:127.0.0.1"
+fi
 REMIND_HOURS=6
 ALERT_HOOK=""
 STATE_DIR=/var/lib/masar-health
@@ -105,7 +125,9 @@ fi
 # ---- app through the proxy (Caddy -> nginx -> API)
 for url in "$HEALTH_URL" "$APP_URL"; do
   [[ -n $url ]] || continue
-  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$url" 2>/dev/null) || code=000
+  resolve=()
+  [[ -n $HEALTH_RESOLVE ]] && resolve=(--resolve "$HEALTH_RESOLVE")
+  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "${resolve[@]}" "$url" 2>/dev/null) || code=000
   [[ $code == 200 ]] || add 2 "$url answered $code"
 done
 

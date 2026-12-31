@@ -21,8 +21,11 @@
 #   Let's Encrypt is not affected: Caddy answers the ACME challenges itself before any route (and uses TLS-ALPN on 443).
 #   Changing the password (gate-password.sh) also changes GATE_TOKEN, so old cookies stop working.
 #
-# HSTS: sent by nginx (security-headers.conf) only when Caddy tells it the request was https (X-Forwarded-Proto), so it
-# appears in domain mode and never in the HTTP-only prelaunch mode.
+# HSTS (p10 m4 B0-1): set HERE only, from HSTS_MAX_AGE (seconds; compose default 86400 = 1 day for the preview, 31536000
+#   at the launch), on https responses only (never in the HTTP-only prelaunch mode). The '>' (deferred set) REPLACES any
+#   HSTS header from upstream (the API's UseHsts), so exactly one header is sent. nginx no longer sends HSTS.
+# WWW (B0-2): WWW_MODE=on (compose sets it when DOMAIN is not empty) adds the site www.<DOMAIN> with its own certificate
+#   that answers 301 -> https://<DOMAIN>{uri}. WWW_MODE empty/off (prelaunch, no domain) = no www site.
 # Caddy sets X-Forwarded-For/-Proto itself and replaces any value sent by the client (no trusted_proxies configured).
 {
 	admin off
@@ -60,6 +63,26 @@ Disallow: /
 	}
 }
 
+(www_off) {
+	# No domain: no www site.
+}
+
+(www_) {
+	# Same as www_off: compose passes WWW_MODE as an EMPTY value when DOMAIN is empty, and Caddy uses the ':off' default
+	# only when the variable is not set at all.
+}
+
+(www_on) {
+	www.{$DOMAIN} {
+		header -Server
+		header X-Robots-Tag "noindex, nofollow"
+		header Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
+		redir https://{$DOMAIN}{uri} permanent
+	}
+}
+
+import www_{$WWW_MODE:off}
+
 {$SITE_ADDRESS:http://:80} {
 	# Uploads up to 100 MB (nginx has the same limit); a little above for multipart overhead.
 	request_body {
@@ -67,6 +90,9 @@ Disallow: /
 	}
 
 	header -Server
+
+	@https protocol https
+	header @https >Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
 
 	# Caddy already hides Authorization and Cookie values in the access log; the gate header is removed here.
 	log {
