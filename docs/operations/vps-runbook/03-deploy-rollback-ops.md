@@ -52,7 +52,9 @@ Crash loops (T4-1, fixed 2026-12-31 in `lib/common.sh` `wait_healthy`): a servic
 seconds instead of after `HEALTH_TIMEOUT` (600 s, kept for ClamAV's slow first start). Expected in the drill:
 "service(s) failed after ~5–20s: api(crash loop: 3 restarts, …)", rollback done in about 1 minute in total. The
 `HEALTH_TIMEOUT=120` in the command above is now only a safety net. A service that hangs without restarting still
-waits the full timeout.
+waits the full timeout. Restarts are counted from 0 for containers created by this deploy's `compose up`, which
+itself takes about 30 s on the real stack (T4-1b, fixed 2026-12-31). Measured on the VPS: "failed after 1s: api(crash
+loop: 9 restarts …)", 65 s in total.
 
 ## 4. Health and status
 

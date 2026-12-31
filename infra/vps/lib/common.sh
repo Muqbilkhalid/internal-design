@@ -273,13 +273,18 @@ wait_healthy() {
   info "waiting up to ${timeout}s for healthy (crash loop = ${max_restarts} restarts): ${expected[*]}"
   while :; do
     json="$(compose ps -a --format json 2>/dev/null || true)"
-    # Restart counts per container id; the first value seen is the baseline (old containers keep old counts).
+    # Restart counts per container id. Baseline: 0 for a container created by the caller's `compose up` (not in
+    # WAIT_OLD_IDS, set by stack_up_tag), so restarts made while `compose up` itself was still running count too
+    # (T4-1b: up takes ~30 s on the real stack and the back-off slows to 25-50 s by then); otherwise the first
+    # value seen (old containers keep old counts; also when the caller set no snapshot).
     restarts=()
     mapfile -t ids < <(compose ps -aq 2>/dev/null || true)
     if [[ ${#ids[@]} -gt 0 ]]; then
       while read -r svc cid cnt; do
         [[ -n $cid && $cnt =~ ^[0-9]+$ ]] || continue
-        [[ -n ${base[$cid]:-} ]] || base[$cid]=$cnt
+        if [[ -z ${base[$cid]:-} ]]; then
+          if [[ ${WAIT_SNAPSHOT:-0} == 1 && " ${WAIT_OLD_IDS:-} " != *" $cid "* ]]; then base[$cid]=0; else base[$cid]=$cnt; fi
+        fi
         restarts[$svc]=$((cnt - base[$cid]))
       done < <(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.Id}} {{.RestartCount}}' "${ids[@]}" 2>/dev/null || true)
     fi
@@ -330,8 +335,19 @@ stack_up_tag() {
   local tag=$1
   IMAGE_TAG=$tag
   export IMAGE_TAG
-  compose up -d --remove-orphans || return 1
-  wait_healthy
+  local -a old=()
+  mapfile -t old < <(compose ps -aq 2>/dev/null || true)
+  WAIT_OLD_IDS=""
+  if [[ ${#old[@]} -gt 0 ]]; then
+    WAIT_OLD_IDS="$(docker inspect -f '{{.Id}}' "${old[@]}" 2>/dev/null | tr '\n' ' ' || true)"
+  fi
+  WAIT_SNAPSHOT=1
+  compose up -d --remove-orphans || { WAIT_SNAPSHOT=0; return 1; }
+  local rc=0
+  wait_healthy || rc=$?
+  WAIT_SNAPSHOT=0
+  WAIT_OLD_IDS=""
+  return "$rc"
 }
 
 # ---------------------------------------------------------------------------------------------------- releases

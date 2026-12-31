@@ -49,7 +49,7 @@ The stack is portable: a new server + the config + a backup + DNS. Plan a mainte
 ## 3. What is not verified yet
 
 - Built and running on the VPS since m1 (prelaunch, SSH tunnel); m2 hardening, m3 backups/restores and m4 step A are verified there (run logs in `testing/runs/`).
-- Not verified yet: the T4-1 crash-loop fast fail on the real stack (re-run the §3a drill after the push), the preview gate on the real stack with the domain, TLS issuance, real SMTP/FCM/Msegat from the VPS, production mode with the startup guard on, external uptime monitoring, iOS push on a real iPhone.
+- Not verified yet: the preview gate on the real stack with the domain, TLS issuance, real SMTP/FCM/Msegat from the VPS, production mode with the startup guard on, external uptime monitoring, iOS push on a real iPhone.
 - Open client inputs: DNS records at Cloudflare (step B), gate password (`gate-password.sh`), Gmail app password, Msegat production credentials, new Firebase production key (step C), a real mailbox for support@masar-tech.io before launch.
 
 ## 4. Risks

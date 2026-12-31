@@ -258,4 +258,5 @@ The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository)
 - [plan/change-requests/CR-1.md](plan/change-requests/CR-1.md): CR-1 — real email/SMS/push providers + S3 storage before go-live (pending client)
 - [plan/change-requests/CR-2.md](plan/change-requests/CR-2.md): CR-2 — admin SMS settings page (provider, sender, template, code length) → phase p11
 - [plan/change-requests/CR-3.md](plan/change-requests/CR-3.md): CR-3 — 3 tries per email/SMS code, account locked after 3 failed codes, admin reactivates (questions to client)
+- [plan/change-requests/CR-4.md](plan/change-requests/CR-4.md): CR-4 — CI on GitHub Actions (build + tests on every push, no auto-deploy) before go-live; approved 2026-12-31
 - [plan/minutes/2026-12-23.md](plan/minutes/2026-12-23.md): Minutes — 2026-12-23 — B4 M7 delivered, B5 approved, client's answers on k6, browsers, pen-test, lawyer review, cloud timing
