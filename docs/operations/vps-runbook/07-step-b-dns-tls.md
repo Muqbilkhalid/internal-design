@@ -3,8 +3,9 @@
 Written 2026-12-31 by the Tech Lead. Status 2026-12-31 11:55 UTC: **B0–B6 done.** `https://masar-tech.io` is live
 behind the gate (prelaunch, tag `9d8ac0e`, 7/7, Let's Encrypt for apex + www, HSTS 1 day, 80/443 open), all 12 checks
 pass (run log `docs/testing/runs/2026-12-31-r1-m4a.md`, "Step B"). **Client decision 2026-12-31: the app moves to
-`design-app.masar-tech.io`** (apex kept free) → §7a: client pushes 5 files + adds A `design-app` ("DNS changed") → TL
-switch + checks → client deletes A `@` + CNAME `www` → B7 on the new name.
+`design-app.masar-tech.io`** (apex kept free) → §7a. **Switched 2026-12-31 12:10 UTC:** `https://design-app.masar-tech.io`
+live behind the gate (tag `b7805af`, 7/7, own certificate, 12/12 checks). Apex A + `www` already gone from DNS. Next =
+B7 on the new name (client + tester, §5.5) → "site OK".
 Client pushes `infra/vps/harden.sh` (finding T7-1, health-check URLs). Before step B: tag `4ab9c38`, SSH tunnel only.
 
 What step B gives: `https://masar-tech.io` reachable from the internet with a Let's Encrypt certificate, but **only
@@ -275,6 +276,10 @@ from it). Nothing else changes in Cloudflare (§3 still applies). When a website
 added then; if that site sends HSTS with `includeSubDomains` it also covers design-app (fine, it is https only).
 Outside Cloudflare (step C, not now): if Google/Apple web sign-in is configured for the VPS, the authorized JavaScript
 origin / return URL must be `https://design-app.masar-tech.io` (never the apex).
+
+**Status 2026-12-31:** round 1 done (A `design-app`, 5 files pushed, repo `b7805af`); switch done 12:10 UTC (results:
+run log `2026-12-31-r1-m4a.md`, "Move to design-app: switch"). Round 2 found already done: on 1.1.1.1 the apex A and
+`www` answer nothing. Left: client confirms in Cloudflare that only A `design-app`, CAA, TXT `@`, TXT `_dmarc` remain.
 
 ### TL: switch (after "DNS changed"), as `deploy`
 

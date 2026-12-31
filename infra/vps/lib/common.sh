@@ -193,17 +193,27 @@ validate_env() {
 
   if [[ $mode == production ]]; then
     [[ -n $domain ]] || warn "production without DOMAIN: HTTP only on 127.0.0.1, no public access"
-    if [[ -n "$(env_get SENDERS_SMS_PROVIDER)" ]]; then
-      warn "SENDERS_SMS_PROVIDER is set, but the code still registers the DEVELOPMENT SMS sender until p9 M2 (Msegat): no real SMS is sent"
-    fi
+    # p10 m4 t8: the same rules as the API's ProductionStartupGuard, checked BEFORE a deploy (else: crash loop + rollback).
     [[ "$(env_get SENDERS_EMAIL_PROVIDER)" == Smtp && -n "$(env_get SMTP_HOST)" && -n "$(env_get SMTP_FROM_ADDRESS)" ]] \
-      || warn "production needs SENDERS_EMAIL_PROVIDER=Smtp with SMTP_HOST and SMTP_FROM_ADDRESS (the startup guard will refuse to start otherwise)"
+      || _fail "production needs SENDERS_EMAIL_PROVIDER=Smtp with SMTP_HOST and SMTP_FROM_ADDRESS (provider-connect.sh smtp)"
+    [[ -z "$(env_get SMTP_USERNAME)" || -n "$(env_get SMTP_PASSWORD)" ]] || _fail "SMTP_USERNAME is set but SMTP_PASSWORD is empty"
+    [[ "$(env_get SMTP_SECURITY StartTls)" != None ]] || _fail "SMTP_SECURITY=None is refused in production"
+    if [[ "$(env_get SENDERS_SMS_PROVIDER)" != Msegat ]]; then
+      _fail "production needs SENDERS_SMS_PROVIDER=Msegat (provider-connect.sh msegat)"
+    else
+      [[ -n "$(env_get MSEGAT_USERNAME)" && -n "$(env_get MSEGAT_API_KEY)" && -n "$(env_get MSEGAT_SENDER)" ]] \
+        || _fail "production needs MSEGAT_USERNAME, MSEGAT_API_KEY and MSEGAT_SENDER (provider-connect.sh msegat)"
+      v="$(env_get MSEGAT_SENDER)"
+      [[ ${v,,} != auth-mseg ]] || _fail "MSEGAT_SENDER=auth-mseg is the free test sender, refused in production (use the registered sender name)"
+    fi
+    v="$(env_get SMS_OTP_CODE_LENGTH 6)"
+    [[ $v =~ ^[6-8]$ ]] || _fail "SMS_OTP_CODE_LENGTH must be 6, 7 or 8 in production"
     creds="$(env_get FCM_CREDENTIALS_PATH)"
     if [[ "$(env_get SENDERS_PUSH_PROVIDER)" != Fcm || -z $creds ]]; then
-      warn "production needs SENDERS_PUSH_PROVIDER=Fcm and FCM_CREDENTIALS_PATH (the startup guard will refuse to start otherwise)"
+      _fail "production needs SENDERS_PUSH_PROVIDER=Fcm and FCM_CREDENTIALS_PATH (provider-connect.sh fcm)"
     else
       secrets_dir="$(env_get SECRETS_DIR "$MASAR_HOME/secrets")"
-      [[ -f "$secrets_dir/$(basename "$creds")" ]] || warn "the FCM key file is not in $secrets_dir (name: $(basename "$creds"))"
+      [[ -f "$secrets_dir/$(basename "$creds")" ]] || _fail "the FCM key file is not in $secrets_dir (name: $(basename "$creds"))"
     fi
   fi
 

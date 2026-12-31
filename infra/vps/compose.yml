@@ -81,6 +81,12 @@ services:
       Senders__Email__Smtp__FromAddress: ${SMTP_FROM_ADDRESS:-}
       Senders__Email__Smtp__FromName: ${SMTP_FROM_NAME:-Masar}
       Senders__Sms__Provider: ${SENDERS_SMS_PROVIDER:-}
+      # p10 m4 t8 (step C): Msegat production account. Set by provider-connect.sh msegat (key typed hidden). The sender
+      # name, code length and AR/EN texts seed app.platform_settings on its first read; after that the SMS settings page wins.
+      Senders__Sms__Msegat__UserName: ${MSEGAT_USERNAME:-}
+      Senders__Sms__Msegat__ApiKey: ${MSEGAT_API_KEY:-}
+      Senders__Sms__Msegat__Sender: ${MSEGAT_SENDER:-}
+      Sms__OtpCodeLength: ${SMS_OTP_CODE_LENGTH:-6}
       Senders__Push__Provider: ${SENDERS_PUSH_PROVIDER:-}
       Senders__Push__Fcm__CredentialsPath: ${FCM_CREDENTIALS_PATH:-}
       # Google / Apple sign-in client ids (not secrets). Empty entries are ignored by the code.
