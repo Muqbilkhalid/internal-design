@@ -149,7 +149,13 @@ describe('mobile OTP (AU-04, AU-05, AU-06)', () => {
     await user.click(screen.getByLabelText('I accept the privacy policy'));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/client'));
-    expect(calls.at(-2)?.body).toMatchObject({
+    // Find the account-creating verify call explicitly: after landing on /client the dashboard makes more
+    // calls, and on a slower runner (GitHub CI) they can arrive before this line, so a position like
+    // calls.at(-2) is not stable.
+    const verifyCalls = calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/auth/otp/verify');
+    expect(verifyCalls).toHaveLength(2);
+    expect(verifyCalls[0].body).toMatchObject({ mobile: '+966512345678', code: '654321' });
+    expect(verifyCalls[1].body).toMatchObject({
       mobile: '+966512345678',
       code: '654321',
       fullName: 'Omar K',

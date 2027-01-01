@@ -26,7 +26,7 @@ const String _textScaleText = String.fromEnvironment('E2E_TEXT_SCALE', defaultVa
 const String _orientation = String.fromEnvironment('E2E_ORIENTATION', defaultValue: 'portrait');
 
 /// Prefix of every account these suites create. Go-live cleanup removes `qa-p8m6-*`.
-const String qaPrefix = 'qa-p8m6-mob';
+const String qaPrefix = 'qa-p11m3-mob';
 
 /// Password of the throw-away accounts (not a secret: the accounts only exist on staging and are deleted by the tests
 /// or by the go-live cleanup).

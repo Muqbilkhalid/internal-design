@@ -46,10 +46,12 @@ export default function OtpVerifyPage() {
     formState: { errors, isSubmitting },
   } = useForm<{ code: string }>({ resolver: zodResolver(schema), defaultValues: { code: '' } });
 
-  // After a lockout the resend button (enabled while locked) takes focus.
+  // Resend always follows the 60 s gap (the API applies it after a lockout too). After a lockout the
+  // button takes focus as soon as it is enabled.
+  const canResend = left <= 0;
   useEffect(() => {
-    if (locked) resendRef.current?.focus();
-  }, [locked]);
+    if (locked && canResend) resendRef.current?.focus();
+  }, [locked, canResend]);
 
   if (!mobile) return <Navigate to="/auth/otp" replace />;
 
@@ -107,8 +109,8 @@ export default function OtpVerifyPage() {
           {t('auth.verify')}
         </Button>
       </form>
-      <Button ref={resendRef} variant="tertiary" disabled={left > 0 && !locked} onClick={() => void resend()}>
-        {left > 0 && !locked ? t('auth.resendIn', { seconds: left }) : t('auth.resend')}
+      <Button ref={resendRef} variant="tertiary" disabled={!canResend} onClick={() => void resend()}>
+        {!canResend ? t('auth.resendIn', { seconds: left }) : t('auth.resend')}
       </Button>
       <AuthLink to="/auth/otp">{t('auth.changeNumber')}</AuthLink>
     </AuthCard>

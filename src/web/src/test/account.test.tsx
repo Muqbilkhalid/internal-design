@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tokenStore } from '../api/tokens';
 import type { SessionUser } from '../features/auth/roles';
 import { setLanguage } from '../shared/lib/i18n';
-import { empty, json, me, mockApi, problem, renderApp } from './helpers';
+import { empty, json, me, mockApi, problem, renderApp, tick } from './helpers';
 
 const client: SessionUser = { role: 'client', name: 'Sara Ali', email: 'sara@example.com', language: 'en' };
 const logins = (over: Record<string, unknown> = {}) => ({
@@ -118,6 +118,52 @@ describe('linked logins', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Unlink' }));
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    // L-2: a 401 without WWW-Authenticate is a wrong proof, not an expired token: no refresh, no second try
+    expect(calls.filter((c) => c.path === '/api/v1/me/reauth')).toHaveLength(1);
+    expect(calls.some((c) => c.path === '/api/v1/auth/refresh')).toBe(false);
+  });
+
+  it('still refreshes and retries a 401 that carries WWW-Authenticate', async () => {
+    let first = true;
+    const calls = mockApi({
+      'GET /api/v1/me/logins': () => {
+        if (first) {
+          first = false;
+          return new Response(null, { status: 401, headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' } });
+        }
+        return json(logins());
+      },
+      'POST /api/v1/auth/refresh': () => json({ accessToken: 'access-2', expiresIn: 900, refreshToken: null, tokenType: 'Bearer' }),
+    });
+    renderApp('/client/account', client);
+    expect(await screen.findByRole('button', { name: 'Unlink' })).toBeInTheDocument();
+    expect(calls.filter((c) => c.path === '/api/v1/auth/refresh')).toHaveLength(1);
+    expect(calls.filter((c) => c.path === '/api/v1/me/logins')).toHaveLength(2);
+  });
+
+  it('SMS re-auth: the resend button counts down 60 s after a code was sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const calls = mockApi({
+        'GET /api/v1/me/logins': () => json(logins({ password: false })),
+        'POST /api/v1/me/reauth/otp': () => json({ expiresInSeconds: 300, resendAfterSeconds: 60 }),
+      });
+      renderApp('/client/account', client);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(await screen.findByRole('button', { name: 'Unlink' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Send code' }));
+      const waiting = await within(dialog).findByRole('button', { name: /Resend in \d+ s/ });
+      expect(waiting).toBeDisabled();
+      await tick(61);
+      const again = await within(dialog).findByRole('button', { name: 'Send a new code' });
+      expect(again).toBeEnabled();
+      await user.click(again);
+      await waitFor(() => expect(calls.filter((c) => c.path === '/api/v1/me/reauth/otp')).toHaveLength(2));
+      expect(await within(dialog).findByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('can re-authenticate with an SMS code when the account has no password', async () => {

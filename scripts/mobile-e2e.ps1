@@ -138,6 +138,8 @@ try {
         Write-Host '== Android: boot Pixel_Test headless'
         $boot = Invoke-Mac "$sdkEnv (nohup emulator -avd Pixel_Test -no-window -no-audio -no-boot-anim -no-snapshot > /tmp/emu.log 2>&1 &) ; for i in `$(seq 1 100); do grep -q FATAL /tmp/emu.log && { grep FATAL /tmp/emu.log; exit 3; }; [ `"`$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')`" = 1 ] && { echo booted; exit 0; }; sleep 3; done; echo 'boot timeout'; exit 4"
         if (($boot | Out-String) -notmatch 'booted') { throw "Pixel_Test did not boot: $($boot | Out-String)" }
+        # 2027-01-01: flutter sometimes did not see the booted emulator ("No supported devices") -> wait until adb lists it as "device".
+        Invoke-Mac "$sdkEnv adb wait-for-device; for i in `$(seq 1 30); do adb devices | grep -q 'emulator-5554.*device' && break; sleep 2; done; sleep 5; adb devices" | Out-Host
         $target = 'emulator-5554'; $pre = $sdkEnv
       }
       'iphone'     { Write-Host "== iOS: boot $IphoneName"; $target = Get-Simulator $IphoneName $null }

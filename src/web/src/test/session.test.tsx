@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, refreshSession, setSessionLostHandler } from '../api/client';
 import { tokenStore } from '../api/tokens';
 import { clearUnsavedPick, pickLanguage, setLanguage, unsavedPick } from '../shared/lib/i18n';
-import { empty, json, me, mockApi, problem, renderApp, tokens } from './helpers';
+import { empty, expired, json, me, mockApi, problem, renderApp, tokens } from './helpers';
 
 beforeEach(async () => {
   await setLanguage('en');
@@ -34,7 +34,7 @@ describe('refresh by cookie', () => {
     tokenStore.set({ accessToken: 'old' });
     const calls = mockApi({
       'POST /api/v1/auth/refresh': () => json({ ...tokens, accessToken: 'new' }),
-      'GET /api/v1/me': ({ auth }) => (auth === 'Bearer new' ? json(me()) : problem(401, 'unauthenticated')),
+      'GET /api/v1/me': ({ auth }) => (auth === 'Bearer new' ? json(me()) : expired()),
     });
     const res = await api.GET('/api/v1/me');
     expect(res.response.status).toBe(200);
@@ -49,7 +49,7 @@ describe('refresh by cookie', () => {
     tokenStore.set({ accessToken: 'old' });
     const calls = mockApi({
       'POST /api/v1/auth/refresh': () => json({ ...tokens, accessToken: 'new' }),
-      'GET /api/v1/me': ({ auth }) => (auth === 'Bearer new' ? json(me()) : problem(401, 'unauthenticated')),
+      'GET /api/v1/me': ({ auth }) => (auth === 'Bearer new' ? json(me()) : expired()),
     });
     await Promise.all([api.GET('/api/v1/me'), api.GET('/api/v1/me')]);
     expect(calls.filter((c) => c.path === '/api/v1/auth/refresh')).toHaveLength(1);
@@ -61,7 +61,7 @@ describe('refresh by cookie', () => {
     setSessionLostHandler(lost);
     mockApi({
       'POST /api/v1/auth/refresh': () => problem(401, 'unauthenticated'),
-      'GET /api/v1/me': () => problem(401, 'unauthenticated'),
+      'GET /api/v1/me': () => expired(),
     });
     const res = await api.GET('/api/v1/me');
     expect(res.response.status).toBe(401);
@@ -74,7 +74,7 @@ describe('a reload keeps the session', () => {
   it('restores the user at startup from the cookie and lands on the role home, in the stored language', async () => {
     mockApi({
       'POST /api/v1/auth/refresh': () => json(tokens),
-      'GET /api/v1/me': ({ auth }) => (auth === 'Bearer access-1' ? json(me(['Admin'], { preferredLanguage: 'EN' })) : problem(401, 'unauthenticated')),
+      'GET /api/v1/me': ({ auth }) => (auth === 'Bearer access-1' ? json(me(['Admin'], { preferredLanguage: 'EN' })) : expired()),
     });
     const router = renderApp('/admin');
     expect(await screen.findByRole('heading', { name: 'Admin dashboard' })).toBeInTheDocument();

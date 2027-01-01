@@ -86,17 +86,50 @@ No code changes were needed in t4. No secrets found in the diff.
 
 Staging stays connected to Msegat; no SMS was sent and no settings were changed.
 
-## Acceptance against CR-5 (status after t4)
+## t5 VPS redeploy in prelaunch (2027-01-01, TL)
+
+Run log: `docs/testing/runs/2027-01-02-p13-t5-vps.md`.
+
+- `git pull` b7805af → **921e4e0**; `GOOGLE_CLIENT_ID_WEB` set in `/opt/masar/.env` (public web id `265671805107-fljo9…`,
+  same as staging); `harden.sh --open-web --ignore-ip <team IP>` 2 changes (nftables, new healthcheck), re-run 0.
+- Full `deploy.sh`: grants check OK, **7/7 healthy, 921e4e0 live**, still prelaunch behind the gate.
+- Client id in the web bundle (`externalProviders-*.js`) and in the API (`ExternalAuth__GoogleClientIds__0`).
+- Test-sender switch **off**: `provider-connect.sh status` (`SMS_ALLOW_TEST_SENDER off`), API env false, no warning
+  line in `masar-healthcheck`.
+- 12 step-B checks all pass (gate 401/200, HSTS 1 day, http→https, robots, LE cert to 2027-03-31, TLS 1.2/1.3 only,
+  ports 22/80/443 only, wrong password 401, real client IP in the rate-limit log, status + healthcheck).
+- Finding T5-1 (low): kernel update waits for a reboot (healthcheck WARN) → client plans `sudo reboot` before step C.
+
+### t6 – client's real Google sign-in (steps)
+
+Use a normal browser window (Chrome/Edge/Safari) and a **Google account that is not the platform admin** (admins
+can't sign in with Google; the Google account becomes, or links to, a **client** account).
+
+1. Open https://design-app.masar-tech.io → the browser login box appears: enter the preview-gate user
+   `masar-preview` and its password.
+2. The Masar sign-in page opens. Click **Continue with Google / المتابعة باستخدام Google**.
+3. In the Google window choose the Google account (if Google shows "app not verified" or refuses the account: the
+   OAuth consent screen is still in testing → add that Google account as a test user, see "Client: Google Cloud steps").
+4. First time only: the **Complete your profile** page asks for name, language and the terms + privacy tick boxes
+   (no SMS or email code: Google counts as a verified email). Save.
+5. Expected: you land on the client home (My projects). Open the profile → "Linked sign-in methods" shows Google.
+6. Sign out, then sign in again with Google → straight to the home page (no profile page).
+7. Tell the PM "Google sign-in OK" — or send a screenshot of any error (with the time, so the TL can read the API log).
+
+Notes: the email "sign-in method added" is not sent in prelaunch (it goes to the server outbox). If the Google
+email already belongs to a verified email/password client account, Google links to that account (by design).
+
+## Acceptance against CR-5 (final, after t6)
 
 | CR-5 criterion | Status |
 |---|---|
 | Override off → production refuses the test sender (tests) | **met** (unit + integration) |
 | Override on → production starts, warnings + audit entry appear (tests) | **met** in tests (guard, PUT validation, audit once per change, GET flag); log warning + audit at a real production start: seen in step C |
-| `deploy.sh` / `provider-connect.sh` accept it | **met** in code; run on the VPS in t5 (prelaunch, switch off) |
+| `deploy.sh` / `provider-connect.sh` accept it | **met** (VPS t5: deploy.sh accepted the env, `provider-connect.sh status` shows the switch off) |
 | Admin page warning AR/EN | **met** (vitest; staging web redeployed) — Arabic text to be reviewed by the client |
-| Google sign-in on https://design-app.masar-tech.io behind the gate | **open** → t5 (VPS build with `GOOGLE_CLIENT_ID_WEB`) + client adds the origin + real sign-in (t6) |
+| Google sign-in on https://design-app.masar-tech.io behind the gate | **met** (t6, 2027-01-01): client confirmed "Google sign-in OK" on the live site behind the gate |
 | All API and web suites pass | **met** (above) |
-| VPS stack healthy | **open** → t5 |
+| VPS stack healthy | **met** (t5: 921e4e0, 7/7, grants OK, 12/12 step-B checks) |
 
 ## Client: push list (no commit by the team)
 
@@ -141,11 +174,17 @@ Runbook `docs/operations/vps-runbook/08-step-c-production-mode.md` §3.4 "Client
 URI), save, and check that the OAuth consent screen is published or lists the client's Google account as a test user.
 Then say "Google origin added".
 
-## Open items
+## Open items (at submit, 2027-01-01)
 
-- t5 (after the push): VPS `git pull`, set `GOOGLE_CLIENT_ID_WEB` in `/opt/masar/.env` if empty (same public web id as
-  staging), **full** `deploy.sh` (web image must rebuild), 7/7, grants OK, 12 step-B checks, bundle contains the client
-  id, `provider-connect.sh status` shows the switch off.
-- t6: client's real Google sign-in on https://design-app.masar-tech.io; finish this doc; submit m1.
+All tasks t1–t6 done; every CR-5 acceptance row above is met.
+
+- **Google remembers the user after sign-out** (client doesn't want it): outside p13 → CR-6 / p14 (proposed, not
+  approved). No code change in p13.
+- T5-1: client reboots the VPS (pending kernel update, `sudo reboot` as khalid) before step C.
 - Client reviews the Arabic banner text (`src/web/src/locales/ar/smsSettings.json`, `testSenderOverride*`).
 - Real production start with the switch on (log warning + audit row) is first seen in step C (p10 m4 t8).
+
+## Delete by hand
+
+- `workspace/openapi.before.json`, `workspace/schema.before.ts` (t2 backups)
+- `workspace/p13t5-outside.sh` (unused t5 helper)

@@ -120,6 +120,37 @@ t4); if not, push only the files above first.
 - O-3 Linux optional native npm packages (rolldown/esbuild/tailwind oxide) proven only by the first run (low).
 - O-4 Free minutes on a private repo: watch usage after a week (`ci.md` §6).
 
+## 8a. First GitHub run (2027-01-01) and fixes
+
+The client pushed and ran CI (run 53109252754, screenshots `docs/build/ci.png`, `ci-mobile-error.png`,
+`ci-web-error.png`). API was green; Web and Mobile were red.
+
+- **Mobile, Analyze:** 2 `unintended_html_in_doc_comment` infos in
+  `src/mobile/lib/features/auth/presentation/auth_error_text.dart:67-68` (comment from p11 m2). Fixed in p11 m3 t6
+  with backticks; a clean copy on the Mac exits 0 on all 3 CI commands. `ci.yml` is unchanged.
+- **Web, vitest 1/327 failed:** `signup-otp.test.tsx` › "mobile OTP › continues to the profile step…" took the
+  second-to-last API call as the verify call. On the slower runner, `/client` calls
+  (`notifications/unread-count`, `dashboard/client`) came first. This was a test bug, not an app bug.
+  - Fix: the test now finds the verify calls by path.
+  - `src/test/setup.ts` now waits up to 5 s (`asyncUtilTimeout` 5000) instead of 1 s.
+  - Also fixed the unpushed p11 t10 tests:
+    - the missing `tick` import in `account.test.tsx`
+    - the countdown stepping in `otp-length.test.tsx`
+    - one lint line in `e2e/p11/phone-4digit-lock.spec.ts`
+- **Local result** (`CI=true`, `TZ=UTC`): vitest 325/0/4 skipped ×3 (1 CI order, 2 shuffled); typecheck and lint clean.
+- **Push together** (the tests depend on the p11 m3 code):
+  - p12: `src/web/src/test/signup-otp.test.tsx`, `src/web/src/test/setup.ts`
+  - p11 m3 web:
+    - `src/web/src/api/client.ts`
+    - `src/web/src/features/auth/OtpVerifyPage.tsx`
+    - `src/web/src/features/account/ReauthDialog.tsx`
+    - `src/web/src/test/{account,helpers,otp-length,session}.test.tsx` (`helpers.tsx`)
+    - `src/web/e2e/p11/phone-4digit-lock.spec.ts`
+  - p11 m3 mobile: `auth_error_text.dart`, `auth_interceptor.dart`, `otp_sign_in_page.dart`, `reauth_sheet.dart`,
+    `integration_test/lock_test.dart`
+  - Best pushed once p11 m3 t7 passes on the devices.
+- **Next:** the client pushes → green run on all 3 jobs → branch protection + `ci-red-check` → submit M1.
+
 ## 9. Delete by hand
 
 - `src/web/vitest-results/` (local junit output; gitignored)

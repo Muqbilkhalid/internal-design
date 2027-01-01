@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:masar_client/core/api/api_exception.dart';
@@ -676,21 +678,57 @@ void main() {
 
       await tester.enterText(_field('otp-code'), '1111');
       await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Too many wrong attempts – request a new code.'), findsOneWidget);
       expect(codeText(tester), isEmpty);
       expect(tester.widget<TextFormField>(_field('otp-code')).enabled, isFalse);
       expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
-      final resend = tester.widget<TextButton>(find.byKey(const Key('otp-resend')));
-      expect(resend.onPressed, isNotNull, reason: 'Resend works during the cooldown after a lockout');
-      expect(resend.focusNode!.hasFocus, isTrue);
+      // PM decision (p11 m3): the API keeps its 60 s gap after a lockout, so Resend is disabled with a countdown.
+      var resend = tester.widget<TextButton>(find.byKey(const Key('otp-resend')));
+      expect(resend.onPressed, isNull);
+      expect(find.textContaining('Resend in '), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 61));
+      resend = tester.widget<TextButton>(find.byKey(const Key('otp-resend')));
+      expect(resend.onPressed, isNotNull);
+      expect(find.textContaining('Resend in '), findsNothing);
+      expect(resend.focusNode!.hasFocus, isTrue, reason: 'focus moves to Resend once it is enabled');
 
       await tester.tap(find.byKey(const Key('otp-resend')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       verify(() => api.requestOtp(mobile: '+966512345678', languageCode: 'en')).called(2);
       expect(tester.widget<TextFormField>(_field('otp-code')).enabled, isTrue);
       expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+      expect(find.textContaining('Resend in '), findsOneWidget, reason: 'a new 60 s countdown started');
+    });
+
+    testWidgets('L-1: the old code is cleared when Resend is pressed; a code typed after the answer stays',
+        (tester) async {
+      _tallScreen(tester);
+      answerWithLength(4, resendAfter: 1);
+      await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
+      await sendCode(tester);
+      await tester.enterText(_field('otp-code'), '1111');
+      await tester.pump(const Duration(seconds: 2)); // countdown over
+
+      final answer = Completer<OtpRequested>();
+      when(() => api.requestOtp(
+            mobile: any(named: 'mobile'),
+            languageCode: any(named: 'languageCode'),
+          )).thenAnswer((_) => answer.future);
+      await tester.tap(find.byKey(const Key('otp-resend')));
+      await tester.pump();
+      expect(codeText(tester), isEmpty, reason: 'old code cleared at the press');
+
+      answer.complete(const OtpRequested(expiresInSeconds: 300, resendAfterSeconds: 60, codeLength: 4));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.enterText(_field('otp-code'), '2222');
+      await tester.pump(const Duration(seconds: 1));
+      expect(codeText(tester), '2222', reason: 'nothing wipes the new code');
     });
 
     testWidgets('lockout then a 429 on Resend shows the rate-limit message and stays locked',

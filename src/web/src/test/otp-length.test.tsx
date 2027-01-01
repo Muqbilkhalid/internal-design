@@ -5,7 +5,7 @@ import { tokenStore } from '../api/tokens';
 import i18n from 'i18next';
 import { setLanguage } from '../shared/lib/i18n';
 import { parseCodeLength } from '../features/auth/validation';
-import { json, me, mockApi, problem, renderApp, tokens } from './helpers';
+import { json, me, mockApi, problem, renderApp, tick, tokens } from './helpers';
 
 const meEn = () => json(me(['Client'], { preferredLanguage: 'EN' }));
 
@@ -82,6 +82,14 @@ describe('phone OTP code length', () => {
 });
 
 describe('phone OTP lockout (otp_attempts_exceeded)', () => {
+  // the 60 s resend countdown runs on fake timers that also tick in real time (waitFor keeps working)
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows the message, clears and locks the field, and moves focus to resend', async () => {
     const { calls, user } = await openCodeStep(
       () => json({ expiresInSeconds: 300, resendAfterSeconds: 60, codeLength: 4 }, 202),
@@ -95,15 +103,22 @@ describe('phone OTP lockout (otp_attempts_exceeded)', () => {
     expect(field).toHaveValue('');
     expect(field).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled();
-    const resend = screen.getByRole('button', { name: 'Resend code' });
+    // L-1: right after the lockout Resend still follows the 60 s countdown (the API refuses earlier).
+    const waiting = screen.getByRole('button', { name: /Resend in \d+ s/ });
+    expect(waiting).toBeDisabled();
+    await user.click(waiting);
+    expect(calls.filter((c) => c.path === '/api/v1/auth/otp/request')).toHaveLength(1);
+    await tick(61);
+    const resend = await screen.findByRole('button', { name: 'Resend code' });
     expect(resend).toBeEnabled();
     await waitFor(() => expect(resend).toHaveFocus());
 
-    // a new code unlocks the form again
+    // a new code unlocks the form again and restarts the countdown
     await user.click(resend);
     await waitFor(() => expect(field).toBeEnabled());
     expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled();
     expect(calls.filter((c) => c.path === '/api/v1/auth/otp/request')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
   });
 
   it('profile step: lockout goes back to the locked code page with the message and focus on resend', async () => {
@@ -127,6 +142,9 @@ describe('phone OTP lockout (otp_attempts_exceeded)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many wrong attempts – request a new code.');
     expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled();
+    // L-1: the page starts a 60 s gap; Resend is disabled with the countdown until it is over.
+    expect(screen.getByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
+    await tick(61);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Resend code' })).toHaveFocus());
   });
 

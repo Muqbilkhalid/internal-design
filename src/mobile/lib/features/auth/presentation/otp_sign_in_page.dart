@@ -55,6 +55,9 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
     setState(() {
       _busy = true;
       _error = null;
+      // L-1 (p11 m3): the old code is cleared when Resend is pressed, NOT when the answer arrives, so a code the user
+      // (or a test) types after the answer can never be wiped by a late setState.
+      _code.clear();
     });
     try {
       final language = ref.read(localeControllerProvider).languageCode;
@@ -68,7 +71,6 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
           _codeStep = true;
           _codeLength = result.codeLength;
           _locked = false;
-          _code.clear();
         });
       }
     } on ApiException catch (e) {
@@ -112,14 +114,28 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        if (_locked) {
-          // The Resend button is enabled again after this rebuild: move focus there.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _locked) _resendFocus.requestFocus();
-          });
-        }
+        if (_locked) _focusResendWhenReady();
       }
     }
+  }
+
+  /// After a lockout, focus moves to Resend as soon as it is enabled: at once when the countdown is over, otherwise
+  /// when it reaches zero (a disabled button can't take focus).
+  void _focusResendWhenReady() {
+    void focusNow() => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _locked) _resendFocus.requestFocus();
+        });
+    if (_countdown.canResend) {
+      focusNow();
+      return;
+    }
+    void listener() {
+      if (!_countdown.canResend) return;
+      _countdown.removeListener(listener);
+      focusNow();
+    }
+
+    _countdown.addListener(listener);
   }
 
   @override
@@ -204,11 +220,11 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
           builder: (context, _) => TextButton(
             key: const Key('otp-resend'),
             focusNode: _resendFocus,
-            // After a lockout the old code is dead, so Resend works even during the cooldown
-            // (the API answers 429 if it disagrees: shown as the normal rate-limit message).
-            onPressed: ((_countdown.canResend || _locked) && !_busy) ? _sendCode : null,
+            // p11 m3: the API keeps its 60 s resend gap after a lockout too (PM decision), so Resend follows the
+            // countdown in every state; after 3 wrong tries it shows "Resend in N s" until the server accepts.
+            onPressed: (_countdown.canResend && !_busy) ? _sendCode : null,
             child: Text(
-              (_countdown.canResend || _locked)
+              _countdown.canResend
                   ? l10n.actionResend
                   : l10n.resendIn(_countdown.remaining),
             ),

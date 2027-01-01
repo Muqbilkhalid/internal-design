@@ -47,6 +47,7 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
   int? _codeLength; // from the last `codeLength` answer; null = accept 4-8 digits
   bool _locked = false; // `otp_attempts_exceeded`: ask for a new code
   final _sendFocus = FocusNode();
+  final _countdown = ResendCountdown(); // p11 m3: the API refuses a new code within 60 s, lockout included
   String? _error;
   String? _info;
 
@@ -55,7 +56,26 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
     _password.dispose();
     _code.dispose();
     _sendFocus.dispose();
+    _countdown.dispose();
     super.dispose();
+  }
+
+  /// After a lockout, focus moves to "Send code" once it is enabled (at once, or when the countdown ends).
+  void _focusSendWhenReady() {
+    void focusNow() => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _locked) _sendFocus.requestFocus();
+        });
+    if (_countdown.canResend) {
+      focusNow();
+      return;
+    }
+    void listener() {
+      if (!_countdown.canResend) return;
+      _countdown.removeListener(listener);
+      focusNow();
+    }
+
+    _countdown.addListener(listener);
   }
 
   /// A rejected proof answers 400/401/403 (not `reauth_required`): say "couldn't confirm", don't sign out.
@@ -91,12 +111,7 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        if (_locked) {
-          // "Send code" is enabled again after this rebuild: move focus there.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _locked) _sendFocus.requestFocus();
-          });
-        }
+        if (_locked) _focusSendWhenReady();
       }
     }
   }
@@ -118,15 +133,16 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
       _busy = true;
       _error = null;
       _info = null;
+      _code.clear(); // L-1: clear at the press, not when the answer arrives
     });
     try {
       final sent = await ref.read(accountApiProvider).requestReauthOtp();
+      _countdown.restart(sent.resendAfterSeconds);
       if (mounted) {
         setState(() {
           _codeSent = true;
           _locked = false;
           _codeLength = sent.codeLength;
-          _code.clear();
           _info = l10n.reauthCodeSent;
         });
       }
@@ -211,11 +227,16 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          OutlinedButton(
-                            key: const Key('reauth-send-code'),
-                            focusNode: _sendFocus,
-                            onPressed: _busy ? null : _sendCode,
-                            child: Text(l10n.reauthSendCode),
+                          ListenableBuilder(
+                            listenable: _countdown,
+                            builder: (context, _) => OutlinedButton(
+                              key: const Key('reauth-send-code'),
+                              focusNode: _sendFocus,
+                              onPressed: (_busy || !_countdown.canResend) ? null : _sendCode,
+                              child: Text(_countdown.canResend
+                                  ? l10n.reauthSendCode
+                                  : l10n.resendIn(_countdown.remaining)),
+                            ),
                           ),
                           const SizedBox(height: AppTokens.space3),
                           TextFormField(

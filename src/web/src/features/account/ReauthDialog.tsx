@@ -8,10 +8,14 @@ import { errorMessage } from '../../shared/lib/errors';
 import { toLanguage } from '../../shared/lib/i18n';
 import { appleClientId, appleSignIn, googleClientId, renderGoogleButton } from '../auth/externalProviders';
 import { PasswordInput } from '../auth/components/parts';
+import { useCooldown } from '../auth/useCooldown';
 import { reauth, requestReauthOtp } from './accountService';
 import type { LoginMethods, Provider, ReauthProof } from './accountService';
 
-type Method = 'password' | 'otp' | Provider;
+/** The API refuses a new code earlier than this after the last one (also after a lockout). */
+const RESEND_SECONDS = 60;
+
+type Method ='password' | 'otp' | Provider;
 
 /** The code has the announced length (4–8 digits when the API did not say). */
 function otpShapeOk(code: string, length?: number): boolean {
@@ -51,6 +55,7 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
   const [codeSent, setCodeSent] = useState(false);
   const [codeLength, setCodeLength] = useState<number | undefined>(undefined);
   const [locked, setLocked] = useState(false);
+  const { left, restart } = useCooldown(0);
   const sendRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,8 +71,8 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
 
   // After a lockout the "send a new code" button takes focus.
   useEffect(() => {
-    if (locked && !busy) sendRef.current?.focus();
-  }, [locked, busy]);
+    if (locked && !busy && left <= 0) sendRef.current?.focus();
+  }, [locked, busy, left]);
 
   async function run(proof: ReauthProof) {
     setError(null);
@@ -93,6 +98,7 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
       setLocked(false);
       setCode('');
       setCodeSent(true);
+      restart(RESEND_SECONDS);
     } catch (e) {
       setError(errorMessage(e, t));
     } finally {
@@ -160,8 +166,8 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
               {method === 'otp' && (
                 <>
                   <p className="text-sm">{t('account.reauth.otpHint', { mobile: methods.mobile })}</p>
-                  <Button ref={sendRef} variant="secondary" loading={busy && !codeSent} disabled={busy} onClick={() => void sendCode()}>
-                    {codeSent ? t('account.reauth.resendCode') : t('account.reauth.sendCode')}
+                  <Button ref={sendRef} variant="secondary" loading={busy && !codeSent} disabled={busy || left > 0} onClick={() => void sendCode()}>
+                    {left > 0 ? t('auth.resendIn', { seconds: left }) : codeSent ? t('account.reauth.resendCode') : t('account.reauth.sendCode')}
                   </Button>
                   {codeSent && (
                     <Field label={t('account.reauth.code')} helper={codeLength ? t('auth.codeHelp', { length: codeLength }) : undefined}>

@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { AuthProvider } from '../features/auth/AuthContext';
@@ -13,6 +13,16 @@ export const problem = (status: number, code: string, errors?: Record<string, st
     headers: { 'Content-Type': 'application/problem+json' },
   });
 export const empty = (status = 204) => new Response(null, { status });
+/** 401 of an expired/missing access token: like the API's JWT challenge it carries WWW-Authenticate. */
+export const expired = () =>
+  new Response(JSON.stringify({ status: 401, code: 'token_expired', title: 'token_expired' }), {
+    status: 401,
+    headers: { 'Content-Type': 'application/problem+json', 'WWW-Authenticate': 'Bearer error="invalid_token", error_description="The token expired"' },
+  });
+/** Moves fake timers forward second by second, letting React render between the ticks (countdowns). */
+export async function tick(seconds: number) {
+  for (let i = 0; i < seconds; i++) await act(() => vi.advanceTimersByTimeAsync(1000));
+}
 
 export const tokens = { accessToken: 'access-1', expiresIn: 900, refreshToken: null, tokenType: 'Bearer' };
 export const me = (roles: string[] = ['Client'], extra: Record<string, unknown> = {}) => ({

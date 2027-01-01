@@ -55,3 +55,24 @@ partial runs may still be locked (24 h); all `qa-p11m3-*` belong in the go-live 
 ## State
 No Playwright browser, runner or report server is running (all runs exited; contexts closed in the spec). Staging was not started or stopped.
 Delete by hand: `src/web/test-results/` (gitignored) is fine to keep; nothing else created outside `e2e/p11/` and this file.
+
+
+## t8 – web phone regression (C-4) — 2027-01-01
+
+Staging web :5301 / API :5300 on the **dev SMS sender** (codes from the dev outbox, no real SMS), Chromium, AR (RTL) + EN.
+Spec: `src/web/e2e/p11/phone-4digit-lock.spec.ts`. Only throwaway fake phones `05000001xx` with their own phone-only accounts
+(no `uat-client-en`, no real number). Each check used a new number; the spec waits 62 s where a second code for the same number is needed.
+
+| Check | EN | AR |
+|---|---|---|
+| 1 Phone sign-in (sign-up + second sign-in) with the 4-digit code: field maxlength 4, helper "4-digit", 3-digit code refused in the browser with no request, Western digits, no raw keys | pass | pass |
+| 2 Re-auth dialog by phone code (delete account): 4-digit code, field maxlength 4, one wrong try shows an error, right code deletes and signs out | pass | pass |
+| 3 Three wrong tries on one code -> `otp_attempts_exceeded` text, field + Verify disabled, Resend enabled; after 60 s Resend gives a new code that signs in | pass | pass |
+| 4 Three failed codes in a row -> account locked: message with `mailto:support@masar-tech.io` and until-date (Western digits, correct dir), admin view says locked, admin `POST /users/{id}/unlock` -> sign-in works | pass | pass |
+
+Observations (not bugs):
+- After the 3rd failed code, Resend still says "a new code was sent" but **no SMS is sent** to a locked account (no user enumeration). The lock message shows when a code is entered and Verify is pressed (any 4 digits), matching "lock message only after the first sign-in step".
+- First attempts failed only because of test assumptions (second code inside 60 s; lock expected at Resend; reused fake number). Spec fixed; free numbers are now chosen through admin search.
+- Bugs: none.
+- Left behind: throwaway phone-only clients `05000001xx` on staging (check 2 accounts were deleted by the test). Two accounts from the failed first attempts of check 4 stay locked for 24 h (fake numbers, harmless). Go-live cleanup should remove them.
+- Runner stopped; no browser or dev server left. Staging API + web untouched (TL switches SMS back to Msegat).

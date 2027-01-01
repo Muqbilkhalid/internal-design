@@ -12,6 +12,7 @@ import '../../support/test_support.dart';
 /// Answers 200 for `Bearer new-access`, 401 for anything else. No network.
 class _FakeAdapter implements HttpClientAdapter {
   int requests = 0;
+  bool challenge = false; // 401 carries WWW-Authenticate (the token itself was refused)
 
   @override
   Future<ResponseBody> fetch(
@@ -26,6 +27,7 @@ class _FakeAdapter implements HttpClientAdapter {
       ok ? 200 : 401,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
+        if (!ok && challenge) 'www-authenticate': ['Bearer error="invalid_token"'],
       },
     );
   }
@@ -74,6 +76,33 @@ void main() {
     final response = await dio.get<dynamic>('/ping');
     expect(response.statusCode, 200);
     expect(refreshCalls, 0);
+  });
+
+  test('L-2: a 401 WITHOUT WWW-Authenticate on /me/reauth (wrong proof) is not refreshed or retried', () async {
+    dio = build((_) async => throw StateError('no refresh expected'));
+    final error = await dio
+        .post<dynamic>('/api/v1/me/reauth', data: {'code': '0000'})
+        .then<Object?>((r) => r, onError: (Object e) => e);
+    expect(error, isA<DioException>());
+    expect((error as DioException).response?.statusCode, 401);
+    expect(adapter.requests, 1, reason: 'sent once: a wrong code is counted once');
+    expect(refreshCalls, 0);
+    expect(expiredCalls, 0);
+    expect(storage.refresh, 'refresh-1');
+  });
+
+  test('L-2: a 401 WITH WWW-Authenticate on /me/reauth (token refused) is refreshed and retried once', () async {
+    adapter.challenge = true;
+    dio = build((_) async => const AuthTokens(
+          accessToken: 'new-access',
+          refreshToken: 'refresh-2',
+          expiresIn: 900,
+          tokenType: 'Bearer',
+        ));
+    final r = await dio.post<dynamic>('/api/v1/me/reauth', data: {'code': '0000'});
+    expect(r.statusCode, 200);
+    expect(refreshCalls, 1);
+    expect(adapter.requests, 2);
   });
 
   test('two concurrent 401s trigger ONE refresh and both requests succeed', () async {

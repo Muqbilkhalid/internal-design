@@ -91,6 +91,9 @@ const authMiddleware: Middleware = {
   },
   async onResponse({ request, response }) {
     if (response.status !== 401 || isAuthCall(request.url)) return response;
+    // Only a 401 with WWW-Authenticate means "token missing/expired". Without it the 401 is a business answer
+    // (e.g. /me/reauth with a wrong code): retrying would send the same code again and burn a second attempt.
+    if (!response.headers.has('WWW-Authenticate')) return response;
     if (await refreshSession()) {
       const retry = new Request(request, { headers: new Headers(request.headers) });
       retry.headers.set('Authorization', `Bearer ${tokenStore.access}`);

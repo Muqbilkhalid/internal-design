@@ -64,8 +64,8 @@ String formatLockedUntil(DateTime when) {
   return '${t.year.toString().padLeft(4, '0')}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
 
-/// The locked-account message: "Your account is locked…", "Locked until <when>." (only when known) and
-/// "Support: <email>" (only when set). The email is turned into a mailto link by [ErrorMessage].
+/// The locked-account message: "Your account is locked…", "Locked until `when`." (only when known) and
+/// "Support: `email`" (only when set). The email is turned into a mailto link by [ErrorMessage].
 String accountLockedText(AppLocalizations l10n, ApiException e) {
   final parts = <String>[l10n.accountLockedMessage];
   final until = e.lockedUntil;

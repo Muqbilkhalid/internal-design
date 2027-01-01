@@ -33,6 +33,12 @@ class AuthInterceptor extends Interceptor {
 
   static const _retriedKey = 'auth_retried';
 
+  /// p11 m3 (L-2): `POST /me/reauth` answers 401 WITHOUT `WWW-Authenticate` when the proof (password or code) is wrong.
+  /// That is not an expired session: refreshing and sending the same proof again would count a wrong code twice and
+  /// lock the code after 2 tries. Only a 401 with `WWW-Authenticate` (the token itself was refused) is refreshed.
+  static bool isRejectedProof(String path, Headers? headers) =>
+      path.contains('/me/reauth') && (headers?.value('www-authenticate') ?? '').isEmpty;
+
   final Dio _dio;
   final TokenStorage _storage;
   final Future<AuthTokens> Function(String refreshToken) _refresh;
@@ -61,7 +67,9 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final request = err.requestOptions;
-    if (err.response?.statusCode != 401 || request.extra[_retriedKey] == true) {
+    if (err.response?.statusCode != 401 ||
+        request.extra[_retriedKey] == true ||
+        isRejectedProof(request.path, err.response?.headers)) {
       handler.next(err);
       return;
     }
