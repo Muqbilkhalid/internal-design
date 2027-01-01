@@ -21,7 +21,11 @@ The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository)
 - `docs/build/p8-m5-verification.md`: p8 M5 verification: tasks t1–t6, tests 170/6/303, smoke 41/0/10, Worker on staging, cleanup trial, TL fixes (Redis key, ClamAV, uploads volume, CodePepper guard), open points (senders, S3)
 - `docs/build/p9-m1-notes.md`: p9 M1 working notes per task (t1 SMTP email, t2/t2b FCM push + banner keys, t3 S3 storage, t4 storage copy, t5 guard, t8 app push texts: settings, live checks, test counts)
 - `docs/build/p9-m2-verification.md`: p9 M2 verification (Msegat SMS OTP sender): scope, settings names, progress per task with test counts, open points
+- `docs/build/p12-m1-verification.md`: p12 M1 verification (CI workflows on GitHub Actions, CR-4; TL t5): what was built, local results, TL review, CI-1..5, acceptance (first green run pending), push list, client steps, open items
+  - `docs/build/p12-m1/01-api-validation.md`: API job dry run (unit 369, arch 6, integration 428) and fixes CI-1..CI-5
+  - `docs/build/p12-m1/02-web-mobile-validation.md`: web job dry run (vitest 323 + 4 skipped) and Flutter static check
 - `docs/build/p11-m1-verification.md`: p11 M1 verification (SMS settings in the DB + code lock rules, CR-2/CR-3): scope, task list t1–t7, progress per task, t5 drill log, DBA answers, t6 review + staging results, open points
+- `docs/build/p13-m1-verification.md`: p13 M1 verification: t1 backend test-sender override, t2 web banner, t3 infra/runbook, t4 TL review + tests + staging smoke, acceptance vs CR-5, client push list + Google Cloud steps, open items (t5 VPS, t6 Google sign-in)
 - `docs/build/p11-m3-verification.md`: p11 M3 verification (QA + TL): task list t1–t9 incl. Mac tasks and C-1..C-5 mapping, fresh-DB drill, browser checks, live test SMS + change without restart, smoke, open points
   - `docs/build/p11-m3/01-acceptance-map.md`: every p11 acceptance criterion mapped to its API/unit/vitest/browser/live/Mac proof, gaps
 - `docs/testing/p11-results.md`: p11 M3 browser checks on staging (AR + EN): results per check, settings before/after, `qa-p11m3-*` accounts
@@ -159,6 +163,8 @@ The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository)
 
 ## docs/operations/
 
+- [operations/ci.md](operations/ci.md): CI on GitHub Actions (p12): triggers, the 3 jobs, throw-away values, local equivalents, reading failures + artifacts, re-run, free-minutes budget, branch-protection settings for the client, failing-test acceptance check, what CI does not cover
+
 - [operations/backup-restore.md](operations/backup-restore.md): Backup and restore runbook: RPO/RTO targets, what to back up (DB, uploads, roles), local backup, restore drill, real recovery, verify queries, cloud PITR/snapshots/Saudi region/quarterly drill (p8 M2); §9 production VPS; §10 migration rollback rules (after go-live = restore, NOT VALID CHECKs, fix-grants on a new server; p11)
 - [operations/production-readiness.md](operations/production-readiness.md): Production readiness pack (cloud-agnostic, p8 M5): contents page and blockers; parts in `operations/production-readiness/`:
   - [01-config-secrets-checklist](operations/production-readiness/01-config-secrets-checklist.md): every production setting by app (names only), pool cap, forwarded headers, start-up guard, providers, compose-vs-code gaps
@@ -260,5 +266,6 @@ The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository)
 - [plan/change-requests/CR-1.md](plan/change-requests/CR-1.md): CR-1 — real email/SMS/push providers + S3 storage before go-live (pending client)
 - [plan/change-requests/CR-2.md](plan/change-requests/CR-2.md): CR-2 — admin SMS settings page (provider, sender, template, code length) → phase p11
 - [plan/change-requests/CR-3.md](plan/change-requests/CR-3.md): CR-3 — 3 tries per email/SMS code, account locked after 3 failed codes, admin reactivates (questions to client)
+- [plan/change-requests/CR-5.md](plan/change-requests/CR-5.md): CR-5 — production with the Msegat test sender (client's risk, explicit override) + Google sign-in on the website; email provider on masar-tech.io in step C
 - [plan/change-requests/CR-4.md](plan/change-requests/CR-4.md): CR-4 — CI on GitHub Actions (build + tests on every push, no auto-deploy) before go-live; approved 2026-12-31
 - [plan/minutes/2026-12-23.md](plan/minutes/2026-12-23.md): Minutes — 2026-12-23 — B4 M7 delivered, B5 approved, client's answers on k6, browsers, pen-test, lawyer review, cloud timing

@@ -78,6 +78,31 @@ The client needs, in the Msegat panel (<https://www.msegat.com>, sign in):
 
 Staging keeps the free test account and `sms-connect.ps1`; the VPS uses its own production keys.
 
+#### 3.2a Production with the free-test sender (p13, CR-5 — client's decision 2026-12-31)
+
+The client decided to go to production with the free test (`auth-mseg`) at their own risk. A **client-only switch** in
+`/opt/masar/.env` allows it; it is **off by default** and nothing else turns it on.
+
+| | Switch off (default) | Switch on (`SMS_ALLOW_TEST_SENDER=true`) |
+|---|---|---|
+| Sender | registered name only; `auth-mseg` refused (API guard + `deploy.sh`) | `auth-mseg` accepted |
+| Code length | 6–8 | 4–8 (`auth-mseg` needs exactly 4) |
+| Text | real AR/EN texts; `Pin Code is: {code}` refused | `Pin Code is: {code}` accepted (required with `auth-mseg`) |
+| Warnings | – | API log warning at every start; red banner on the admin **SMS settings** page (AR/EN); `deploy.sh` warning; `masar-healthcheck` summary shows `SMS FREE-TEST SENDER ALLOWED`; `provider-connect.sh status` shows `ON` |
+| Audit | – | audit row `PLATFORM_SETTINGS` / `SMS_TEST_SENDER_OVERRIDE_ON` (actor SYSTEM) at the first production start after the change; `…_OFF` when it is turned off again |
+
+Client steps (on the VPS as `khalid`, in a terminal):
+1. `sudo bash /opt/masar/repo/infra/vps/provider-connect.sh test-sender on` → read the risks, type `ALLOW TEST SENDER`.
+2. `sudo bash /opt/masar/repo/infra/vps/provider-connect.sh msegat` → user name (hidden), API key (hidden), sender
+   `auth-mseg`. Length 4 and the text `Pin Code is: {code}` are set automatically; the balance check sends no SMS.
+3. `sudo bash /opt/masar/repo/infra/vps/provider-connect.sh status` → `SMS_ALLOW_TEST_SENDER ON`, `MSEGAT_SENDER_IS_TEST yes`.
+4. Tell the team "test sender on". The TL applies it with the step C order (§5); in prelaunch the switch has no effect.
+
+Switching to a real sender later (no code change): `provider-connect.sh msegat` with the registered sender and 6–8
+digits → `provider-connect.sh test-sender off` → on the admin SMS settings page set the same sender, length and real
+AR/EN texts (the database wins once the API has run) → the TL redeploys (`deploy.sh --no-build --skip-migrate`). The
+order matters: with the switch off and `auth-mseg` still set, `deploy.sh` refuses to deploy (nothing is changed).
+
 ### 3.3 Push (Firebase Cloud Messaging) — recommendation: **reuse the existing Firebase project for now**
 
 - The app (`sa.masar.client`, Android + iOS) is registered in the existing Firebase project, and its APNs key is
@@ -94,30 +119,46 @@ Staging keeps the free test account and `sms-connect.ps1`; the VPS uses its own 
   on the VPS before the launch; step C proves only that the API starts with a valid key (the guard) and FCM accepts it
   (one dry check by the TL, see §5 step 6).
 
-### 3.4 Google / Apple sign-in on the web (not a step-C blocker)
+### 3.4 Google sign-in on the web (p13, CR-5 — on now); Apple on the web later
 
-- The VPS web image is built **without** `VITE_GOOGLE_CLIENT_ID` / `VITE_APPLE_CLIENT_ID` (the web Dockerfile passes
-  only `VITE_API_BASE_URL`), so the Google/Apple buttons are not shown on design-app. Email, phone and admin sign-in
-  work. Enabling them = a small code task (build args in the web Dockerfile + compose + `.env`) plus client steps:
-  - Google Cloud console → APIs & Services → Credentials → the **Web** OAuth client → *Authorized JavaScript origins*
-    add `https://design-app.masar-tech.io` (never the apex).
-  - Apple Developer → Identifiers → a **Services ID** for the web (not the app id), domain
-    `design-app.masar-tech.io`, return URL `https://design-app.masar-tech.io/<callback path>`.
-- Recommendation: leave web Google/Apple off for step C; plan it with the launch work (needs the client's OK as a
-  small change request).
+- Since p13 the web image is built with `VITE_GOOGLE_CLIENT_ID` = `GOOGLE_CLIENT_ID_WEB` from `/opt/masar/.env`
+  (compose build arg → web Dockerfile `ARG`), and the API accepts the same id (`ExternalAuth__GoogleClientIds__0`).
+  It is the **same Web client id as staging** (public value, not a secret; `appsettings.Staging.json`). Changing it
+  needs a **full** `deploy.sh` (rebuild of the web image), not `--no-build`. A rollback to images built before p13
+  hides the button again.
+- CSP (`src/web/security-headers.conf`) already allows `https://accounts.google.com` for script, style, frame and
+  connect; `Cross-Origin-Opener-Policy: same-origin-allow-popups` lets the Google popup work. Caddy adds no CSP.
+- Behind the preview gate: the visitor has passed the gate login, so the `masar_gate` cookie lets the sign-in call to
+  `/api` through; Google's script and popup are on google.com (not gated).
+- Rules unchanged: same verified email = same account; admins can't sign in with Google.
+- **Client clicks in Google Cloud** (once; takes up to a few minutes, sometimes hours, to apply):
+  1. Open <https://console.cloud.google.com/> and sign in with the account that owns the Firebase project.
+  2. Top bar → project picker → choose the **Firebase project** used for Masar.
+  3. Menu ☰ → **APIs & Services → Credentials**.
+  4. Under **OAuth 2.0 Client IDs** open the client of type **Web application** (often named "Web client (auto
+     created by Google Service)"); its Client ID ends in `.apps.googleusercontent.com` and is the one in staging.
+  5. **Authorised JavaScript origins → + ADD URI** → `https://design-app.masar-tech.io` (exactly: https, no path, no
+     trailing `/`, never the apex or `www`). Keep the existing entries (localhost ones are for staging/dev).
+  6. *Authorised redirect URIs*: nothing to add (the website uses the Google popup, no redirect).
+  7. **SAVE**. Tell the team "Google origin added".
+  8. If **OAuth consent screen** is in *Testing*, only listed test users can sign in: add your Google account under
+     **Audience/Test users**, or **Publish app** before the launch (no review needed for email/profile scopes).
+- Check (client): https://design-app.masar-tech.io → gate login → **Continue with Google** → choose the account →
+  signed in as a client. An `origin_mismatch` / "invalid origin" error = step 5 not applied yet.
+- Apple on the web (Services ID, domain, return URL) stays outside p13.
 
 ## 4. Blockers and decisions
 
 | # | Item | Blocks | Owner |
 |---|---|---|---|
-| C-1 | **Msegat registered sender + paid balance** (`auth-mseg` refused in production) | the switch | client |
+| C-1 | **Msegat**: registered sender + paid balance, **or** (CR-5, client's choice) `test-sender on` + `auth-mseg` (§3.2a) | the switch | client |
 | C-2 | Gmail app password (or another SMTP provider) | the switch | client |
 | C-3 | New FCM service-account key for the VPS | the switch | client |
 | C-4 | Client pushes the 4 changed files + the new script (+x) | the switch | client |
 | C-5 | **First admin `admin@masar.local` is a fake address**: in production the admin sign-in code goes by email, so nobody could sign in as admin. Before the switch (still prelaunch): the client signs in as that admin and changes the email to a real mailbox they read (the verify code is read from the server outbox by the TL), or invites a second admin with a real email | the switch | client + TL |
 | D-1 | Reuse the existing Firebase project (rec.) or a new prod project | – | client |
 | D-2 | Gmail now (rec.) or wait for a real email provider | – | client |
-| D-3 | Web Google/Apple sign-in now or with the launch (rec.: with the launch) | – | client |
+| D-3 | **Decided 2026-12-31 (CR-5): web Google sign-in now** (built in p13, §3.4); web Apple later | – | done |
 | D-4 | SMS code length in production: 6 (rec.) / 7 / 8 | – | client |
 
 ## 5. Order of step C (TL as `deploy`, after C-1..C-4 and "smtp/msegat/fcm set")
@@ -125,7 +166,9 @@ Staging keeps the free test account and `sms-connect.ps1`; the VPS uses its own 
 1. `git pull --ff-only`; `provider-connect.sh status` (via sudo) → all keys set; `sha256sum /opt/masar/.env` noted.
 2. Copy `.env` to `/opt/masar/.env.pre-stepc` (600). Check `app.platform_settings` (no secrets): empty row or values that
    pass §1 #11. If a row exists with prelaunch values, set them on the admin SMS settings page **before** the switch
-   (provider Msegat, the registered sender, 6 digits, AR/EN texts), else the API refuses to start.
+   (provider Msegat, the registered sender, 6 digits, AR/EN texts), else the API refuses to start. With the CR-5 switch
+   on (§3.2a) the row must instead hold `auth-mseg`, 4 digits and `Pin Code is: {code}` in both texts (Msegat's free
+   test rejects anything else).
 3. `sudo sed -i 's/^APP_MODE=.*/APP_MODE=production/' /opt/masar/.env`; `ACCESS_GATE=basic` stays; HSTS stays 86400.
 4. `sudo bash infra/vps/deploy.sh --no-build --skip-migrate` (same images, new environment) → `validate_env` passes,
    7/7 healthy, API log has no "Production configuration is not valid". If it fails: auto-rollback brings back the

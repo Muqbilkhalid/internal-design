@@ -191,6 +191,15 @@ validate_env() {
     warn "HSTS_MAX_AGE=$v while the preview gate is on: use 86400 (1 day) until the launch"
   fi
 
+  # p13 (CR-5): the client's free-test-sender switch.
+  local test_sender
+  test_sender="$(env_get SMS_ALLOW_TEST_SENDER)"
+  [[ -z $test_sender || $test_sender == true || $test_sender == false ]] \
+    || _fail "SMS_ALLOW_TEST_SENDER must be empty, true or false (provider-connect.sh test-sender on|off)"
+  if [[ $test_sender == true ]]; then
+    warn "SMS_ALLOW_TEST_SENDER=true: production may use the Msegat FREE-TEST sender (about 10 SMS a day, 4 digits, fixed English text; client's decision, CR-5)"
+  fi
+
   if [[ $mode == production ]]; then
     [[ -n $domain ]] || warn "production without DOMAIN: HTTP only on 127.0.0.1, no public access"
     # p10 m4 t8: the same rules as the API's ProductionStartupGuard, checked BEFORE a deploy (else: crash loop + rollback).
@@ -204,10 +213,24 @@ validate_env() {
       [[ -n "$(env_get MSEGAT_USERNAME)" && -n "$(env_get MSEGAT_API_KEY)" && -n "$(env_get MSEGAT_SENDER)" ]] \
         || _fail "production needs MSEGAT_USERNAME, MSEGAT_API_KEY and MSEGAT_SENDER (provider-connect.sh msegat)"
       v="$(env_get MSEGAT_SENDER)"
-      [[ ${v,,} != auth-mseg ]] || _fail "MSEGAT_SENDER=auth-mseg is the free test sender, refused in production (use the registered sender name)"
+      if [[ ${v,,} == auth-mseg ]]; then
+        if [[ $test_sender != true ]]; then
+          _fail "MSEGAT_SENDER=auth-mseg is the free test sender, refused in production (use the registered sender name, or the client turns on provider-connect.sh test-sender on)"
+        else
+          # Msegat's free test only accepts exactly "Pin Code is: xxxx" (4 digits).
+          [[ "$(env_get SMS_OTP_CODE_LENGTH 6)" == 4 ]] || _fail "with the free-test sender SMS_OTP_CODE_LENGTH must be 4 (provider-connect.sh msegat)"
+          for k in SMS_OTP_TEMPLATE_AR SMS_OTP_TEMPLATE_EN; do
+            [[ "$(env_get "$k")" == 'Pin Code is: {code}' ]] || _fail "with the free-test sender $k must be 'Pin Code is: {code}' (provider-connect.sh msegat)"
+          done
+        fi
+      fi
     fi
     v="$(env_get SMS_OTP_CODE_LENGTH 6)"
-    [[ $v =~ ^[6-8]$ ]] || _fail "SMS_OTP_CODE_LENGTH must be 6, 7 or 8 in production"
+    if [[ $test_sender == true ]]; then
+      [[ $v =~ ^[4-8]$ ]] || _fail "SMS_OTP_CODE_LENGTH must be 4 to 8 in production with the test-sender switch on"
+    else
+      [[ $v =~ ^[6-8]$ ]] || _fail "SMS_OTP_CODE_LENGTH must be 6, 7 or 8 in production"
+    fi
     creds="$(env_get FCM_CREDENTIALS_PATH)"
     if [[ "$(env_get SENDERS_PUSH_PROVIDER)" != Fcm || -z $creds ]]; then
       _fail "production needs SENDERS_PUSH_PROVIDER=Fcm and FCM_CREDENTIALS_PATH (provider-connect.sh fcm)"

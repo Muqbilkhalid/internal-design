@@ -4,7 +4,8 @@
 #   sudo bash /opt/masar/repo/infra/vps/provider-connect.sh smtp            # email (SMTP): host, port, user, PASSWORD (hidden), from address
 #   sudo bash /opt/masar/repo/infra/vps/provider-connect.sh msegat          # SMS: Msegat user + API KEY (hidden) + sender name; checks the balance
 #   sudo bash /opt/masar/repo/infra/vps/provider-connect.sh fcm <file.json> # push: installs the Firebase service-account key, then shreds <file>
-#   sudo bash /opt/masar/repo/infra/vps/provider-connect.sh status          # which keys are set (names only, never values)
+#   sudo bash /opt/masar/repo/infra/vps/provider-connect.sh test-sender on|off # p13: allow the Msegat free-test sender in production
+#   sudo bash /opt/masar/repo/infra/vps/provider-connect.sh status          # which keys are set (names only, never secret values)
 #
 # Secrets are typed with hidden input (never on a command line, never printed or logged). Only the listed keys are
 # replaced in .env (atomic, mode 600 kept). Nothing is restarted and APP_MODE is not changed: the TL does that in step C
@@ -15,13 +16,13 @@ SCRIPT_NAME="provider-connect"
 umask 077
 
 cmd="${1:-}"
-[[ -n $cmd ]] || { sed -n '2,12p' "$0"; exit 1; }
-[[ $cmd == -h || $cmd == --help ]] && { sed -n '2,12p' "$0"; exit 0; }
+[[ -n $cmd ]] || { sed -n '2,13p' "$0"; exit 1; }
+[[ $cmd == -h || $cmd == --help ]] && { sed -n '2,13p' "$0"; exit 0; }
 require_root
 [[ -f $MASAR_ENV ]] || die "env file missing: $MASAR_ENV (run bootstrap.sh)"
 load_env
 # filled by ask() through printf -v
-host="" port="" sec="" user="" pass="" from="" key="" sender="" len=""
+host="" port="" sec="" user="" pass="" from="" key="" sender="" len="" tpl="" answer=""
 
 # set_keys KEY=VALUE... : replace or append, atomically; values come in through the environment (never argv of awk)
 set_keys() {
@@ -88,13 +89,21 @@ case $cmd in
     [[ -t 0 ]] || die "run this in a terminal"
     ask "Msegat user name" user hidden
     ask "Msegat API key" key hidden
-    ask "Registered sender name (exactly as approved in Msegat)" sender
-    ask "Code length 6-8 [6]" len; len="${len:-6}"
+    ask "Registered sender name (exactly as approved in Msegat; auth-mseg = free test)" sender
     [[ -n $user && -n $key ]] || die "user name and API key are both required; nothing was changed"
     no_ws "$user" "the user name"; no_ws "$key" "the API key"
     [[ $sender =~ ^[A-Za-z0-9._-]{2,11}$ ]] || die "sender name: 2-11 letters/digits/. _ - (as registered); nothing was changed"
-    [[ ${sender,,} != auth-mseg ]] || die "auth-mseg is the free TEST sender, refused in production; nothing was changed"
-    [[ $len =~ ^[6-8]$ ]] || die "code length must be 6, 7 or 8; nothing was changed"
+    if [[ ${sender,,} == auth-mseg ]]; then
+      # p13 (CR-5): only after the client's explicit switch; Msegat's free test accepts only "Pin Code is: xxxx".
+      [[ "$(env_get SMS_ALLOW_TEST_SENDER)" == true ]] \
+        || die "auth-mseg is the free TEST sender, refused in production unless you first run: provider-connect.sh test-sender on; nothing was changed"
+      sender=auth-mseg len=4 tpl='"Pin Code is: {code}"'
+      info "free-test sender: code length 4 and the text 'Pin Code is: {code}' are set automatically"
+    else
+      ask "Code length 6-8 [6]" len; len="${len:-6}"
+      [[ $len =~ ^[6-8]$ ]] || die "code length must be 6, 7 or 8; nothing was changed"
+      tpl=""   # built-in AR/EN texts
+    fi
     # balance check (sends no SMS, costs nothing). JSON built by jq-free printf; values contain no quotes (checked above).
     answer="$(printf '{"userName":"%s","apiKey":"%s","msgEncoding":"UTF8"}' "$user" "$key" \
       | curl -s --max-time 20 -H 'Content-Type: application/json; charset=utf-8' --data-binary @- https://www.msegat.com/gw/Credits.php | tr -d '\r\n ')" || answer=""
@@ -107,9 +116,39 @@ case $cmd in
       esac
       unset key; die "Msegat refused the credentials ($hint); nothing was changed"
     fi
-    set_keys SENDERS_SMS_PROVIDER=Msegat "MSEGAT_USERNAME=$user" "MSEGAT_API_KEY=$key" "MSEGAT_SENDER=$sender" "SMS_OTP_CODE_LENGTH=$len"
+    set_keys SENDERS_SMS_PROVIDER=Msegat "MSEGAT_USERNAME=$user" "MSEGAT_API_KEY=$key" "MSEGAT_SENDER=$sender" "SMS_OTP_CODE_LENGTH=$len" \
+      "SMS_OTP_TEMPLATE_AR=$tpl" "SMS_OTP_TEMPLATE_EN=$tpl"
     unset key user
     info "Msegat balance: $answer points"
+    info "note: once the API has run in production, the SMS settings page (database) wins over these values; the TL checks it in step C"
+    ;;
+  test-sender)
+    # p13 (CR-5): the client's own switch. Not a secret; typed confirmation so it is never turned on by accident.
+    case "${2:-}" in
+      on)
+        [[ -t 0 ]] || die "run this in a terminal"
+        cat >&2 <<'EOF'
+You are allowing PRODUCTION to send sign-in codes with the Msegat FREE-TEST sender (auth-mseg):
+  - about 10 SMS a day; after that phone sign-in codes stop arriving until the next day (email sign-in still works)
+  - 4-digit codes and the fixed English text "Pin Code is: xxxx" (no Arabic)
+  - Msegat's terms may not allow production use of the free test
+This is your own decision and risk (CR-5). The admin SMS settings page shows a warning while it is on.
+EOF
+        ask "Type ALLOW TEST SENDER to confirm" answer
+        [[ $answer == "ALLOW TEST SENDER" ]] || die "not confirmed; nothing was changed"
+        set_keys SMS_ALLOW_TEST_SENDER=true
+        info "next: provider-connect.sh msegat with sender auth-mseg (if not done), then tell the team \"test sender on\""
+        ;;
+      off)
+        set_keys SMS_ALLOW_TEST_SENDER=false
+        if [[ "$(env_get MSEGAT_SENDER)" == auth-mseg ]]; then
+          warn "MSEGAT_SENDER is still auth-mseg: production will refuse to deploy/start until you run provider-connect.sh msegat with the registered sender, and the SMS settings page is changed to it (6-8 digits, real texts)"
+        fi
+        ;;
+      *) die "usage: provider-connect.sh test-sender on|off" ;;
+    esac
+    echo "OK (nothing restarted; tell the team \"test sender ${2}\")"
+    exit 0
     ;;
   fcm)
     src="${2:-}"
@@ -132,8 +171,15 @@ print(d["project_id"])' "$src" 2>/dev/null)" || die "not a Firebase service-acco
       MSEGAT_USERNAME MSEGAT_API_KEY MSEGAT_SENDER SMS_OTP_CODE_LENGTH SENDERS_PUSH_PROVIDER FCM_CREDENTIALS_PATH GOOGLE_CLIENT_ID_WEB; do
       if [[ -n "$(env_get "$k")" ]]; then printf '%-24s set\n' "$k"; else printf '%-24s -\n' "$k"; fi
     done
+    # not secrets: shown as values
+    printf '%-24s %s\n' MSEGAT_SENDER_IS_TEST "$([[ "$(env_get MSEGAT_SENDER)" == auth-mseg ]] && echo yes || echo no)"
+    if [[ "$(env_get SMS_ALLOW_TEST_SENDER)" == true ]]; then
+      printf '%-24s %s\n' SMS_ALLOW_TEST_SENDER "ON (free-test sender allowed in production, CR-5)"
+    else
+      printf '%-24s %s\n' SMS_ALLOW_TEST_SENDER "off"
+    fi
     exit 0
     ;;
-  *) die "unknown command: $cmd (smtp | msegat | fcm <file> | status)" ;;
+  *) die "unknown command: $cmd (smtp | msegat | fcm <file> | test-sender on|off | status)" ;;
 esac
 echo "OK (nothing restarted; tell the team \"$cmd set\")"

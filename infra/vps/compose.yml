@@ -87,6 +87,13 @@ services:
       Senders__Sms__Msegat__ApiKey: ${MSEGAT_API_KEY:-}
       Senders__Sms__Msegat__Sender: ${MSEGAT_SENDER:-}
       Sms__OtpCodeLength: ${SMS_OTP_CODE_LENGTH:-6}
+      # p13 (CR-5): only with the free-test sender auth-mseg, set by provider-connect.sh msegat ("Pin Code is: {code}").
+      # Empty = the built-in AR/EN texts. Seeds app.platform_settings on its first read, like the sender and length.
+      Sms__Templates__Otp__AR: ${SMS_OTP_TEMPLATE_AR:-}
+      Sms__Templates__Otp__EN: ${SMS_OTP_TEMPLATE_EN:-}
+      # p13 (CR-5): client-only switch (provider-connect.sh test-sender on|off). true = production may use the Msegat
+      # free-test sender, 4-digit codes and its fixed text; the API logs a warning at every start and audits the change.
+      Sms__AllowFreeTestSenderInProduction: ${SMS_ALLOW_TEST_SENDER:-false}
       Senders__Push__Provider: ${SENDERS_PUSH_PROVIDER:-}
       Senders__Push__Fcm__CredentialsPath: ${FCM_CREDENTIALS_PATH:-}
       # Google / Apple sign-in client ids (not secrets). Empty entries are ignored by the code.
@@ -148,6 +155,10 @@ services:
     build:
       context: ../../src/web
       dockerfile: Dockerfile
+      args:
+        # p13 (CR-5): Google web sign-in. Public value, baked into the bundle; empty = the Google button is hidden.
+        # The origin https://<DOMAIN> must be an authorised JavaScript origin of this client id in Google Cloud.
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID_WEB:-}
     tmpfs: [/tmp, /var/cache/nginx]
     depends_on:
       api: {condition: service_started}        # nginx resolves "api" at request time (resolver in nginx.conf)

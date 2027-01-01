@@ -13,7 +13,7 @@ using Platform.SharedKernel;
 namespace Platform.Modules.Notifications.Settings;
 
 /// <summary>Tells the settings service whether the process runs in Production (registered once by <c>Program.cs</c>; tests replace it).</summary>
-public sealed record RuntimeMode(bool IsProduction);
+public sealed record RuntimeMode(bool IsProduction, bool TestSenderOverride = false);
 
 /// <summary>What the admin settings page shows (GET) — no credentials, only whether they are set.</summary>
 public sealed record SmsSettingsView(
@@ -33,7 +33,8 @@ public sealed record SmsSettingsView(
     bool CredentialsSet,
     decimal? Balance,
     string? BalanceError,
-    bool ProductionMode);
+    bool ProductionMode,
+    bool TestSenderOverride = false);
 
 /// <summary>Full replace of the editable fields; <see cref="Version"/> is the value read by the GET (optimistic concurrency).</summary>
 public sealed record SmsSettingsUpdate(
@@ -145,7 +146,7 @@ public sealed class SmsSettingsAdminService(
 
         var credentials = !string.IsNullOrWhiteSpace(configuration["Senders:Sms:Msegat:UserName"]) && !string.IsNullOrWhiteSpace(configuration["Senders:Sms:Msegat:ApiKey"]);
         return new SmsSettingsView(r.SmsProvider, r.SmsSenderName, r.OtpTemplateAr, r.OtpTemplateEn, r.OtpCodeLength, r.WrongTriesPerCode,
-            r.FailedCodesBeforeLock, r.LockMinutes, r.SupportEmail, r.UpdatedAt, r.UpdatedBy, name, r.Version, credentials, balance, balanceError, mode.IsProduction);
+            r.FailedCodesBeforeLock, r.LockMinutes, r.SupportEmail, r.UpdatedAt, r.UpdatedBy, name, r.Version, credentials, balance, balanceError, mode.IsProduction, mode.TestSenderOverride);
     }
 
     private async Task<(decimal? Balance, string? Error)> ReadBalanceAsync(CancellationToken ct)
@@ -185,7 +186,7 @@ public sealed class SmsSettingsAdminService(
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(request);
-        var errors = Validate(request, mode.IsProduction);
+        var errors = Validate(request, mode.IsProduction, mode.TestSenderOverride);
         if (errors.Count > 0)
         {
             return Result.Failure<SmsSettingsView>(new Error("validation_failed", "Some settings are not valid.", errors));
@@ -252,7 +253,7 @@ public sealed class SmsSettingsAdminService(
     /// Field errors (camelCase field => rule codes the web translates): required, too_long, must_contain_code, out_of_range, invalid_value,
     /// invalid_email, not_allowed_in_production. A missing or empty <c>version</c> is <c>required</c>.
     /// </summary>
-    public static Dictionary<string, string[]> Validate(SmsSettingsUpdate r, bool production)
+    public static Dictionary<string, string[]> Validate(SmsSettingsUpdate r, bool production, bool testSenderOverride = false)
     {
         ArgumentNullException.ThrowIfNull(r);
         var e = new Dictionary<string, string[]>();
@@ -264,13 +265,13 @@ public sealed class SmsSettingsAdminService(
 
         if (r.SenderName is null) e["senderName"] = ["required"];
         else if (r.SenderName.Trim().Length > SettingsRules.MaxSenderLength) e["senderName"] = ["too_long"];
-        else if (production && (r.SenderName.Trim().Length == 0 || r.SenderName.Trim().Equals(FreeTestSender, StringComparison.OrdinalIgnoreCase))) e["senderName"] = [r.SenderName.Trim().Length == 0 ? "required" : "not_allowed_in_production"];
+        else if (production && (r.SenderName.Trim().Length == 0 || !testSenderOverride && r.SenderName.Trim().Equals(FreeTestSender, StringComparison.OrdinalIgnoreCase))) e["senderName"] = [r.SenderName.Trim().Length == 0 ? "required" : "not_allowed_in_production"];
 
         Template("otpTemplateAr", r.OtpTemplateAr);
         Template("otpTemplateEn", r.OtpTemplateEn);
 
         Range("otpCodeLength", r.OtpCodeLength, SmsSettingsSnapshot.MinCodeLength, SmsSettingsSnapshot.MaxCodeLength);
-        if (production && r.OtpCodeLength is < 6 and >= SmsSettingsSnapshot.MinCodeLength) e["otpCodeLength"] = ["not_allowed_in_production"];
+        if (production && !testSenderOverride && r.OtpCodeLength is < 6 and >= SmsSettingsSnapshot.MinCodeLength) e["otpCodeLength"] = ["not_allowed_in_production"];
         Range("wrongTriesPerCode", r.WrongTriesPerCode, SmsSettingsSnapshot.MinMaxAttempts, SmsSettingsSnapshot.MaxMaxAttempts);
         Range("failedCodesBeforeLock", r.FailedCodesBeforeLock, SecuritySettingsSnapshot.MinFailedCodesBeforeLock, SecuritySettingsSnapshot.MaxFailedCodesBeforeLock);
         Range("lockMinutes", r.LockMinutes, SecuritySettingsSnapshot.MinLockMinutes, SecuritySettingsSnapshot.MaxLockMinutes);
@@ -286,7 +287,7 @@ public sealed class SmsSettingsAdminService(
             if (string.IsNullOrWhiteSpace(value)) e[field] = ["required"];
             else if (value.Length > SettingsRules.MaxTemplateLength) e[field] = ["too_long"];
             else if (!value.Contains("{code}", StringComparison.Ordinal)) e[field] = ["must_contain_code"];
-            else if (production && value.Trim().Equals(FreeTestText, StringComparison.OrdinalIgnoreCase)) e[field] = ["not_allowed_in_production"];
+            else if (production && !testSenderOverride && value.Trim().Equals(FreeTestText, StringComparison.OrdinalIgnoreCase)) e[field] = ["not_allowed_in_production"];
         }
 
         void Range(string field, int? value, int min, int max)

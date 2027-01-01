@@ -167,6 +167,8 @@ fi
 names=(OK WARN CRIT)
 status=${names[$level]}
 summary="$status | disk ${disk_summary:-?} | mem ${mem_pct}% free | swap ${swap_used_pct}% used | containers $containers_summary | uploads ${uploads_mb} MB | backups ${backups_mb} MB"
+# p13 (CR-5): shown on every run while the client's free-test-sender switch is on (a notice, not a WARN: it is a decision).
+[[ $(env_plain SMS_ALLOW_TEST_SENDER) == true ]] && summary="$summary | SMS FREE-TEST SENDER ALLOWED ($(env_plain APP_MODE))"
 prio=(info warning crit)
 logger -t masar-health -p "user.${prio[$level]}" -- "$summary${problems[*]:+ | ${problems[*]}}"
 echo "$summary"

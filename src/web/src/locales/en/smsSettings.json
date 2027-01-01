@@ -42,7 +42,9 @@
       "ip_not_allowed": "The provider does not allow this server's address",
       "generic": "Could not read the balance"
     },
-    "productionNotice": "Production mode: the provider must be Msegat with credentials set, the sender must be your approved one (not the free-test sender), the code must be at least 6 digits and the texts cannot be the free-test text.",
+    "testSenderOverrideTitle": "Free-test SMS sender allowed",
+    "testSenderOverrideBody": "This server is allowed to use the Msegat free-test sender (auth-mseg): 4-digit codes, fixed English text, about 10 SMS a day. Phone sign-in codes stop arriving after the daily limit. It can only be turned off on the server.",
+    "productionNotice":"Production mode: the provider must be Msegat with credentials set, the sender must be your approved one (not the free-test sender), the code must be at least 6 digits and the texts cannot be the free-test text.",
     "updatedBy": "Last changed {{when}} by {{who}}",
     "updatedSystem": "Last changed {{when}}",
     "save": "Save",

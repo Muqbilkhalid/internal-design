@@ -37,6 +37,7 @@ uat-out/
 blob-report/
 playwright/.cache/
 .vitest/
+vitest-results/
 storybook-static/
 
 # Logs

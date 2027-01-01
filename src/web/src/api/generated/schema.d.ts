@@ -7803,6 +7803,8 @@ export interface components {
             balance: null | number | string;
             balanceError: null | string;
             productionMode: boolean;
+            /** @default false */
+            testSenderOverride: boolean;
         };
         SmsTestRequest: {
             phone: null | string;

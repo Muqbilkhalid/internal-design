@@ -65,6 +65,35 @@ describe('Admin SMS settings', () => {
     expect(screen.getByText(/Production mode:/)).toBeInTheDocument();
   });
 
+  it('shows the free-test sender warning when testSenderOverride is true and hides the production notice', async () => {
+    mockApi({ [`GET ${PATH}`]: () => json(view({ productionMode: true, testSenderOverride: true, otpCodeLength: 4 })) });
+    open();
+    const banner = await screen.findByTestId('test-sender-override');
+    expect(banner).toHaveTextContent('Free-test SMS sender allowed');
+    expect(banner).toHaveTextContent('auth-mseg');
+    expect(banner).toHaveTextContent('about 10 SMS a day');
+    expect(screen.queryByText(/Production mode:/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Code length')).toHaveValue('4');
+  });
+
+  it.each([false, undefined])('hides the warning when testSenderOverride is %s', async (v) => {
+    mockApi({ [`GET ${PATH}`]: () => json(view({ productionMode: true, testSenderOverride: v })) });
+    open();
+    await screen.findByLabelText('Code length');
+    expect(screen.queryByTestId('test-sender-override')).not.toBeInTheDocument();
+    expect(screen.getByText(/Production mode:/)).toBeInTheDocument();
+  });
+
+  it('renders the warning in Arabic inside an RTL page', async () => {
+    await setLanguage('ar');
+    mockApi({ [`GET ${PATH}`]: () => json(view({ productionMode: true, testSenderOverride: true })) });
+    open();
+    const banner = await screen.findByTestId('test-sender-override');
+    expect(banner).toHaveTextContent('مرسل الرسائل التجريبي المجاني مسموح');
+    expect(banner).toHaveTextContent('auth-mseg');
+    expect(document.documentElement.dir).toBe('rtl');
+  });
+
   it('saves with the version and refreshes the form with the new version', async () => {
     const calls = mockApi({
       [`GET ${PATH}`]: () => json(view()),

@@ -388,6 +388,90 @@ public sealed class PlatformSettingsAdminApiTests(ApiFactory factory) : IAsyncLi
         Assert.Equal("Msegat", (await JsonOf(put)).GetProperty("provider").GetString());
     }
 
+    // ---------------------------------------------------------------- CR-5 test-sender override
+
+    [Fact]
+    public async Task The_get_reports_the_override_off_by_default()
+    {
+        var (admin, _, _) = await AdminAsync();
+        Assert.False((await GetAsync(admin)).GetProperty("testSenderOverride").GetBoolean());
+    }
+
+    [Fact]
+    public async Task With_the_override_on_the_get_reports_it_and_Production_accepts_the_free_test_values()
+    {
+        using var host = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton(new RuntimeMode(true, true))));
+        var (admin, _, _) = await AdminAsync(new WebApplicationFactoryHost(host.Services, host.CreateClient));
+        var get = await GetAsync(admin);
+        Assert.True(get.GetProperty("productionMode").GetBoolean());
+        Assert.True(get.GetProperty("testSenderOverride").GetBoolean());
+        var put = await admin.PutAsJsonAsync(Url, BodyFrom(get, ("provider", "Msegat"), ("senderName", "auth-mseg"), ("otpCodeLength", 4), ("otpTemplateEn", "Pin Code is: {code}"), ("otpTemplateAr", "Pin Code is: {code}")));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        Assert.Equal(4, (await JsonOf(put)).GetProperty("otpCodeLength").GetInt32());
+    }
+
+    [Fact]
+    public async Task With_the_override_on_other_Production_rules_still_apply()
+    {
+        using var host = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton(new RuntimeMode(true, true))));
+        var (admin, _, _) = await AdminAsync(new WebApplicationFactoryHost(host.Services, host.CreateClient));
+        var get = await GetAsync(admin);
+        var put = await admin.PutAsJsonAsync(Url, BodyFrom(get, ("provider", "Dev"), ("senderName", "Masar"), ("otpCodeLength", 3)));
+        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
+        var errors = (await JsonOf(put)).GetProperty("errors");
+        Assert.Equal("not_allowed_in_production", errors.GetProperty("provider")[0].GetString());
+        Assert.Equal("out_of_range", errors.GetProperty("otpCodeLength")[0].GetString());
+    }
+
+    [Fact]
+    public async Task The_start_up_audit_writes_one_system_entry_per_change_and_nothing_when_unchanged()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<Platform.Persistence.AppDbContext>();
+        await CleanOverrideAuditAsync();
+        try
+        {
+            Assert.Null(await TestSenderOverrideAudit.RecordIfChangedAsync(db, false, TimeProvider.System, default));   // first start, off: nothing
+            Assert.Equal(0, await CountOverrideAuditAsync());
+            Assert.Equal(TestSenderOverrideAudit.ActionOn, await TestSenderOverrideAudit.RecordIfChangedAsync(db, true, TimeProvider.System, default));
+            Assert.Null(await TestSenderOverrideAudit.RecordIfChangedAsync(db, true, TimeProvider.System, default));   // not repeated
+            Assert.Equal(TestSenderOverrideAudit.ActionOff, await TestSenderOverrideAudit.RecordIfChangedAsync(db, false, TimeProvider.System, default));
+            Assert.Null(await TestSenderOverrideAudit.RecordIfChangedAsync(db, false, TimeProvider.System, default));
+            Assert.Equal(2, await CountOverrideAuditAsync());
+        }
+        finally
+        {
+            await CleanOverrideAuditAsync();
+        }
+    }
+
+    private async Task<long> CountOverrideAuditAsync()
+    {
+        await using var c = await PlatformSettingsDb.OpenMigratorAsync(factory);
+        await using var cmd = new NpgsqlCommand("select count(*) from app.audit_log where actor_type = 'SYSTEM' and actor_user_id is null and entity_type = 'PLATFORM_SETTINGS' and action like 'SMS_TEST_SENDER_OVERRIDE_%'", c);
+        return (long)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    private async Task CleanOverrideAuditAsync()
+    {
+        await using var connection = await PlatformSettingsDb.OpenMigratorAsync(factory);
+        var target = new NpgsqlConnectionStringBuilder(connection.ConnectionString);
+        if (target.Host is not ("localhost" or "127.0.0.1" or "::1")
+            || !(target.Database!.EndsWith("_dev", StringComparison.Ordinal) || target.Database.EndsWith("_test", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("Refusing test clean-up: it only runs on localhost *_dev / *_test databases.");
+        }
+
+        await using var tx = await connection.BeginTransactionAsync();
+        await using var command = new NpgsqlCommand("""
+            alter table app.audit_log disable trigger trg_audit_log_append_only;
+            delete from app.audit_log where entity_type = 'PLATFORM_SETTINGS' and action like 'SMS_TEST_SENDER_OVERRIDE_%';
+            alter table app.audit_log enable trigger trg_audit_log_append_only;
+            """, connection, tx);
+        await command.ExecuteNonQueryAsync();
+        await tx.CommitAsync();
+    }
+
     // ---------------------------------------------------------------- test send
 
     [Fact]

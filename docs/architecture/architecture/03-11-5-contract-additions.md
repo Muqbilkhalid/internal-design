@@ -229,7 +229,7 @@ Proof and details: `docs/build/p11-m1-verification.md` §3 (t2–t4). `openapi.j
 re-exported from staging on 2026-12-29.
 - **SMS settings (A + MFA):** `GET /admin/settings/sms` → `{ provider, senderName, otpTemplateAr, otpTemplateEn, otpCodeLength 4–8,
   wrongTriesPerCode 1–10, failedCodesBeforeLock 1–10, lockMinutes 1–43200, supportEmail, updatedAt, updatedBy, updatedByName, version,
-  credentialsSet, balance, balanceError, productionMode }`. Credentials are never returned, only `credentialsSet`.
+  credentialsSet, balance, balanceError, productionMode, testSenderOverride }` (`testSenderOverride`: p13/CR-5, true only when the server setting `Sms:AllowFreeTestSenderInProduction` is on; read-only, not part of PUT). Credentials are never returned, only `credentialsSet`.
   `PUT /admin/settings/sms` is a full replace with `version`:
   - 400 `validation_failed` with field rule codes `required`, `too_long`, `must_contain_code`, `out_of_range`, `invalid_value`,
     `invalid_email`, `not_allowed_in_production`;

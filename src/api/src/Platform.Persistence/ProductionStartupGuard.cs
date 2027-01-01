@@ -22,6 +22,16 @@ public static class ProductionStartupGuard
 
     public const int MinimumSigningKeyLength = 32;
 
+    /// <summary>
+    /// CR-5 (p13): <c>Sms:AllowFreeTestSenderInProduction</c> lets Production run with the Msegat free-test sender (auth-mseg, 4-8 digit code,
+    /// fixed text "Pin Code is: {code}"). A SERVER setting only (never editable through the API); parsed strictly: anything but "true" is false.
+    /// </summary>
+    public static bool TestSenderOverride(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return bool.TryParse(configuration["Sms:AllowFreeTestSenderInProduction"]?.Trim(), out var on) && on;
+    }
+
     /// <summary>Every problem found for the given settings (empty = fine). Only Production is checked.</summary>
     public static IReadOnlyList<string> Check(IConfiguration configuration, bool isProduction, StartupHost host)
     {
@@ -31,6 +41,8 @@ public static class ProductionStartupGuard
         {
             return problems;
         }
+
+        var testOverride = TestSenderOverride(configuration);
 
         void Required(string key)
         {
@@ -95,7 +107,7 @@ public static class ProductionStartupGuard
                 Required("Senders:Sms:Msegat:ApiKey");
                 Required("Senders:Sms:Msegat:Sender");
                 // p9 M2 t2: the free Msegat test sender and its fixed text are for staging only; real users need a registered sender and a >= 6 digit code.
-                if (string.Equals(configuration["Senders:Sms:Msegat:Sender"]?.Trim(), "auth-mseg", StringComparison.OrdinalIgnoreCase))
+                if (!testOverride && string.Equals(configuration["Senders:Sms:Msegat:Sender"]?.Trim(), "auth-mseg", StringComparison.OrdinalIgnoreCase))
                 {
                     problems.Add("Senders:Sms:Msegat:Sender is the free test sender (auth-mseg), which is refused in Production (set Senders__Sms__Msegat__Sender to the registered sender name).");
                 }
@@ -105,18 +117,18 @@ public static class ProductionStartupGuard
                 {
                     if (!string.IsNullOrWhiteSpace(length))
                     {
-                        problems.Add("Sms:OtpCodeLength must be a whole number from 6 to 8 in Production (set Sms__OtpCodeLength).");
+                        problems.Add($"Sms:OtpCodeLength must be a whole number from {(testOverride ? 4 : 6)} to 8 in Production (set Sms__OtpCodeLength).");
                     }   // empty = the built-in default, 6
                 }
-                else if (n is < 6 or > 8)
+                else if (n < (testOverride ? 4 : 6) || n > 8)
                 {
-                    problems.Add("Sms:OtpCodeLength must be from 6 to 8 in Production (set Sms__OtpCodeLength).");
+                    problems.Add($"Sms:OtpCodeLength must be from {(testOverride ? 4 : 6)} to 8 in Production (set Sms__OtpCodeLength).");
                 }
 
                 foreach (var language in new[] { "AR", "EN" })
                 {
                     var key = $"Sms:Templates:Otp:{language}";
-                    if (string.Equals(configuration[key]?.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase))
+                    if (!testOverride && string.Equals(configuration[key]?.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase))
                     {
                         problems.Add($"{key} is the free-test text (Pin Code is: {{code}}), which is refused in Production (set {key.Replace(":", "__")}).");
                     }
@@ -246,6 +258,7 @@ public static class ProductionStartupGuard
         ArgumentNullException.ThrowIfNull(sms);
         ArgumentNullException.ThrowIfNull(configuration);
         var problems = new List<string>();
+        var testOverride = TestSenderOverride(configuration);
         if (NonProductionProviders.Contains(configuration["Senders:Sms:Provider"]?.Trim().ToLowerInvariant() ?? ""))
         {
             return problems;
@@ -256,18 +269,18 @@ public static class ProductionStartupGuard
             problems.Add("platform_settings.sms_provider must be Msegat in Production (change it on the SMS settings page).");
         }
 
-        if (string.IsNullOrWhiteSpace(sms.SenderName) || string.Equals(sms.SenderName.Trim(), "auth-mseg", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(sms.SenderName) || !testOverride && string.Equals(sms.SenderName.Trim(), "auth-mseg", StringComparison.OrdinalIgnoreCase))
         {
             problems.Add("platform_settings.sms_sender_name must be the registered sender name, not empty and not the free test sender (auth-mseg).");
         }
 
-        if (sms.OtpCodeLength is < 6 or > 8)
+        if (sms.OtpCodeLength < (testOverride ? 4 : 6) || sms.OtpCodeLength > 8)
         {
-            problems.Add("platform_settings.otp_code_length must be from 6 to 8 in Production.");
+            problems.Add($"platform_settings.otp_code_length must be from {(testOverride ? 4 : 6)} to 8 in Production.");
         }
 
-        if (string.Equals(sms.OtpTemplateAr.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(sms.OtpTemplateEn.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase))
+        if (!testOverride && (string.Equals(sms.OtpTemplateAr.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(sms.OtpTemplateEn.Trim(), "Pin Code is: {code}", StringComparison.OrdinalIgnoreCase)))
         {
             problems.Add("platform_settings otp templates must not be the free-test text (Pin Code is: {code}) in Production.");
         }

@@ -123,7 +123,7 @@ try
     builder.Services.AddSingleton<Platform.Modules.Notifications.Settings.DbPlatformSettings>();   // p11: SMS + code-security settings from the database (cached, invalidated on update)
     builder.Services.AddSingleton<ISmsSettings>(sp => sp.GetRequiredService<Platform.Modules.Notifications.Settings.DbPlatformSettings>());
     builder.Services.AddSingleton<ISecuritySettings>(sp => sp.GetRequiredService<Platform.Modules.Notifications.Settings.DbPlatformSettings>());
-    builder.Services.AddSingleton(new Platform.Modules.Notifications.Settings.RuntimeMode(builder.Environment.IsProduction()));
+    builder.Services.AddSingleton(new Platform.Modules.Notifications.Settings.RuntimeMode(builder.Environment.IsProduction(), ProductionStartupGuard.TestSenderOverride(builder.Configuration)));
     Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(builder.Services, TimeProvider.System);
     builder.Services.AddSingleton<Platform.Modules.Notifications.Settings.SmsTestLimiter>();
     builder.Services.AddScoped<Platform.Modules.Notifications.Settings.SmsSettingsAdminService>();
@@ -276,6 +276,35 @@ try
         var effectiveSms = await app.Services.GetRequiredService<ISmsSettings>().GetAsync(CancellationToken.None);
         if (ProductionStartupGuard.CheckEffectiveSms(effectiveSms, app.Configuration) is { Count: > 0 } smsDbProblems)
             throw new InvalidOperationException("Production configuration is not valid (Api):" + Environment.NewLine + "- " + string.Join(Environment.NewLine + "- ", smsDbProblems));
+    }
+
+    {
+        // CR-5 (p13): the free-test SMS sender override is a server setting; warn at every start and audit each change of its value.
+        var testOverride = ProductionStartupGuard.TestSenderOverride(app.Configuration);
+        if (app.Environment.IsProduction() && testOverride)
+        {
+            app.Logger.LogWarning("Free-test SMS sender allowed in Production (Sms:AllowFreeTestSenderInProduction=true): about 10 SMS per day, 4-digit code, fixed English text; the client's own risk.");
+        }
+
+        if (app.Environment.IsProduction())
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            try
+            {
+                var written = await Platform.Modules.Notifications.Settings.TestSenderOverrideAudit.RecordIfChangedAsync(
+                    scope.ServiceProvider.GetRequiredService<AppDbContext>(), testOverride, TimeProvider.System, CancellationToken.None);
+                if (written is not null)
+                {
+                    app.Logger.LogWarning("Audit entry written: {Action}", written);
+                }
+            }
+#pragma warning disable CA1031 // an audit hiccup at start must not stop the API
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                app.Logger.LogError("Could not record the test-sender override in the audit log ({Type})", ex.GetType().Name);
+            }
+        }
     }
 
     app.UseForwardedHeadersFromConfiguration(app.Configuration);   // first: later steps (limiter, logs) see the real client IP

@@ -7,6 +7,9 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 # Same-origin build: the API is reached at /api on the page's own origin (nginx proxies it).
 ENV VITE_API_BASE_URL=""
+# p13 (CR-5): public Google web client id from the build (compose: GOOGLE_CLIENT_ID_WEB); empty = button hidden.
+ARG VITE_GOOGLE_CLIENT_ID=""
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 RUN npm run build
 
 # Non-root nginx (uid 101) on port 8080. The root filesystem can be read-only (compose gives it tmpfs for caches).

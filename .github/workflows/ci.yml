@@ -1,0 +1,199 @@
+# CI (p12 CR-4): build + tests on every push and pull request. No deploys, no secrets, no providers.
+# Docs: docs/operations/ci.md. Local equivalents: scripts/test-all.ps1 (api-*, web-*), src/mobile (flutter).
+# Path filters: deliberately none. The suite is small, and a skipped job can't satisfy a required check.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  TZ: UTC # runners are UTC already; stated so date-based tests behave like on the server
+
+jobs:
+  api:
+    name: API (build, unit, architecture, integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: src/api
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Throwaway CI-only credentials for a container that dies with the job. Not secrets.
+          POSTGRES_USER: claudelocal_admin
+          POSTGRES_PASSWORD: ci-only-not-secret
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U claudelocal_admin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: ci-only-not-secret
+      DSR_MIGRATOR_PASSWORD: ci-only-migrator
+      DSR_APP_PASSWORD: ci-only-app
+      DSR_RETENTION_PASSWORD: ci-only-retention
+      # Same keys as the user-secrets set by scripts/db-setup.ps1 (ApiFactory reads ConnectionStrings__*).
+      # Database name dsr_dev (in the throw-away container): the integration tests clean up only on localhost *_dev.
+      ConnectionStrings__Default: Host=localhost;Port=5432;Database=dsr_dev;Username=dsr_app;Password=ci-only-app
+      ConnectionStrings__Migrator: Host=localhost;Port=5432;Database=dsr_dev;Username=dsr_migrator;Password=ci-only-migrator
+      ConnectionStrings__Retention: Host=localhost;Port=5432;Database=dsr_dev;Username=dsr_retention;Password=ci-only-retention
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/api/global.json
+
+      # NuGet cache: explicit, because setup-dotnet's own cache needs packages.lock.json files (not used here).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/api/Directory.Packages.props', 'src/api/**/*.csproj', 'src/api/global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore Platform.slnx
+
+      - name: Build (Release)
+        id: build
+        run: dotnet build Platform.slnx -c Release --no-restore
+
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          dotnet test tests/Platform.UnitTests -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --results-directory "${{ github.workspace }}/test-results"
+
+      - name: Architecture tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          dotnet test tests/Platform.ArchitectureTests -c Release --no-build
+          --logger "trx;LogFileName=architecture.trx" --results-directory "${{ github.workspace }}/test-results"
+
+      - name: Create database, roles, migrations, grants check
+        id: db
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: .
+        run: bash infra/ci/db-setup.sh
+
+      # Locally Jwt:PrivateKey comes from user-secrets; CI makes a fresh throw-away key per run (never stored).
+      - name: Throw-away JWT signing key
+        id: jwt
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        working-directory: .
+        run: |
+          key="$(bash infra/ci/jwt-key.sh)"
+          echo "::add-mask::$key"
+          echo "Jwt__PrivateKey=$key" >> "$GITHUB_ENV"
+
+      - name: Integration tests
+        if: ${{ !cancelled() && steps.jwt.outcome == 'success' }}
+        run: >-
+          dotnet test tests/Platform.IntegrationTests -c Release --no-build
+          --logger "trx;LogFileName=integration.trx" --results-directory "${{ github.workspace }}/test-results"
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-test-results
+          path: test-results/*.trx
+          if-no-files-found: ignore
+          retention-days: 14
+
+  web:
+    name: Web (typecheck, lint, vitest, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - name: Install (npm ci)
+        id: install
+        run: npm ci
+
+      # After a good install every check runs even if an earlier one failed, so one run shows all problems.
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Unit tests (vitest)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test -- --reporter=default --reporter=junit --outputFile.junit=vitest-results/junit.xml
+
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-test-results
+          path: src/web/vitest-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  mobile:
+    name: Mobile (analyze, unit/widget tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: src/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.4
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        id: pubget
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Unit and widget tests (test/ only, never integration_test)
+        if: ${{ !cancelled() && steps.pubget.outcome == 'success' }}
+        run: flutter test --file-reporter json:flutter-test-results.json
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobile-test-results
+          path: src/mobile/flutter-test-results.json
+          if-no-files-found: ignore
+          retention-days: 14

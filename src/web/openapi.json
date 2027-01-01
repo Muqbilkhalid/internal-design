@@ -15543,6 +15543,10 @@
           },
           "productionMode": {
             "type": "boolean"
+          },
+          "testSenderOverride": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

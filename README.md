@@ -1,5 +1,9 @@
 # Interior Design & Fit-out Platform (monorepo)
 
+[![CI](https://github.com/Muqbilkhalid/internal-design/actions/workflows/ci.yml/badge.svg)](https://github.com/Muqbilkhalid/internal-design/actions/workflows/ci.yml)
+Build + tests run on every push: see [docs/operations/ci.md](docs/operations/ci.md). The repository is private, so the
+badge only shows to signed-in members.
+
 | Folder | Content | Owner (milestone) |
 |---|---|---|
 | `src/api/` | ASP.NET Core API (.NET 10 modular monolith), worker, EF Core migrations, tests | backend-developer (p2 M2) |

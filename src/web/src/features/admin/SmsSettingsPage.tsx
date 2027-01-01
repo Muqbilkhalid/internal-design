@@ -170,7 +170,15 @@ function SettingsForm({ initial, onReload }: { initial: SmsSettingsView; onReloa
         </Alert>
       )}
       {formError && <Alert variant="error">{formError}</Alert>}
-      {view.productionMode && <Alert variant="info">{t('smsSettings.productionNotice')}</Alert>}
+      {view.testSenderOverride && (
+        <div data-testid="test-sender-override">
+          <Alert variant="warning">
+            <p className="font-semibold">{t('smsSettings.testSenderOverrideTitle')}</p>
+            <p>{t('smsSettings.testSenderOverrideBody')}</p>
+          </Alert>
+        </div>
+      )}
+      {view.productionMode && !view.testSenderOverride && <Alert variant="info">{t('smsSettings.productionNotice')}</Alert>}
 
       <Section title={t('smsSettings.sections.provider')}>
         <Field label={t('smsSettings.provider')} error={errors.provider}>
