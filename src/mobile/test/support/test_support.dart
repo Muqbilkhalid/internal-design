@@ -288,6 +288,15 @@ class FakeExternalProvider implements ExternalIdentityProvider {
   final bool isSupportedOnPlatform;
   ExternalCredential? credential;
   int calls = 0;
+  int signOutCalls = 0;
+  int disconnectCalls = 0; // never incremented by the app: the interface has no disconnect
+  bool throwOnSignOut = false;
+
+  @override
+  Future<void> signOutExternal() async {
+    signOutCalls++;
+    if (throwOnSignOut) throw StateError('plugin failed');
+  }
 
   @override
   Future<ExternalCredential?> authenticate() async {

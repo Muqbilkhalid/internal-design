@@ -48,9 +48,11 @@ class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() {
     ref.listen<int>(sessionExpiredProvider, (_, __) {
+      unawaited(_signOutExternal());
       state = const AuthSignedOut();
     });
     ref.listen<int>(emailNotVerifiedProvider, (_, __) {
+      unawaited(_signOutExternal());
       final current = state;
       final email = current is AuthSignedIn
           ? current.me.email
@@ -119,7 +121,21 @@ class AuthController extends Notifier<AuthState> {
     await ref.read(tokenStorageProvider).clear();
     await ref.read(pendingLinkStoreProvider).forgetUser(); // the account is gone: nothing to open for it
     unawaited(prefs.remove(lastSessionEmailKey));
+    await _signOutExternal();
     state = const AuthSignedOut();
+  }
+
+  /// p14 (CR-6): every way out of the session also signs out of the identity providers' device cache (never
+  /// disconnect), so the next Google sign-in shows the account chooser. Never throws, never blocks.
+  Future<void> _signOutExternal() async {
+    try {
+      final providers = ref.read(externalProvidersProvider);
+      for (final p in providers.values) {
+        try {
+          await p.signOutExternal();
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   /// Leaves the forced code screen (the user chose "back to sign in").
@@ -179,6 +195,7 @@ class AuthController extends Notifier<AuthState> {
     }
     await storage.clear();
     unawaited(prefs.remove(lastSessionEmailKey));
+    await _signOutExternal();
     state = const AuthSignedOut();
   }
 

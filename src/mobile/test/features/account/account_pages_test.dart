@@ -462,11 +462,10 @@ void main() {
       verify(() => account.requestReauthOtp()).called(1);
       expect(find.text('We sent the code to your mobile.'), findsOneWidget);
 
-      // codeLength 4 from the API: the field holds 4 digits, not 6.
+      // codeLength 4 from the API: 4 boxes, not 6; the 4th digit confirms by itself (CR-6).
+      expect(find.byKey(const Key('code-box-3')), findsOneWidget);
+      expect(find.byKey(const Key('code-box-4')), findsNothing);
       await tester.enterText(find.byKey(const Key('reauth-code')), '1234567');
-      expect(tester.widget<TextFormField>(find.byKey(const Key('reauth-code'))).controller!.text,
-          '1234');
-      await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
       await tester.pumpAndSettle();
 
       final proof = verify(() => account.reauth(captureAny())).captured.single as OtpProof;

@@ -40,7 +40,8 @@ export async function sha256Hex(value: string): Promise<string> {
 }
 
 interface GoogleId {
-  initialize(config: { client_id: string; nonce: string; callback: (r: { credential: string }) => void }): void;
+  initialize(config: { client_id: string; nonce: string; auto_select?: boolean; callback: (r: { credential: string }) => void }): void;
+  disableAutoSelect?(): void;
   renderButton(el: HTMLElement, options: Record<string, unknown>): void;
 }
 interface AppleAuth {
@@ -64,9 +65,20 @@ export async function renderGoogleButton(
   window.google!.accounts.id.initialize({
     client_id: googleClientId(),
     nonce,
+    // CR-6: never sign in automatically with the last Google account; the button opens the account chooser.
+    auto_select: false,
     callback: (r) => opts.onToken(r.credential, nonce),
   });
   window.google!.accounts.id.renderButton(el, { type: 'standard', theme: 'outline', size: 'large', text: opts.text, locale: opts.locale, width: 320 });
+}
+
+/** Called on every sign-out path. Safe when the Google library was never loaded (or is blocked). */
+export function disableGoogleAutoSelect(): void {
+  try {
+    window.google?.accounts?.id?.disableAutoSelect?.();
+  } catch {
+    // the library is not ours to break a sign-out
+  }
 }
 
 /** Opens Apple's popup. Apple gets the SHA-256 of the nonce, the API gets the raw one (it accepts both forms). */

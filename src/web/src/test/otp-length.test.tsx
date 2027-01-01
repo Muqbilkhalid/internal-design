@@ -1,11 +1,13 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tokenStore } from '../api/tokens';
 import i18n from 'i18next';
 import { setLanguage } from '../shared/lib/i18n';
 import { parseCodeLength } from '../features/auth/validation';
-import { json, me, mockApi, problem, renderApp, tick, tokens } from './helpers';
+import { json, me, mockApi, problem, renderApp, tick, tokens, typeCode, codeValue } from './helpers';
+
+const allBoxes = () => within(screen.getByRole('group', { name: 'Code' })).getAllByRole('textbox');
 
 const meEn = () => json(me(['Client'], { preferredLanguage: 'EN' }));
 
@@ -45,39 +47,31 @@ describe('parseCodeLength', () => {
 });
 
 describe('phone OTP code length', () => {
-  it('uses the 4 digits the API announced', async () => {
+  const verifyCalls = (calls: { path: string; body: unknown }[]) => calls.filter((c) => c.path === '/api/v1/auth/otp/verify');
+
+  it('shows 4 boxes when the API announced 4 digits and sends the code when the last box is filled', async () => {
     const { calls, user } = await openCodeStep(() => json({ expiresInSeconds: 300, resendAfterSeconds: 60, codeLength: 4 }, 202));
-    const field = await screen.findByLabelText('Code');
-    expect(field).toHaveAttribute('maxlength', '4');
-    await user.type(field, '12');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
-    expect(await screen.findByText('Enter the 4-digit code')).toBeInTheDocument();
-    expect(calls.some((c) => c.path === '/api/v1/auth/otp/verify')).toBe(false);
-    await user.type(field, '34');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
-    await waitFor(() => expect(calls.find((c) => c.path === '/api/v1/auth/otp/verify')?.body).toMatchObject({ code: '1234' }));
+    const group = await screen.findByRole('group', { name: 'Code' });
+    expect(within(group).getAllByRole('textbox')).toHaveLength(4);
+    await user.keyboard('12');
+    expect(verifyCalls(calls)).toHaveLength(0);
+    await user.keyboard('34');
+    await waitFor(() => expect(verifyCalls(calls)).toHaveLength(1));
+    expect(verifyCalls(calls)[0]!.body).toMatchObject({ code: '1234' });
   });
 
-  it('uses 6 digits when the API says 6', async () => {
+  it('shows 6 boxes when the API says 6 and does not send a shorter code', async () => {
     const { calls, user } = await openCodeStep(() => json({ expiresInSeconds: 300, resendAfterSeconds: 60, codeLength: 6 }, 202));
-    const field = await screen.findByLabelText('Code');
-    expect(field).toHaveAttribute('maxlength', '6');
-    await user.type(field, '1234');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
-    expect(await screen.findByText('Enter the 6-digit code')).toBeInTheDocument();
-    expect(calls.some((c) => c.path === '/api/v1/auth/otp/verify')).toBe(false);
+    const group = await screen.findByRole('group', { name: 'Code' });
+    expect(within(group).getAllByRole('textbox')).toHaveLength(6);
+    await user.keyboard('1234');
+    expect(verifyCalls(calls)).toHaveLength(0);
   });
 
-  it('falls back to 4–8 digits when the answer has no codeLength', async () => {
-    const { calls, user } = await openCodeStep(() => json({ expiresInSeconds: 300, resendAfterSeconds: 60 }, 202));
-    const field = await screen.findByLabelText('Code');
-    expect(field).toHaveAttribute('maxlength', '8');
-    await user.type(field, '123');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
-    expect(await screen.findByText('Enter the code (4 to 8 digits)')).toBeInTheDocument();
-    await user.type(field, '45');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
-    await waitFor(() => expect(calls.find((c) => c.path === '/api/v1/auth/otp/verify')?.body).toMatchObject({ code: '12345' }));
+  it('falls back to 6 boxes when the answer has no codeLength', async () => {
+    await openCodeStep(() => json({ expiresInSeconds: 300, resendAfterSeconds: 60 }, 202));
+    const group = await screen.findByRole('group', { name: 'Code' });
+    expect(within(group).getAllByRole('textbox')).toHaveLength(6);
   });
 });
 
@@ -95,14 +89,11 @@ describe('phone OTP lockout (otp_attempts_exceeded)', () => {
       () => json({ expiresInSeconds: 300, resendAfterSeconds: 60, codeLength: 4 }, 202),
       () => problem(400, 'otp_attempts_exceeded'),
     );
-    const field = await screen.findByLabelText('Code');
-    await user.type(field, '1111');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '1111');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many wrong attempts – request a new code.');
-    expect(field).toHaveValue('');
-    expect(field).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled();
+    expect(codeValue()).toBe('');
+    expect(allBoxes().every((x) => (x as HTMLInputElement).disabled)).toBe(true);
     // L-1: right after the lockout Resend still follows the 60 s countdown (the API refuses earlier).
     const waiting = screen.getByRole('button', { name: /Resend in \d+ s/ });
     expect(waiting).toBeDisabled();
@@ -115,8 +106,10 @@ describe('phone OTP lockout (otp_attempts_exceeded)', () => {
 
     // a new code unlocks the form again and restarts the countdown
     await user.click(resend);
-    await waitFor(() => expect(field).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled();
+    await waitFor(() => expect(allBoxes()[0]).toBeEnabled());
+    // L-1: the code does not come back after Resend: boxes empty, first box has focus
+    expect(codeValue()).toBe('');
+    await waitFor(() => expect(allBoxes()[0]).toHaveFocus());
     expect(calls.filter((c) => c.path === '/api/v1/auth/otp/request')).toHaveLength(2);
     expect(screen.getByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
   });
@@ -127,8 +120,7 @@ describe('phone OTP lockout (otp_attempts_exceeded)', () => {
       // first verify (no consent yet) = new number; the re-send with consent hits the limit
       () => problem(400, 'validation_failed', { acceptTerms: ['required'], acceptPrivacy: ['required'] }),
     );
-    await user.type(await screen.findByLabelText('Code'), '1234');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '1234');
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/complete-profile'));
 
     mockApi({ 'POST /api/v1/auth/otp/verify': () => problem(400, 'otp_attempts_exceeded') });
@@ -138,10 +130,10 @@ describe('phone OTP lockout (otp_attempts_exceeded)', () => {
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/otp/verify'));
-    expect(await screen.findByLabelText('Code')).toBeDisabled();
+    await screen.findByRole('group', { name: 'Code' });
+    expect(allBoxes()[0]).toBeDisabled();
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many wrong attempts – request a new code.');
     expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled();
     // L-1: the page starts a 60 s gap; Resend is disabled with the countdown until it is over.
     expect(screen.getByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
     await tick(61);

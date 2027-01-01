@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { AuthProvider } from '../features/auth/AuthContext';
@@ -91,4 +91,20 @@ export function renderApp(path: string | { pathname: string; state?: unknown }, 
     </AuthProvider>,
   );
   return router;
+}
+
+/** The digits now shown in the code boxes. */
+export function codeValue(): string {
+  const group = screen.getByRole('group', { name: /^(Code|الرمز)/ });
+  return within(group)
+    .getAllByRole('textbox')
+    .map((b) => (b as HTMLInputElement).value)
+    .join('');
+}
+
+/** CR-6: the code boxes. Focuses the first box and types the digits; the last one sends the code (no Verify button). */
+export async function typeCode(user: { click: (el: Element) => Promise<void>; keyboard: (keys: string) => Promise<void> }, code: string) {
+  const group = await screen.findByRole('group', { name: /^(Code|الرمز)/ });
+  await user.click(within(group).getAllByRole('textbox')[0]!);
+  await user.keyboard(code);
 }

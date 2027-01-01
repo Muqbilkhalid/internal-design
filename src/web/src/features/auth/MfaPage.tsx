@@ -1,23 +1,18 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { Navigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Field, Input } from '../../shared/ui';
+import { Alert, Button, CodeInput } from '../../shared/ui';
 import { authError, isAttemptsExceeded } from './AccountLocked';
 import { mfaSend, mfaVerify } from './authService';
 import type { MfaChallenge } from './authService';
 import { AuthCard, AuthLink } from './components/parts';
-import { codeRule } from './validation';
-import { useSchema } from './useSchema';
 import { useCooldown } from './useCooldown';
 import { useAuthFlow } from './useAuthFlow';
 
-const makeSchema = (t: Parameters<typeof codeRule>[0]) => z.object({ code: codeRule(t) });
+const CODE_LENGTH = 6;
 
-/** AU-08: admin second factor. The challenge lives in the router state only (a reload starts over). */
+/** AU-08: admin second factor (6 boxes, sent when the last one is filled). The challenge lives in the router state only (a reload starts over). */
 export default function MfaPage() {
   const { t } = useTranslation();
   const location = useLocation();
@@ -28,37 +23,36 @@ export default function MfaPage() {
   const challenge = sent ?? initial;
   const [formError, setFormError] = useState<ReactNode>(null);
   const [resent, setResent] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const errorId = useId();
   const { left, restart } = useCooldown(Number(challenge?.resendAfterSeconds ?? 60));
-  const schema = useSchema(makeSchema);
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<{ code: string }>({ resolver: zodResolver(schema), defaultValues: { code: '' } });
 
   if (!challenge) return <Navigate to="/auth/sign-in" replace />;
 
-  const onSubmit = handleSubmit(async ({ code }) => {
+  // Called once, when the last box is filled (CR-6: no Verify button).
+  async function submit(full: string) {
     setFormError(null);
     setResent(false);
+    setBusy(true);
     try {
-      await finish({ kind: 'tokens', tokens: await mfaVerify(challenge.mfaToken, code.trim()) });
+      await finish({ kind: 'tokens', tokens: await mfaVerify(challenge!.mfaToken, full) });
     } catch (e) {
+      setCode('');
       setFormError(authError(e, t));
-      if (isAttemptsExceeded(e)) {
-        // The code is used up: clear the field and let "send a new code" work at once.
-        reset({ code: '' });
-        restart(0);
-      }
+      // The code is used up: "send a new code" works at once.
+      if (isAttemptsExceeded(e)) restart(0);
+    } finally {
+      setBusy(false);
     }
-  });
+  }
 
   async function resend() {
     setFormError(null);
     try {
       const next = await mfaSend(challenge!.mfaToken);
       setSent({ ...challenge!, ...next });
+      setCode('');
       setResent(true);
       restart(Number(next.resendAfterSeconds ?? 60));
     } catch (e) {
@@ -68,16 +62,21 @@ export default function MfaPage() {
 
   return (
     <AuthCard title={t('auth.mfaTitle')} lead={t('auth.mfaLead', { target: challenge.maskedTarget })}>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        {formError && <Alert variant="error">{formError}</Alert>}
+      <div className="flex flex-col gap-4">
+        <div id={errorId}>{formError && <Alert variant="error">{formError}</Alert>}</div>
         {resent && <Alert variant="success">{t('auth.codeResent')}</Alert>}
-        <Field label={t('auth.code')} error={errors.code?.message}>
-          <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} ltr disabled={isSubmitting} {...register('code')} />
-        </Field>
-        <Button type="submit" size="lg" loading={isSubmitting}>
-          {t('auth.verify')}
-        </Button>
-      </form>
+        <CodeInput
+          label={t('auth.code')}
+          length={CODE_LENGTH}
+          value={code}
+          onChange={setCode}
+          onComplete={(full) => void submit(full)}
+          errorId={formError ? errorId : undefined}
+          invalid={Boolean(formError)}
+          disabled={busy}
+          autoFocus
+        />
+      </div>
       <Button variant="tertiary" disabled={left > 0} onClick={() => void resend()}>
         {left > 0 ? t('auth.resendIn', { seconds: left }) : t('auth.resend')}
       </Button>

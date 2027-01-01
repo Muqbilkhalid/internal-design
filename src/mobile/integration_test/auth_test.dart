@@ -148,13 +148,12 @@ void main() {
     expect(byKey('verify-resend'), findsOneWidget);
     expect(byKey('verify-change-email'), findsOneWidget);
     // Wrong code.
+    // CR-6: the last digit submits by itself (no Verify tap); a refused code empties the boxes.
     await enterInto(t, byKey('verify-code'), '000000');
-    await tapOn(t, find.byType(SubmitButton));
     await pumpUntil(t, find.text(en.errorInvalidCode));
     // Right code (read from the staging dev outbox).
     final code = await newCode(email, 'email', null);
     await enterInto(t, byKey('verify-code'), code);
-    await tapOn(t, find.byType(SubmitButton));
     // UAT-11: the code must be accepted (the Verify page closes, no error text) and Home must not show the
     // "Verify your email" card, right away and after a restart. (expectHome is NOT used here: it taps "Later",
     // which would hide a rejected code.)
@@ -183,7 +182,6 @@ void main() {
     await pumpUntil(t, find.text(en.verifyEmailResent));
     // The newest code in the outbox is the valid one (a resend kills the older codes).
     await enterInto(t, byKey('verify-code'), (await currentCode(email, 'email')) ?? first);
-    await tapOn(t, find.byType(SubmitButton));
     await pumpUntil(t, find.byType(NavigationBar));
     await pumpUntilGone(t, byKey('home-verify-email'), timeout: const Duration(seconds: 10));
   });
@@ -204,7 +202,6 @@ void main() {
     expect(find.textContaining(newEmail), findsWidgets);
     final code = await newCode(newEmail, 'email', null);
     await enterInto(t, byKey('verify-code'), code);
-    await tapOn(t, find.byType(SubmitButton));
     await pumpUntil(t, find.byType(NavigationBar));
     // The code sent to the NEW address verified the account and signed it in.
     await pumpUntilGone(t, byKey('home-verify-email'), timeout: const Duration(seconds: 10));
@@ -225,8 +222,7 @@ void main() {
     await pumpUntil(t, byKey('otp-code'));
     // (A wrong code is manual-only: the staging challenge may not accept the right code after a wrong attempt.)
     final code = await newCode(E2eEnv.clientPhone, 'otp', previous);
-    await enterInto(t, byKey('otp-code'), code);
-    await tapOn(t, find.byType(SubmitButton));
+    await enterInto(t, byKey('otp-code'), code); // auto-submits on the last digit
     await expectHome(t);
     await signOutViaUi(t, en);
   }, skip: E2eEnv.clientPhone.isEmpty);

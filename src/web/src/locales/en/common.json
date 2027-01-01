@@ -49,6 +49,7 @@
     "otpVerifyLead": "We sent a code to {{mobile}}.",
     "codeResent": "A new code was sent",
     "code": "Code",
+    "codeDigit": "Digit {{n}} of {{total}}",
     "codeHelp": "Enter the {{length}}-digit code we sent you",
     "verify": "Verify",
     "resendIn": "Resend in {{seconds}} s",

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Apple } from 'lucide-react';
-import { Alert, Button, Field, Input, useDialogFocus } from '../../shared/ui';
+import { Alert, Button, CodeInput, Field, useDialogFocus } from '../../shared/ui';
 import { ApiError } from '../../api/client';
 import { errorMessage } from '../../shared/lib/errors';
 import { toLanguage } from '../../shared/lib/i18n';
@@ -17,10 +17,8 @@ const RESEND_SECONDS = 60;
 
 type Method ='password' | 'otp' | Provider;
 
-/** The code has the announced length (4–8 digits when the API did not say). */
-function otpShapeOk(code: string, length?: number): boolean {
-  return (length ? new RegExp(`^\\d{${length}}$`) : /^\d{4,8}$/).test(code.trim());
-}
+/** Boxes shown when the API did not announce a length (the server default). */
+const DEFAULT_LENGTH = 6;
 
 /** The ways this account can prove itself: password, SMS code to the confirmed mobile, a linked provider that is configured. */
 export function availableMethods(m: LoginMethods): Method[] {
@@ -82,6 +80,7 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
     } catch (e) {
       setError(errorMessage(e, t));
       setBusy(false);
+      if (proof.kind === 'otp') setCode('');
       if (proof.kind === 'otp' && e instanceof ApiError && e.code === 'otp_attempts_exceeded') {
         setLocked(true);
         setCode('');
@@ -131,7 +130,6 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (method === 'password') void run({ kind: 'password', password });
-    else if (method === 'otp') void run({ kind: 'otp', code: code.trim() });
   }
 
   const label = (m: Method) => t(`account.reauth.methods.${m}`);
@@ -170,17 +168,18 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
                     {left > 0 ? t('auth.resendIn', { seconds: left }) : codeSent ? t('account.reauth.resendCode') : t('account.reauth.sendCode')}
                   </Button>
                   {codeSent && (
-                    <Field label={t('account.reauth.code')} helper={codeLength ? t('auth.codeHelp', { length: codeLength }) : undefined}>
-                      <Input
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={codeLength ?? 8}
-                        ltr
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        disabled={busy || locked}
-                      />
-                    </Field>
+                    <CodeInput
+                      label={t('account.reauth.code')}
+                      helper={codeLength ? t('auth.codeHelp', { length: codeLength }) : undefined}
+                      length={codeLength ?? DEFAULT_LENGTH}
+                      value={code}
+                      onChange={setCode}
+                      // CR-6: the code is sent as soon as the last box is filled; a wrong code clears the boxes.
+                      onComplete={(full) => void run({ kind: 'otp', code: full })}
+                      invalid={Boolean(error)}
+                      disabled={busy || locked}
+                      autoFocus
+                    />
                   )}
                 </>
               )}
@@ -190,8 +189,8 @@ export function ReauthDialog({ methods, title, description, confirmLabel, danger
                   {t('auth.external.apple')}
                 </Button>
               )}
-              {(method === 'password' || (method === 'otp' && codeSent)) && (
-                <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy} disabled={method === 'password' ? !password : locked || !otpShapeOk(code, codeLength)}>
+              {method === 'password' && (
+                <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy} disabled={!password}>
                   {confirmLabel}
                 </Button>
               )}

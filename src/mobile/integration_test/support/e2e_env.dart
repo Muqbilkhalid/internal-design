@@ -17,6 +17,10 @@ abstract final class E2eEnv {
   /// Optional: an E.164 phone listed in staging `TestSupport:AllowedPhones`. Empty = the OTP test is skipped.
   static const String clientPhone = String.fromEnvironment('E2E_CLIENT_PHONE');
 
+  /// Optional second phone (same rules, its own account). The re-auth lock test signs in with it, because the re-auth
+  /// code goes to the signed-in account's own number and every number has a cap of 5 codes a day and 1 per 60 s.
+  static const String clientPhone2 = String.fromEnvironment('E2E_CLIENT_PHONE_2');
+
   static String? get missing {
     if (apiBaseUrl.isEmpty) return 'API_BASE_URL';
     if (clientEmail.isEmpty) return 'E2E_CLIENT_EMAIL';

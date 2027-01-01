@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/api/api_providers.dart';
 import 'package:masar_client/core/auth/auth_controller.dart';
+import 'package:masar_client/core/autofill/sms_code_source.dart';
 import 'package:masar_client/core/l10n/account_strings.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
 import 'package:masar_client/core/l10n/locale_controller.dart';
 import 'package:masar_client/core/theme/app_tokens.dart';
 import 'package:masar_client/core/validation/validators.dart';
+import 'package:masar_client/core/widgets/code_boxes.dart';
 import 'package:masar_client/features/auth/presentation/auth_error_text.dart';
 import 'package:masar_client/features/auth/presentation/auth_widgets.dart';
 
@@ -101,10 +103,11 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
-          if (e.code == 'otp_attempts_exceeded') {
-            _locked = true;
-            _code.clear();
-          }
+          if (e.code == 'otp_attempts_exceeded') _locked = true;
+          // A refused code is gone: boxes empty again, focus on the first one (CR-6). Exceptions: a new number (400)
+          // keeps its code until "I'm new here" is on, and a network failure keeps it so Verify can be pressed again.
+          final keepCode = (e.code == 'validation_failed' && !_isNew) || e.kind != ApiFailureKind.http;
+          if (_locked || !keepCode) _code.clear();
           // 400 for a number without an account: point to the "I'm new here" switch.
           _error = (e.code == 'validation_failed' && !_isNew)
               ? l10n.otpNewHereHint
@@ -182,17 +185,19 @@ class _OtpSignInPageState extends ConsumerState<OtpSignInPage> {
         const SizedBox(height: AppTokens.space6),
         Form(
           key: _codeKey,
-          child: TextFormField(
-            key: const Key('otp-code'),
+          child: CodeBoxes(
+            fieldKey: const Key('otp-code'),
             controller: _code,
+            length: CodeBoxes.lengthOrDefault(_codeLength),
+            label: l10n.codeLabel,
             enabled: !_busy && !_locked,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            textDirection: TextDirection.ltr,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            maxLength: Validators.otpMaxLength(_codeLength),
-            decoration: InputDecoration(labelText: l10n.codeLabel, counterText: ''),
-            validator: fieldValidator(l10n, (v) => Validators.otpCode(v, _codeLength)),
+            hasError: _error != null,
+            autofocus: true,
+            listenForSms: true,
+            smsSource: ref.read(smsCodeSourceProvider),
+            onCompleted: (_) => _verify(),
+            validator: fieldValidator(
+                l10n, (v) => Validators.otpCode(v, CodeBoxes.lengthOrDefault(_codeLength))),
           ),
         ),
         SwitchListTile(

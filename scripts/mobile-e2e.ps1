@@ -19,6 +19,7 @@ param(
   [string[]]$Suite = @('smoke'),
   [string]$IpadName = 'iPad Pro 11-inch (M5)',
   [string]$ClientPhone = '+966500000099',   # staging test phone (docs/operations/environments.md 9a), not a real line
+  [string]$ClientPhone2 = '',               # optional second fake phone (lock suite re-auth test); pre-register it first
   [string]$Mac = 'ci-agent@100.125.255.16',
   [string]$ApiBaseUrl = 'http://100.123.153.8:5300',
   [string]$ClientEmail = 'uat-client-en@dsr.local',   # a uat- client; the password is read from the uat accounts file
@@ -51,6 +52,7 @@ $clientPw = $cells[1]
 if (-not $clientPw) { throw 'Could not read the password cell from the uat accounts file' }
 
 $defines = "--dart-define=API_BASE_URL=$ApiBaseUrl --dart-define=TEST_SUPPORT_KEY=$tsKey --dart-define=E2E_CLIENT_EMAIL=$ClientEmail --dart-define=E2E_CLIENT_PASSWORD=$clientPw --dart-define=E2E_CLIENT_PHONE=$ClientPhone"
+if ($ClientPhone2) { $defines += " --dart-define=E2E_CLIENT_PHONE_2=$ClientPhone2" }
 # Apple sign-in audience = the bundle id (public, not a secret)
 $defines += ' --dart-define=APPLE_CLIENT_ID=sa.masar.client'
 # Google client ids come from the Firebase files (values are never printed): web client (type 3) -> serverClientId,

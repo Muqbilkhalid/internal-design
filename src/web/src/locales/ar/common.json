@@ -49,6 +49,7 @@
     "otpVerifyLead": "أرسلنا رمزًا إلى {{mobile}}.",
     "codeResent": "تم إرسال رمز جديد",
     "code": "الرمز",
+    "codeDigit": "الرقم {{n}} من {{total}}",
     "codeHelp": "أدخل الرمز المكوّن من {{length}} أرقام الذي أرسلناه إليك",
     "verify": "تحقق",
     "resendIn": "إعادة الإرسال بعد {{seconds}} ثانية",

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/api/api_providers.dart';
 import 'package:masar_client/core/auth/auth_controller.dart';
+import 'package:masar_client/core/auth/external_providers.dart';
 import 'package:masar_client/core/l10n/locale_controller.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -217,6 +218,69 @@ void main() {
 
       await container.read(authControllerProvider.notifier).signOut();
       expect(_prefs.getString(lastSessionEmailKey), isNull);
+    });
+  });
+
+  group('p14 Google account chooser: provider sign-out when leaving Masar (never disconnect)', () {
+    late FakeExternalProvider google;
+
+    ProviderContainer withGoogle() {
+      google = FakeExternalProvider(Providers.google);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(_prefs),
+          tokenStorageProvider.overrideWithValue(storage),
+          authApiProvider.overrideWithValue(api),
+          externalProvidersProvider.overrideWithValue({Providers.google: google}),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    Future<ProviderContainer> signedIn() async {
+      storage.refresh = 'r1';
+      when(() => api.me()).thenAnswer((_) async => testMe());
+      when(() => api.logout(any())).thenAnswer((_) async {});
+      final container = withGoogle();
+      expect(await _settled(container), isA<AuthSignedIn>());
+      return container;
+    }
+
+    test('signOut calls the provider sign-out once', () async {
+      final container = await signedIn();
+      await container.read(authControllerProvider.notifier).signOut();
+      expect(google.signOutCalls, 1);
+      expect(google.disconnectCalls, 0);
+    });
+
+    test('account deletion (clearLocalSession) calls it once', () async {
+      final container = await signedIn();
+      await container.read(authControllerProvider.notifier).clearLocalSession();
+      expect(google.signOutCalls, 1);
+      expect(google.disconnectCalls, 0);
+      expect(container.read(authControllerProvider), isA<AuthSignedOut>());
+    });
+
+    test('session loss (expired / refused refresh) calls it once each', () async {
+      final container = await signedIn();
+      container.read(sessionExpiredProvider.notifier).fire();
+      await Future<void>.delayed(Duration.zero);
+      expect(google.signOutCalls, 1);
+
+      container.read(emailNotVerifiedProvider.notifier).fire();
+      await Future<void>.delayed(Duration.zero);
+      expect(google.signOutCalls, 2);
+      expect(google.disconnectCalls, 0);
+    });
+
+    test('a plugin error never breaks sign-out', () async {
+      final container = await signedIn();
+      google.throwOnSignOut = true;
+      await container.read(authControllerProvider.notifier).signOut();
+      expect(google.signOutCalls, 1);
+      expect(storage.refresh, isNull);
+      expect(container.read(authControllerProvider), isA<AuthSignedOut>());
     });
   });
 }

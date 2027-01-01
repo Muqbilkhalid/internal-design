@@ -55,6 +55,10 @@ abstract interface class ExternalIdentityProvider {
 
   /// Opens the provider's sign-in. Returns null when the user cancels. Throws [ExternalSignInException].
   Future<ExternalCredential?> authenticate();
+
+  /// p14 (CR-6): forget the provider's cached account on this device when the user leaves Masar, so the next
+  /// sign-in shows the account chooser. Never disconnects (the server-side link stays). Never throws.
+  Future<void> signOutExternal();
 }
 
 /// 32 random bytes as URL-safe base64 without padding.
@@ -85,16 +89,28 @@ class GoogleIdentityProvider implements ExternalIdentityProvider {
   @override
   bool get isSupportedOnPlatform => true;
 
+  GoogleSignIn _plugin() => GoogleSignIn(
+        scopes: const ['email'],
+        serverClientId: serverClientId,
+        clientId: iosClientId.isEmpty ? null : iosClientId,
+      );
+
+  @override
+  Future<void> signOutExternal() async {
+    if (!isConfigured) return;
+    try {
+      await _plugin().signOut(); // NOT disconnect(): the account link on the server stays
+    } catch (e) {
+      debugPrint('Google signOut failed (ignored): $e');
+    }
+  }
+
   @override
   Future<ExternalCredential?> authenticate() async {
     if (!isConfigured) {
       throw const ExternalSignInException(ExternalFailure.notConfigured);
     }
-    final google = GoogleSignIn(
-      scopes: const ['email'],
-      serverClientId: serverClientId,
-      clientId: iosClientId.isEmpty ? null : iosClientId,
-    );
+    final google = _plugin();
     try {
       // Sign out first so the account chooser always shows (a client may own several Google accounts).
       await google.signOut();
@@ -135,6 +151,9 @@ class AppleIdentityProvider implements ExternalIdentityProvider {
 
   @override
   bool get isSupportedOnPlatform => defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  Future<void> signOutExternal() async {} // Apple keeps no account cache in the app
 
   @override
   Future<ExternalCredential?> authenticate() async {

@@ -1,21 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Field, Input, Spinner } from '../../shared/ui';
+import { Alert, Button, CodeInput, Field, Input, Spinner } from '../../shared/ui';
 import { authError, isAttemptsExceeded } from './AccountLocked';
 import { useAuth } from './AuthContext';
 import { changeSignUpEmail, resendVerification, verifyEmail } from './authService';
 import { AuthCard, AuthLink, PasswordInput } from './components/parts';
 import { roleHome, targetFor } from './roles';
-import { codeRule, emailRule } from './validation';
+import { emailRule } from './validation';
 import { useSchema } from './useSchema';
 import { useCooldown } from './useCooldown';
 
-const makeSchema = (t: Parameters<typeof codeRule>[0]) => z.object({ email: emailRule(t), code: codeRule(t) });
+const CODE_LENGTH = 6;
+const makeSchema = (t: Parameters<typeof emailRule>[0]) => z.object({ email: emailRule(t) });
 
 /**
  * AU-07: verify the email with the 6-digit code, or from the link in the email (`?token=`).
@@ -36,16 +37,18 @@ export default function VerifyEmailPage() {
   const [state, setState] = useState<'verifying' | 'form' | 'done'>(token ? 'verifying' : 'form');
   const [formError, setFormError] = useState<ReactNode>(null);
   const [resent, setResent] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const errorId = useId();
   const { left, restart } = useCooldown(0);
   const schema = useSchema(makeSchema);
   const {
     register,
-    handleSubmit,
     getValues,
     setValue,
     trigger,
-    formState: { errors, isSubmitting },
-  } = useForm<{ email: string; code: string }>({ resolver: zodResolver(schema), defaultValues: { email: knownEmail, code: '' } });
+    formState: { errors },
+  } = useForm<{ email: string }>({ resolver: zodResolver(schema), defaultValues: { email: knownEmail } });
 
   const started = useRef(false);
   useEffect(() => {
@@ -61,11 +64,17 @@ export default function VerifyEmailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  const onSubmit = handleSubmit(async ({ email, code }) => {
+  // Called once, when the last box is filled (CR-6: no Verify button). The email must be valid first.
+  async function submit(full: string) {
     setFormError(null);
+    if (!(await trigger('email'))) {
+      setCode('');
+      return;
+    }
+    setBusy(true);
     try {
       // Not signed in: the API answers with the tokens (client/freelancer) and the user lands on their home.
-      const tokens = await verifyEmail({ email: email.trim(), code: code.trim(), signIn: !user });
+      const tokens = await verifyEmail({ email: getValues('email').trim(), code: full, signIn: !user });
       if (tokens) {
         const me = await completeSignIn(tokens);
         await navigate(targetFor(me.role, undefined), { replace: true });
@@ -73,14 +82,14 @@ export default function VerifyEmailPage() {
       }
       setState('done');
     } catch (e) {
+      setCode('');
       setFormError(authError(e, t));
-      if (isAttemptsExceeded(e)) {
-        // The code is used up: clear it and let "send a new code" work at once.
-        setValue('code', '');
-        restart(0);
-      }
+      // The code is used up: "send a new code" works at once.
+      if (isAttemptsExceeded(e)) restart(0);
+    } finally {
+      setBusy(false);
     }
-  });
+  }
 
   async function resend() {
     setFormError(null);
@@ -89,6 +98,7 @@ export default function VerifyEmailPage() {
     if (!(await trigger('email'))) return;
     try {
       await resendVerification(getValues('email').trim());
+      setCode('');
       setResent(true);
       restart(60);
     } catch (e) {
@@ -147,21 +157,26 @@ export default function VerifyEmailPage() {
 
   return (
     <AuthCard title={t('auth.verifyEmailTitle')} lead={knownEmail ? t('auth.verifyEmailLead', { email: knownEmail }) : t('auth.verifyEmailLeadNoEmail')}>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        {formError && <Alert variant="error">{formError}</Alert>}
+      <div className="flex flex-col gap-4">
+        <div id={errorId}>{formError && <Alert variant="error">{formError}</Alert>}</div>
         {!user && navState?.notVerified && <Alert variant="info">{t('auth.verifyRequiredNote')}</Alert>}
         {resent && <Alert variant="success">{t('auth.codeResent')}</Alert>}
         {changed && <Alert variant="success">{t('auth.emailChanged', { email: changed })}</Alert>}
         <Field label={t('auth.email')} error={errors.email?.message}>
-          <Input type="email" ltr readOnly={Boolean(knownEmail)} disabled={isSubmitting} {...register('email')} />
+          <Input type="email" ltr readOnly={Boolean(knownEmail)} disabled={busy} {...register('email')} />
         </Field>
-        <Field label={t('auth.code')} error={errors.code?.message}>
-          <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} ltr disabled={isSubmitting} {...register('code')} />
-        </Field>
-        <Button type="submit" size="lg" loading={isSubmitting}>
-          {t('auth.verify')}
-        </Button>
-      </form>
+        <CodeInput
+          label={t('auth.code')}
+          length={CODE_LENGTH}
+          value={code}
+          onChange={setCode}
+          onComplete={(full) => void submit(full)}
+          errorId={formError ? errorId : undefined}
+          invalid={Boolean(formError)}
+          disabled={busy}
+          autoFocus={Boolean(knownEmail)}
+        />
+      </div>
       <Button variant="tertiary" disabled={left > 0} onClick={() => void resend()}>
         {left > 0 ? t('auth.resendIn', { seconds: left }) : t('auth.resend')}
       </Button>

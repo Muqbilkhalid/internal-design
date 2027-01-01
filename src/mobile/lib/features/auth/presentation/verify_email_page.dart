@@ -9,6 +9,7 @@ import 'package:masar_client/core/l10n/app_localizations.dart';
 import 'package:masar_client/core/router/app_routes.dart';
 import 'package:masar_client/core/theme/app_tokens.dart';
 import 'package:masar_client/core/validation/validators.dart';
+import 'package:masar_client/core/widgets/code_boxes.dart';
 import 'package:masar_client/features/auth/presentation/auth_error_text.dart';
 import 'package:masar_client/features/auth/presentation/auth_widgets.dart';
 
@@ -42,7 +43,6 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
   final _formKey = GlobalKey<FormState>();
   final _changeKey = GlobalKey<FormState>();
   final _code = TextEditingController();
-  final _codeFocus = FocusNode();
   final _newEmail = TextEditingController();
   final _countdown = ResendCountdown();
   bool _submitting = false;
@@ -80,7 +80,6 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
   @override
   void dispose() {
     _code.dispose();
-    _codeFocus.dispose();
     _newEmail.dispose();
     _countdown.dispose();
     super.dispose();
@@ -132,9 +131,7 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
   void _retryFromScratch() {
     if (!mounted) return;
     _code.clear();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _codeFocus.requestFocus();
-    });
+    // The boxes move focus back to the first one themselves once they are enabled again.
   }
 
   Future<void> _resend() async {
@@ -210,18 +207,15 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
         const SizedBox(height: AppTokens.space6),
         Form(
           key: _formKey,
-          child: TextFormField(
-            key: const Key('verify-code'),
+          child: CodeBoxes(
+            fieldKey: const Key('verify-code'),
             controller: _code,
-            focusNode: _codeFocus,
+            length: 6, // email codes stay 6 digits
+            label: l10n.codeLabel,
             enabled: !_submitting,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            textDirection: TextDirection.ltr,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            maxLength: 6,
-            onFieldSubmitted: (_) => _submit(),
-            decoration: InputDecoration(labelText: l10n.codeLabel, counterText: ''),
+            hasError: _error != null,
+            autofocus: true,
+            onCompleted: (_) => _submit(),
             validator: fieldValidator(l10n, Validators.code),
           ),
         ),

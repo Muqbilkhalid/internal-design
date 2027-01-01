@@ -26,6 +26,12 @@ The repo root is `C:\Users\khaled\Desktop\internal design\` (one Git repository)
   - `docs/build/p12-m1/02-web-mobile-validation.md`: web job dry run (vitest 323 + 4 skipped) and Flutter static check
 - `docs/build/p11-m1-verification.md`: p11 M1 verification (SMS settings in the DB + code lock rules, CR-2/CR-3): scope, task list t1–t7, progress per task, t5 drill log, DBA answers, t6 review + staging results, open points
 - `docs/build/p13-m1-verification.md`: p13 M1 verification: t1 backend test-sender override, t2 web banner, t3 infra/runbook, t4 TL review + tests + staging smoke, acceptance vs CR-5, client push list + Google Cloud steps, t5 VPS redeploy + t6 client Google sign-in steps, open items
+- `docs/build/p14-m1-verification.md`: p14 M1 verification: task status (t5 split into t8/t9/t10), § t5a Pixel_Test results and what's left
+- `docs/testing/runs/mobile-p14.md`: p14 mobile device runs (t5a Pixel_Test auth/lock/smart_auth; t5b/t5c later)
+- `docs/build/p14-m1/01-web-code-boxes.md`: p14 M1 t1 web code boxes: shared CodeInput, screens, behaviour, test counts, open points
+- `docs/build/p14-m1/03-mobile-code-boxes.md`: p14 M1 t3 Flutter CodeBoxes widget, screens, Android SMS User Consent + iOS one-time-code, tests (flutter test 452/0), open points
+- `docs/build/p14-m1/04-mobile-google.md`: p14 M1 t4 mobile Google plugin sign-out on every way out of the session (signOutExternal, never disconnect), tests (flutter test 457/0), open points
+- `docs/build/p14-m1/02-web-google.md`: p14 M1 t2 web Google account chooser after sign-out: auto_select false, disableAutoSelect on every sign-out path, tests, manual check
 - `docs/build/p11-m3-verification.md`: p11 M3 verification (QA + TL): task list t1–t9 incl. Mac tasks and C-1..C-5 mapping, fresh-DB drill, browser checks, live test SMS + change without restart, smoke, open points
   - `docs/build/p11-m3/01-acceptance-map.md`: every p11 acceptance criterion mapped to its API/unit/vitest/browser/live/Mac proof, gaps
 - `docs/testing/p11-results.md`: p11 M3 browser checks on staging (AR + EN): results per check, settings before/after, `qa-p11m3-*` accounts

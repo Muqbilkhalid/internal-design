@@ -395,8 +395,7 @@ void main() {
           .thenAnswer((_) async {});
       await pumpPage(tester, const VerifyEmailPage(), storage: storage, api: api);
 
-      await tester.enterText(_field('verify-code'), '123456');
-      await tester.tap(find.byType(FilledButton));
+      await tester.enterText(_field('verify-code'), '123456'); // CR-6: the last digit submits by itself
       await tester.pumpAndSettle();
 
       verify(() => api.verifyEmail(email: 'client@example.com', code: '123456')).called(1);
@@ -412,7 +411,6 @@ void main() {
       await pumpPage(tester, const VerifyEmailPage(), storage: storage, api: api);
 
       await tester.enterText(_field('verify-code'), '000000');
-      await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
 
       expect(find.text('The code is incorrect or has expired.'), findsOneWidget);
@@ -432,7 +430,6 @@ void main() {
       await pumpPage(tester, const VerifyEmailPage(), storage: storage, api: api);
 
       await tester.enterText(_field('verify-code'), '000000');
-      await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(calls, 1);
 
@@ -442,7 +439,6 @@ void main() {
       expect(editable.focusNode.hasFocus, isTrue);
 
       await tester.enterText(_field('verify-code'), '654321');
-      await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       verify(() => api.verifyEmail(email: 'client@example.com', code: '654321')).called(1);
       expect(find.text('route:/home'), findsOneWidget);
@@ -470,7 +466,6 @@ void main() {
       expect(find.textContaining('sara@example.com'), findsOneWidget);
       expect(find.byKey(const Key('verify-later')), findsNothing);
       await tester.enterText(_field('verify-code'), '123456');
-      await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
 
       verify(() => api.verifyEmailForSession(email: 'sara@example.com', code: '123456')).called(1);
@@ -487,10 +482,10 @@ void main() {
       await pumpPage(tester, const VerifyEmailPage(args: args), storage: storage, api: api);
 
       await tester.enterText(_field('verify-code'), '000000');
-      await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
 
       expect(find.text('The code is incorrect or has expired.'), findsOneWidget);
+      expect(tester.widget<TextFormField>(_field('verify-code')).controller!.text, isEmpty);
       expect(storage.refresh, isNull);
       expect(find.text('route:/home'), findsNothing);
     });
@@ -535,7 +530,6 @@ void main() {
 
       // The next code is verified for the NEW email.
       await tester.enterText(_field('verify-code'), '654321');
-      await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       verify(() => api.verifyEmailForSession(email: 'sara@new.com', code: '654321')).called(1);
     });
@@ -592,8 +586,15 @@ void main() {
     String codeText(WidgetTester tester) =>
         tester.widget<TextFormField>(_field('otp-code')).controller!.text;
 
-    testWidgets('codeLength 4: the field holds 4 digits and a 3-digit code is rejected',
-        (tester) async {
+    void answerWrongCode() {
+      when(() => api.verifyOtp(
+            mobile: any(named: 'mobile'),
+            code: any(named: 'code'),
+            consent: any(named: 'consent'),
+          )).thenThrow(const ApiException(kind: ApiFailureKind.http, status: 400, code: 'invalid_or_expired_code'));
+    }
+
+    testWidgets('codeLength 4: 4 boxes; a pasted longer text keeps 4 digits and submits once', (tester) async {
       _tallScreen(tester);
       answerWithLength(4);
       when(() => api.verifyOtp(
@@ -604,9 +605,23 @@ void main() {
       when(() => api.me()).thenAnswer((_) async => testMe());
       await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
       await sendCode(tester);
+      expect(find.byKey(const Key('code-box-3')), findsOneWidget);
+      expect(find.byKey(const Key('code-box-4')), findsNothing);
 
       await tester.enterText(_field('otp-code'), '123456');
-      expect(codeText(tester), '1234');
+      await tester.pumpAndSettle();
+      verify(() => api.verifyOtp(
+            mobile: '+966512345678',
+            code: '1234',
+            consent: any(named: 'consent'),
+          )).called(1);
+    });
+
+    testWidgets('codeLength 4: a 3-digit code is not submitted and Verify shows the message', (tester) async {
+      _tallScreen(tester);
+      answerWithLength(4);
+      await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
+      await sendCode(tester);
 
       await tester.enterText(_field('otp-code'), '123');
       await tester.tap(find.byType(FilledButton));
@@ -617,26 +632,22 @@ void main() {
             code: any(named: 'code'),
             consent: any(named: 'consent'),
           ));
-
-      await tester.enterText(_field('otp-code'), '1234');
-      await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
-      verify(() => api.verifyOtp(
-            mobile: '+966512345678',
-            code: '1234',
-            consent: any(named: 'consent'),
-          )).called(1);
     });
 
-    testWidgets('codeLength 6: the field holds 6 digits and a 4-digit code is rejected',
-        (tester) async {
+    testWidgets('codeLength 6: 6 boxes; a wrong code clears them and a 4-digit code is rejected', (tester) async {
       _tallScreen(tester);
       answerWithLength(6);
+      answerWrongCode();
       await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
       await sendCode(tester);
+      expect(find.byKey(const Key('code-box-5')), findsOneWidget);
 
       await tester.enterText(_field('otp-code'), '12345678');
-      expect(codeText(tester), '123456');
+      await tester.pumpAndSettle();
+      expect(codeText(tester), isEmpty, reason: 'refused code is cleared');
+      expect(find.text('The code is incorrect or has expired.'), findsOneWidget);
+      final editable = tester.widget<EditableText>(find.descendant(of: _field('otp-code'), matching: find.byType(EditableText)));
+      expect(editable.focusNode.hasFocus, isTrue, reason: 'focus back on the first box');
 
       await tester.enterText(_field('otp-code'), '1234');
       await tester.tap(find.byType(FilledButton));
@@ -644,14 +655,14 @@ void main() {
       expect(find.text('Enter the code from the text message.'), findsOneWidget);
     });
 
-    testWidgets('no codeLength from the API: 4 to 8 digits are accepted', (tester) async {
+    testWidgets('no codeLength from the API: 6 boxes (default)', (tester) async {
       _tallScreen(tester);
       answerWithLength(null);
+      answerWrongCode();
       await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
       await sendCode(tester);
-
-      await tester.enterText(_field('otp-code'), '123456789');
-      expect(codeText(tester), '12345678');
+      expect(find.byKey(const Key('code-box-5')), findsOneWidget);
+      expect(find.byKey(const Key('code-box-6')), findsNothing);
 
       await tester.enterText(_field('otp-code'), '123');
       await tester.tap(find.byType(FilledButton));
@@ -709,9 +720,17 @@ void main() {
         (tester) async {
       _tallScreen(tester);
       answerWithLength(4, resendAfter: 1);
+      // A network failure keeps the typed code, so it is still there when Resend is pressed.
+      when(() => api.verifyOtp(
+            mobile: any(named: 'mobile'),
+            code: any(named: 'code'),
+            consent: any(named: 'consent'),
+          )).thenThrow(const ApiException(kind: ApiFailureKind.network));
       await pumpPage(tester, const OtpSignInPage(), storage: storage, api: api);
       await sendCode(tester);
       await tester.enterText(_field('otp-code'), '1111');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(codeText(tester), '1111');
       await tester.pump(const Duration(seconds: 2)); // countdown over
 
       final answer = Completer<OtpRequested>();
@@ -798,7 +817,6 @@ void main() {
       await sendCode(tester);
 
       await tester.enterText(_field('otp-code'), '123456');
-      await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
 
       final consent = verify(() => api.verifyOtp(

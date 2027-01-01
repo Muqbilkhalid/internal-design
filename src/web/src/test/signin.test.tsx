@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tokenStore } from '../api/tokens';
 import { setLanguage } from '../shared/lib/i18n';
-import { json, me, mfaChallenge, mockApi, problem, renderApp, tokens } from './helpers';
+import { json, me, mfaChallenge, mockApi, problem, renderApp, tokens, typeCode, codeValue } from './helpers';
 
 beforeEach(async () => {
   await setLanguage('en');
@@ -87,13 +87,11 @@ describe('sign in (AU-01)', () => {
     expect(await screen.findByText(/a\*\*\*@example\.com/)).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Code'), '000000');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '000000');
     expect(await screen.findByRole('alert')).toHaveTextContent('wrong or has expired');
 
-    await user.clear(screen.getByLabelText('Code'));
-    await user.type(screen.getByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(codeValue()).toBe(''));
+    await typeCode(user, '123456');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     expect(calls.filter((c) => c.path === '/api/v1/auth/mfa/verify')[1].body).toEqual({ mfaToken: 'mfa-token-1', code: '123456' });
   });
@@ -115,8 +113,7 @@ describe('sign in (AU-01)', () => {
     expect(await screen.findByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
     expect(calls.find((c) => c.path === '/api/v1/auth/mfa/send')!.body).toMatchObject({ mfaToken: 'mfa-token-1' });
 
-    await user.type(screen.getByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     const verifies = calls.filter((c) => c.path === '/api/v1/auth/mfa/verify');
     expect(verifies).toHaveLength(1);

@@ -5,6 +5,7 @@ import { api, refreshSession, setSessionLostHandler, setVerifyRequiredHandler } 
 import { tokenStore } from '../../api/tokens';
 import { clearUnsavedPick, setLanguage, toApiLanguage, unsavedPick } from '../../shared/lib/i18n';
 import { loadMe, logout } from './authService';
+import { disableGoogleAutoSelect } from './externalProviders';
 import type { AuthTokens } from './authService';
 import type { SessionUser } from './roles';
 
@@ -85,6 +86,7 @@ export function AuthProvider({ initialUser, children }: { initialUser?: SessionU
 
   const signOut = useCallback(async () => {
     setUser(null);
+    disableGoogleAutoSelect(); // CR-6: the next "Continue with Google" shows the account chooser
     void getRealtime().stop(); // close the live connection before the token goes
     await logout();
   }, []);
@@ -98,9 +100,13 @@ export function AuthProvider({ initialUser, children }: { initialUser?: SessionU
   }, [user]);
 
   useEffect(() => {
-    setSessionLostHandler(() => setUser(null));
+    setSessionLostHandler(() => {
+      disableGoogleAutoSelect();
+      setUser(null);
+    });
     // 403 email_not_verified on refresh: the user is signed out and goes to the code screen (not looped from /auth pages).
     setVerifyRequiredHandler(() => {
+      disableGoogleAutoSelect();
       setUser(null);
       if (!window.location.pathname.startsWith('/auth')) window.location.assign('/auth/verify-email');
     });

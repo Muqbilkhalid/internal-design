@@ -26,6 +26,10 @@ void main() {
   TextField fieldOf(WidgetTester t, String key) =>
       t.widget<TextField>(find.descendant(of: byKey(key), matching: find.byType(TextField)));
 
+  /// The code input (the invisible field under the boxes) is enabled.
+  final codeFieldEnabled = find.byWidgetPredicate(
+      (w) => w is TextField && w.enabled == true && (w.autofillHints?.contains(AutofillHints.oneTimeCode) ?? false));
+
   /// A 4-digit code that is not [real].
   String wrongOf(String real) => real == '0000' ? '1111' : '0000';
 
@@ -57,8 +61,7 @@ void main() {
   Future<void> phoneSignInSuccess(WidgetTester t) async {
     await launchApp(t);
     final code = await requestPhoneCode(t);
-    await enterInto(t, byKey('otp-code'), code);
-    await tapOn(t, find.byType(SubmitButton));
+    await enterInto(t, byKey('otp-code'), code); // auto-submits on the last digit
     await expectHome(t);
   }
 
@@ -68,14 +71,12 @@ void main() {
     await launchApp(t);
     final code = await requestPhoneCode(t);
     expect(code.length, 4, reason: 'staging sends 4-digit codes');
-    expect(fieldOf(t, 'otp-code').maxLength, 4, reason: 'the field follows codeLength');
-    // A 6-digit entry is cut to 4.
-    await enterInto(t, byKey('otp-code'), '123456');
-    expect(t.widget<TextFormField>(byKey('otp-code')).controller!.text, hasLength(4));
+    expect(byKey('code-box-3'), findsOneWidget, reason: 'the boxes follow codeLength (4)');
+    expect(byKey('code-box-4'), findsNothing);
     final wrong = wrongOf(code);
     for (var i = 1; i <= 3; i++) {
+      // CR-6: the 4th digit submits by itself; a refused code empties the boxes again (L-1 cannot happen).
       await enterInto(t, byKey('otp-code'), wrong);
-      await tapOn(t, find.byType(SubmitButton));
       await pumpUntil(t, find.text(i < 3 ? en.errorInvalidCode : en.errorOtpAttemptsExceeded));
     }
     // After the 3rd wrong code: field and Verify disabled, Resend enabled and focused.
@@ -97,37 +98,53 @@ void main() {
     final fresh = await newCode(phone, 'otp', previous);
     // The answer has been processed once the new 60 s countdown shows (L-1: nothing clears the field after this).
     await pumpUntil(t, countdownText);
-    await pumpUntil(t, find.byWidgetPredicate((w) => w is TextField && w.enabled == true && w.maxLength == 4));
+    await pumpUntil(t, codeFieldEnabled);
     expect(find.text(en.errorOtpAttemptsExceeded), findsNothing);
+    // L-1: after Resend the boxes are empty (nothing looks filled) and the fresh code signs in by itself.
+    expect(t.widget<TextFormField>(byKey('otp-code')).controller!.text, isEmpty);
     await enterInto(t, byKey('otp-code'), fresh);
-    await t.pump(const Duration(seconds: 1));
-    expect(t.widget<TextFormField>(byKey('otp-code')).controller!.text, fresh);
-    await tapOn(t, find.byType(SubmitButton));
     await expectHome(t);
     await signOutViaUi(t, en);
   }, skip: phone.isEmpty);
 
   testWidgets('C-3 re-auth sheet: 4-digit code, 3 wrong codes disable the field and Confirm, Send code re-enabled and focused', (t) async {
+    // p14 t5: the re-auth code goes to the signed-in account's own number, so this test signs in with its own fresh
+    // phone account (E2E_CLIENT_PHONE_2, pre-registered); that also keeps it away from the 5 codes/day cap of [phone].
+    final phone2 = E2eEnv.clientPhone2.isEmpty ? phone : E2eEnv.clientPhone2;
     await Future<void>.delayed(const Duration(seconds: 65)); // resend cooldown of the previous test's code
     await launchApp(t);
-    await signInWithEmail(t, E2eEnv.clientEmail, E2eEnv.clientPassword);
+    if (E2eEnv.clientPhone2.isEmpty) {
+      await signInWithEmail(t, E2eEnv.clientEmail, E2eEnv.clientPassword);
+    } else {
+      final before = await currentCode(phone2, 'otp');
+      await tapOn(t, byKey('link-mobile'));
+      await pumpUntil(t, byKey('otp-mobile'));
+      await enterInto(t, byKey('otp-mobile'), phone2);
+      await tapOn(t, find.byType(SubmitButton));
+      await pumpUntil(t, byKey('otp-code'));
+      await enterInto(t, byKey('otp-code'), await newCode(phone2, 'otp', before));
+    }
     await expectHome(t);
+    // The API sends no new code within 60 s of the sign-in code for this number.
+    if (E2eEnv.clientPhone2.isNotEmpty) await Future<void>.delayed(const Duration(seconds: 65));
     await openTab(t, en.tabAccount);
     await tapOn(t, byKey('account-delete'));
     await pumpUntil(t, byKey('delete-confirm'));
     await tapOn(t, byKey('delete-confirm'));
     await tapOn(t, find.widgetWithText(SubmitButton, en.deleteSubmit));
-    await pumpUntil(t, byKey('reauth-mode'));
-    await tapOn(t, find.descendant(of: byKey('reauth-mode'), matching: find.text(en.reauthCodeTab)));
-    final previous = await currentCode(phone, 'otp');
+    await pumpUntil(t, find.byWidgetPredicate((w) => w.key == const Key('reauth-send-code') || w.key == const Key('reauth-mode')));
+    // Accounts with a password choose between password and code; phone-only accounts see the code form directly.
+    if (find.byKey(const Key('reauth-mode')).evaluate().isNotEmpty) {
+      await tapOn(t, find.descendant(of: byKey('reauth-mode'), matching: find.text(en.reauthCodeTab)));
+    }
+    final previous = await currentCode(phone2, 'otp');
     await tapOn(t, byKey('reauth-send-code'));
-    final code = await newCode(phone, 'otp', previous);
+    final code = await newCode(phone2, 'otp', previous);
     expect(code.length, 4);
-    await pumpUntil(t, find.byWidgetPredicate((w) => w is TextField && w.enabled == true && w.maxLength == 4));
+    await pumpUntil(t, codeFieldEnabled);
     final wrong = wrongOf(code);
     for (var i = 1; i <= 3; i++) {
-      await enterInto(t, byKey('reauth-code'), wrong);
-      await tapOn(t, find.widgetWithText(SubmitButton, en.reauthConfirm));
+      await enterInto(t, byKey('reauth-code'), wrong); // the 4th digit confirms by itself
       try {
         await pumpUntil(t, find.text(i < 3 ? en.errorReauthInvalid : en.errorOtpAttemptsExceeded));
       } catch (_) {
@@ -152,7 +169,7 @@ void main() {
     // Send code again: the field opens. The sheet is then closed WITHOUT confirming (the account is never deleted).
     await tapOn(t, byKey('reauth-send-code'));
     await pumpUntil(t, countdownText);
-    await pumpUntil(t, find.byWidgetPredicate((w) => w is TextField && w.enabled == true && w.maxLength == 4));
+    await pumpUntil(t, codeFieldEnabled);
     expect(find.text(en.errorOtpAttemptsExceeded), findsNothing);
   }, skip: phone.isEmpty);
 

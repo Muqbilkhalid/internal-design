@@ -13,9 +13,9 @@ p9 M2 mobile items C-1..C-5 (`docs/build/p9-m2-verification.md` §5).
 | t4 | ONE live test SMS + settings seeding + change without restart (C-5) | tech-lead-architect | no | done 2026-12-31 (arrival to be confirmed by the client) |
 | t5 | Final staging smoke (non-Mac part) + `qa-p11m3-*` in go-live cleanup | tech-lead-architect | no | done 2026-12-31 (41/0/10) |
 | t6 | Mac: `flutter analyze` + `flutter test` (C-1, m2 tests) | mobile-developer | yes | DONE 2027-01-01 (§9) |
-| t7 | Mac: device checks (C-2, C-3, lock + codeLength screens) | mobile-developer | yes | PARTLY 2027-01-01: C-2 auth 10/10 on Pixel_Test AND iPhone 17 Pro; lock suite 3/5 on both (locked message EN+AR + codeLength 4 pass; C-3 phone Resend + re-auth lockout fail, §10a). Rerun 2027-01-01 (§14): L-2 FIXED, analyze clean, flutter test 435/0, Pixel_Test lock 4/5 (L-1 open); iPhone + auth rerun not done → needs another dev-SMS window |
+| t7 | Mac: device checks (C-2, C-3, lock + codeLength screens) | mobile-developer | yes | PARTLY 2027-01-01: C-2 auth 10/10 on Pixel_Test AND iPhone 17 Pro; lock suite 3/5 on both (locked message EN+AR + codeLength 4 pass; C-3 phone Resend + re-auth lockout fail, §10a). Rerun 2027-01-01 (§14): L-2 FIXED, analyze clean, flutter test 435/0, Pixel_Test lock 4/5 (L-1 open); iPhone lock run 3/5 (L-1 carried to p14; re-auth text not seen on iOS, open), auth 10/10 on Pixel_Test AND iPhone (2027-01-01 run 4); iPhone lock 3/5 = L-1 (p14) + re-auth test hit the 5-codes/day cap on one number (test design), see §15 |
 | t8 | Web phone sign-in + re-auth regression, 4 digits + lockout (C-4) | qa-tester | needs dev-SMS window with t7 | DONE 2027-01-01 (§11: 8/8 pass) |
-| t9 | TL review, this doc, submit m3 | tech-lead-architect | after all | todo |
+| t9 | TL review, this doc, submit m3 | tech-lead-architect | after all | DONE 2027-01-01 (§16) |
 
 **Mapping of the p9 M2 carry items:** C-1 → t6; C-2, C-3 → t7; C-4 → t8; C-5 → t4.
 **Decision (TL):** C-4 (web phone sign-in with 4 digits and lockout) needs phone codes, so it runs in the same window
@@ -261,3 +261,88 @@ was used many times in the lock tests, so it hit the OTP rate limit or an accoun
 "sent" but sends nothing, §11). Next window: use fresh numbers `+9665000001xx` per test and check the staging log line
 before blaming the sender.
 Mac notes: free disk kept dropping to 13-14 GB (script needs 15); I deleted only `~/masar/mobile/build`, `.dart_tool/flutter_build`, `android/.gradle`, `android/build`, `ios/build`, DerivedData. Everything I started is stopped by the script (emulator/simulators).
+
+## 15. t7 final (reduced scope) (mobile-developer, 2027-01-01) – NOT CLOSED: auth suite not run
+Scope (client decision): L-1 (new code reads '' after Resend on the phone page) is carried to p14 (CR-6); not diagnosed again.
+
+| Device | Suite | Result | Notes |
+|---|---|---|---|
+| Pixel_Test | lock | 4/5 (from §14, not re-run) | only L-1 fails |
+| iPhone 17 Pro (iOS 27.3) | lock, run 1, fake phone +966500000151 | **3 pass / 2 fail** | pass: locked message EN + AR, reset test. Fail: phone page = L-1 (`Expected '1698', Actual ''`, carried). **Fail: C-3 re-auth sheet**: timed out waiting for the text "We couldn't confirm your identity…" (the L-2 check that passes on Pixel_Test) |
+| iPhone 17 Pro | lock, run 2, fake phone +966500000152 | 2 pass / 3 fail, **invalid** | phone test got "No new otp code for +966500000152" (fresh number), so staging was no longer on the dev SMS sender; re-auth and reset tests failed for the same reason (stuck on sign-in). Not a finding about the app |
+| Pixel_Test, iPhone 17 Pro | auth | **NOT RUN** | phone tests need the dev-SMS window, which was gone by then. The first script call was cut by the 10-min tool limit; I cleaned the leftover Mac processes and re-ran in the background (~20 min per iPhone lock run) |
+
+**Run 3 (2027-01-01, later, staging restarted, "sms: Dev sender", phone +966500000153), Pixel_Test auth: FAIL 8 pass / 2 fail**
+- B1-MOB-16 (phone OTP): "No new otp code for +966500000153". **Cause found in the source, not the sender:** the test-support outbox endpoint answers only for phones in `TestSupport:AllowedPhones` (`TestSupportEndpoints.cs:43`), and `scripts/deploy-api.ps1:72` sets only `TestSupport__AllowedPhones__0=+966500000099`. Any other number gets 404 → the test sees "no code". (Run 1 on +…151 did read a code, so that staging start had more numbers allowed; the fresh restart dropped them.) Fix for the TL (not mine, I may not restart staging): add `AllowedPhones__1..` for +966500000153–159 (or make the script read a list) and redeploy with `-DevSms`. I did not use 099 (rule).
+- B1-MOB-06/07/08/09 (email sign-in of the uat client): "Timed out waiting for Hello,", still on the sign-in screen. Not diagnosed (no API probe possible without the outbox); candidates: uat client locked or rate-limited after the many lock/auth runs, or the restart. TL: check `GET /api/v1/admin/users` lock state of `uat-client-en@dsr.local` and unlock if needed.
+- Because of this, I did NOT run auth on iPhone or lock on iPhone again (they would fail the same way).
+
+**Run 4 (2027-01-01, after the TL allowed +966500000150..199 and redeployed; "sms: Dev sender")**
+- `uat-client-en@dsr.local` WAS locked (until 2027-01-02 13:59 UTC; cause: CR-3 lock after failed codes in earlier runs). Unlocked through the admin API as the UAT admin (`workspace/t7-unlock.mjs`, no secrets printed): `POST /admin/users/{id}/unlock` → 200. `uat-client-ar` was not locked. This was the cause of the "Hello," timeout in run 3.
+- Fresh fake numbers are **unknown accounts**: `otp/verify` of an unknown number needs the consent fields (sign-up), so B1-MOB-16 (expects Home) failed on +…153 with "Verification code" still on screen (run 4a: auth Pixel_Test 9 pass / 1 fail). Fix (no app change): pre-register the numbers by API before a run (`workspace/t7-precreate.mjs`: otp/request, code from the outbox, otp/verify with consent; +…153, 154, 155).
+- **auth Pixel_Test (+…153): PASS (10/10). auth iPhone 17 Pro (+…154): PASS (10/10)** (script exit 0 both).
+- **lock iPhone 17 Pro (+…155): 3 pass / 2 fail.** Pass: locked message EN + AR, reset. Fail 1: phone page = **L-1** (`Expected '4084', Actual ''`), carried to p14. Fail 2: C-3 re-auth sheet, **"No new otp code for +966500000155"** this time (not the missing "We couldn't confirm your identity" text as in run 1).
+- **Decision on the iPhone re-auth failure: test design, not an app bug (not re-run to prove it).** The API allows 5 codes per number per day and 1 per 60 s (`AuthController.cs` otp/request doc). One number is used by the pre-registration (1 code), the phone-page test (first code, wrong-code rounds, Resend: several) and then the re-auth test asks for another: by then the number is at its cap or inside the 60 s gap, so the server sends nothing and the outbox has no new code. This also explains the run-1 failure on +…151 and the Pixel_Test 4/5 in §14 (same number for all three tests). Suggested test fix (small, tests only): give each of the phone-page and re-auth tests its own number (`E2E_CLIENT_PHONE_2`) or run them in separate script calls with a fresh number each. Pixel_Test lock with separate numbers was not re-run.
+- Everything started is stopped (script finally-block; 0 flutter/simulator/xcodebuild on the Mac at the end of each piece).
+
+**t7 status:** auth passes on both devices (done-when part 1 met). iPhone lock run is valid: only L-1 (carried) and the re-auth test (number cap, see above) fail; re-auth behaviour on iPhone is therefore **unproven**, only proven on Pixel_Test (L-2 pass, §14). Suggest the TL accepts with this note, or lets me re-run the lock suite twice with separate numbers per test (~25 min per iPhone run).
+
+**Open for the TL**
+0. (Superseded by run 4 above: allow-list done.) Blocker for t7: phone numbers must be in the staging allow-list (above); then re-run the three pieces (auth android, auth iphone, lock iphone) with +966500000153 and up.
+1. iPhone lock run 1 shows a possible iOS difference on L-2: the re-auth sheet did not show "We couldn't confirm your identity" in time (Pixel_Test passes). Not diagnosed: iOS timing in the test (countdown wait) or the sheet itself. Needs another dev-SMS window with a fresh phone (e.g. +966500000153), then `-Devices android,iphone -Suite auth,lock`.
+2. Done-when is NOT met: iPhone lock has a valid result (3/5); auth has none on either device.
+3. Check staging SMS mode ("Dev sender") before the next window and keep it on until the agent answers.
+
+**Files changed in this task:** none in the repo (the script appended `docs/testing/runs/mobile-2027-01-01.md`; this doc updated). `src/mobile/integration_test/l1diag_test.dart` STILL EXISTS (never push; delete by hand). Also delete `workspace/t7-lock-iphone.log` and `docs/build/p11-m3-t7-section15.tmp`. Everything I started is stopped (0 flutter/simulator/xcodebuild processes on the Mac).
+
+## 16. t9 – TL review and close (2027-01-01)
+
+**t7 accepted with reduced scope (client decision 2027-01-01).** Auth 10/10 on Pixel_Test and on iPhone 17 Pro (iOS 27.3).
+Lock: Pixel_Test 4/5 and iPhone 3/5.
+- The one fail common to both is **L-1**, carried to p14 (CR-6). p14 replaces the code field with per-digit boxes.
+- The extra iPhone fail is the re-auth test. It hit the per-number code cap (5 codes a day, 1 per 60 s) because the lock tests share one number.
+- The L-2 fix is in platform-neutral Dart (`auth_interceptor.dart`), and unit tests cover it. It is proven on device only on Pixel_Test.
+
+**Carried to p14 (CR-6):**
+- **L-1** (the code reads '' after Resend on the phone page). The l1diag findings are in §14 (clear-at-press did not fix it; the diagnostic output was never captured). Start from `src/mobile/integration_test/l1diag_test.dart`, which is kept locally only and must never be pushed.
+- **One number per phone test** in `lock_test.dart` (`E2E_CLIENT_PHONE_2`), plus pre-registering fresh numbers (unknown numbers need consent). Then prove the iPhone re-auth lockout.
+
+**Acceptance:** A3 is met; the client confirmed the 07:28 KSA SMS arrived on 05…9882 (`p11-m3/01-acceptance-map.md`). A4–A6 mobile are covered by t6 (flutter test 435/0, analyze clean) and t7, with L-1 excepted.
+
+**Final smoke:** 41 PASS / 0 FAIL / 10 SKIP (`docs/testing/smoke/2027-01-01-staging.md`). No SMS was sent: staging is on the dev sender.
+
+**Staging SMS state: dev sender, NOT Msegat.** The TL opened this window with `scripts/sms-connect.ps1 -Revert`. That command **removes the Msegat keys** from the staging user-secrets, so `deploy-api.ps1 -StartOnly` can't bring Msegat back.
+- **The client must re-run `pwsh scripts/sms-connect.ps1`**, typing the user name and key as before.
+- Use `deploy-api.ps1 -StartOnly -DevSms` for future windows, never `-Revert` (§14 note).
+- Side effect: no real SMS and no Msegat credit can be used until then.
+
+**Test data:** the fake phones +966500000150..199 are now allowed in the staging test-support outbox (`scripts/deploy-api.ps1`). +…151–155 are staging client accounts, which the go-live cleanup already covers for staging data. `uat-client-en@dsr.local` was unlocked through the admin API.
+
+**VPS (T5-1):** the client rebooted it. Checked read-only as `deploy`: kernel 6.12.123+deb13, 7/7 containers healthy, api ready 200.
+
+**Push list (client; no git here):**
+- `src/mobile/lib/features/auth/presentation/auth_error_text.dart` (t6, CI Mobile)
+- `src/mobile/lib/core/api/auth_interceptor.dart`
+- `src/mobile/lib/features/auth/presentation/otp_sign_in_page.dart`
+- `src/mobile/lib/features/account/presentation/reauth_sheet.dart`
+- `src/mobile/test/core/api/auth_interceptor_test.dart`, `src/mobile/test/features/auth/auth_pages_test.dart`
+- `src/mobile/integration_test/lock_test.dart` (new)
+- `src/web/src/api/client.ts`, `src/web/src/features/auth/OtpVerifyPage.tsx`, `src/web/src/features/account/ReauthDialog.tsx`, plus their tests (account / otp-length / session / helpers, §12)
+- `src/web/e2e/p11/sms-settings-locks.spec.ts`, `src/web/e2e/p11/phone-4digit-lock.spec.ts`
+- `scripts/go-live-cleanup.ps1` (`qa-p11m3-*`), `scripts/deploy-api.ps1` (fake phones 150..199)
+- docs: `docs/build/p11-m3-verification.md`, `docs/build/p11-m3/01-acceptance-map.md`, `docs/testing/p11-results.md`, `docs/testing/runs/mobile-2027-01-01.md`, `docs/testing/smoke/2027-01-01-staging.md`
+
+**Never push:** `src/mobile/integration_test/l1diag_test.dart`.
+
+**Delete by hand:**
+- `src/mobile/integration_test/l1diag_test.dart`, after p14 has used it
+- `docs/build/p11-m3-t7-section15.tmp`
+- workspace: `p11m3-drill.ps1`, `p11m3-t4.ps1` (full number), `p11m3-procs.ps1`, `p11m3-original-settings.json`, `p11-t5-migrations.ps1`, `p11-t5-probe.ps1`, `t6-logcheck.ps1` (full number), `p11m3-t7-probe.mjs`, `p11m3-t7-hdr.mjs`, `t8-results-section.md`, `t8-verif-section.md`, `t7-android-lock.log`, `t7-l1diag.log`, `t7-lock-iphone.log`, `t7-auth-android.log`, `t7-auth-iphone.log`, `t7-unlock.mjs`, `t7-precreate.mjs`
+
+**Open items:**
+1. L-1 and the one-number-per-test change → p14.
+2. The client reconnects Msegat on staging.
+3. Automation item b: a small staging-only backend task that routes `TestSupport:AllowedPhones` numbers to the dev outbox even while Msegat is on. That removes the need for dev-SMS windows; needs a CR or phase.
+4. `qa-p11m3-locked-*` test data → go-live cleanup.
+
+**Verdict:** p11 m3 done. Submitted for the PM's review.

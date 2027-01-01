@@ -6,7 +6,7 @@ import { AccountLockedMessage, authError } from '../features/auth/AccountLocked'
 import { ApiError } from '../api/client';
 import i18n from '../shared/lib/i18n';
 import { setLanguage } from '../shared/lib/i18n';
-import { json, mfaChallenge, mockApi, problem, renderApp } from './helpers';
+import { json, mfaChallenge, mockApi, problem, renderApp, typeCode, codeValue } from './helpers';
 
 const UNTIL = '2026-12-31T09:30:00Z';
 /** The API's 403 body: lockedUntil and supportEmail are top-level members (ProblemDetails extensions). */
@@ -85,8 +85,7 @@ describe('account_locked in the sign-in flows', () => {
     await user.type(await screen.findByLabelText('Mobile number'), '0512345678');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/otp/verify'));
-    await user.type(await screen.findByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     await expectLockedMessage();
   });
 
@@ -94,8 +93,7 @@ describe('account_locked in the sign-in flows', () => {
     mockApi({ 'POST /api/v1/auth/mfa/verify': () => lockedBody() });
     renderApp({ pathname: '/auth/mfa', state: { challenge: mfaChallenge } }, null);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     await expectLockedMessage();
   });
 
@@ -103,8 +101,7 @@ describe('account_locked in the sign-in flows', () => {
     mockApi({ 'POST /api/v1/auth/verify-email': () => lockedBody() });
     renderApp({ pathname: '/auth/verify-email', state: { email: 'sara@example.com' } }, null);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     await expectLockedMessage();
   });
 
@@ -112,8 +109,7 @@ describe('account_locked in the sign-in flows', () => {
     mockApi({ 'POST /api/v1/auth/mfa/verify': () => lockedBody({}) });
     renderApp({ pathname: '/auth/mfa', state: { challenge: mfaChallenge } }, null);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     const box = await screen.findByTestId('account-locked');
     expect(box).toHaveTextContent('Your account is locked, please contact support.');
     expect(within(box).queryByRole('link')).not.toBeInTheDocument();
@@ -128,11 +124,9 @@ describe('otp_attempts_exceeded', () => {
     });
     renderApp({ pathname: '/auth/verify-email', state: { email: 'sara@example.com' } }, null);
     const user = userEvent.setup();
-    const code = await screen.findByLabelText('Code');
-    await user.type(code, '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many wrong attempts');
-    await waitFor(() => expect(screen.getByLabelText('Code')).toHaveValue(''));
+    await waitFor(() => expect(codeValue()).toBe(''));
     const resend = screen.getByRole('button', { name: /Resend|Send a new code/ });
     expect(resend).toBeEnabled();
     await user.click(resend);
@@ -146,10 +140,9 @@ describe('otp_attempts_exceeded', () => {
     });
     renderApp({ pathname: '/auth/mfa', state: { challenge: mfaChallenge } }, null);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many wrong attempts');
-    await waitFor(() => expect(screen.getByLabelText('Code')).toHaveValue(''));
+    await waitFor(() => expect(codeValue()).toBe(''));
     const resend = screen.getByRole('button', { name: /Resend|Send a new code/ });
     expect(resend).toBeEnabled();
     await user.click(resend);

@@ -43,6 +43,11 @@ void main() {
     );
   });
 
+  test('signOutExternal is a silent no-op when not configured (no plugin call, no throw)', () async {
+    await GoogleIdentityProvider(serverClientId: '').signOutExternal();
+    await AppleIdentityProvider(clientId: 'x').signOutExternal();
+  });
+
   test('Apple is offered on iOS only (default test platform is Android)', () {
     expect(AppleIdentityProvider(clientId: 'x').isSupportedOnPlatform, isFalse);
     expect(GoogleIdentityProvider(serverClientId: 'x').isSupportedOnPlatform, isTrue);

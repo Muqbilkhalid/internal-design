@@ -5,10 +5,12 @@ import 'package:masar_client/core/api/api_exception.dart';
 import 'package:masar_client/core/api/api_providers.dart';
 import 'package:masar_client/core/auth/auth_models.dart';
 import 'package:masar_client/core/auth/external_providers.dart';
+import 'package:masar_client/core/autofill/sms_code_source.dart';
 import 'package:masar_client/core/l10n/account_strings.dart';
 import 'package:masar_client/core/l10n/app_localizations.dart';
 import 'package:masar_client/core/theme/app_tokens.dart';
 import 'package:masar_client/core/validation/validators.dart';
+import 'package:masar_client/core/widgets/code_boxes.dart';
 import 'package:masar_client/features/auth/presentation/auth_error_text.dart';
 import 'package:masar_client/features/auth/presentation/auth_widgets.dart';
 
@@ -100,10 +102,9 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
       if (mounted) {
         setState(() {
           _error = _message(l10n, e);
-          if (e.code == 'otp_attempts_exceeded') {
-            _locked = true;
-            _code.clear();
-          }
+          if (e.code == 'otp_attempts_exceeded') _locked = true;
+          // A refused code is cleared (boxes empty, focus back on the first one); a network failure keeps it.
+          if (_mode == _Mode.code && (_locked || e.kind == ApiFailureKind.http)) _code.clear();
         });
       }
     } on ExternalSignInException {
@@ -239,19 +240,18 @@ class _ReauthSheetState extends ConsumerState<ReauthSheet> {
                             ),
                           ),
                           const SizedBox(height: AppTokens.space3),
-                          TextFormField(
-                            key: const Key('reauth-code'),
+                          CodeBoxes(
+                            fieldKey: const Key('reauth-code'),
                             controller: _code,
+                            length: CodeBoxes.lengthOrDefault(_codeLength),
+                            label: l10n.codeLabel,
                             enabled: !_busy && _codeSent && !_locked,
-                            keyboardType: TextInputType.number,
-                            textDirection: TextDirection.ltr,
-                            maxLength: Validators.otpMaxLength(_codeLength),
-                            decoration: InputDecoration(
-                              labelText: l10n.codeLabel,
-                              counterText: '',
-                            ),
-                            validator: fieldValidator(
-                                l10n, (v) => Validators.otpCode(v, _codeLength)),
+                            hasError: _error != null,
+                            listenForSms: _codeSent,
+                            smsSource: ref.read(smsCodeSourceProvider),
+                            onCompleted: (_) => _confirm(),
+                            validator: fieldValidator(l10n,
+                                (v) => Validators.otpCode(v, CodeBoxes.lengthOrDefault(_codeLength))),
                           ),
                         ],
                       ),

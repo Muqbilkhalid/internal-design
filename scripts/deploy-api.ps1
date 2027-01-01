@@ -70,6 +70,8 @@ $runEnv['TestSupport__Enabled'] = 'true'
 $runEnv['TestSupport__ApiKey'] = (Get-Content $tsFile -Raw).Trim()
 # Fake KSA test phone for the mobile OTP tests (not a real number, not a secret): linked to uat-client-en@dsr.local on staging.
 $runEnv['TestSupport__AllowedPhones__0'] = '+966500000099'
+# p11 M3: fresh fake numbers per lock/auth test (+966500000150..199), so one number never hits the OTP rate limit or a lock.
+150..199 | ForEach-Object { $runEnv["TestSupport__AllowedPhones__$($_ - 149)"] = '+966500000{0:000}' -f $_ }
 # p9 M1: real push through FCM when the Firebase service-account key is on this server (outside the repo, never printed).
 # Email stays Dev and storage stays Local (disk) until the client has an SMTP account / bucket. -DevPush keeps the dev push sender.
 $fcmKey = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'dsr\firebase') -Filter '*-firebase-adminsdk-*.json' -ErrorAction SilentlyContinue | Select-Object -First 1

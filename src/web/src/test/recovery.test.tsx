@@ -6,7 +6,7 @@ import i18n, { setLanguage, toLanguage } from '../shared/lib/i18n';
 import { errorMessage, fieldMessage } from '../shared/lib/errors';
 import { ApiError } from '../api/client';
 import { normalizeSaudiMobile } from '../features/auth/validation';
-import { empty, json, me, mfaChallenge, mockApi, problem, renderApp, tokens } from './helpers';
+import { empty, json, me, mfaChallenge, mockApi, problem, renderApp, tokens, typeCode } from './helpers';
 import ar from '../locales/ar/common.json';
 import en from '../locales/en/common.json';
 
@@ -24,8 +24,7 @@ describe('verify email (AU-07)', () => {
     renderApp('/auth/verify-email', { role: 'client', email: 'sara@example.com' });
     const user = userEvent.setup();
     expect(await screen.findByLabelText('Email')).toHaveValue('sara@example.com');
-    await user.type(await screen.findByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     expect(await screen.findByRole('heading', { name: 'Email verified' })).toBeInTheDocument();
     expect(calls[0].body).toEqual({ token: null, email: 'sara@example.com', code: '123456' });
   });

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tokenStore } from '../api/tokens';
 import type { SessionUser } from '../features/auth/roles';
 import { setLanguage } from '../shared/lib/i18n';
-import { empty, json, me, mockApi, problem, renderApp, tick } from './helpers';
+import { empty, json, me, mockApi, problem, renderApp, tick, typeCode } from './helpers';
 
 const client: SessionUser = { role: 'client', name: 'Sara Ali', email: 'sara@example.com', language: 'en' };
 const logins = (over: Record<string, unknown> = {}) => ({
@@ -178,8 +178,7 @@ describe('linked logins', () => {
     await user.click(await screen.findByRole('button', { name: 'Unlink' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Send code' }));
-    await user.type(await within(dialog).findByLabelText('Code'), '123456');
-    await user.click(within(dialog).getByRole('button', { name: 'Unlink' }));
+    await typeCode(user, '123456');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.find((c) => c.path === '/api/v1/me/reauth')?.body).toMatchObject({ otpCode: '123456', password: null });
   });

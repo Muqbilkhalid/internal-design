@@ -1,28 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Field, Input } from '../../shared/ui';
+import { Alert, Button, CodeInput } from '../../shared/ui';
 import { ApiError } from '../../api/client';
 import { errorMessage, needsProfile } from '../../shared/lib/errors';
 import { authError } from './AccountLocked';
 import { toLanguage } from '../../shared/lib/i18n';
 import { requestOtp, verifyOtp } from './authService';
 import { AuthCard, AuthLink } from './components/parts';
-import { otpCodeRule, parseCodeLength } from './validation';
+import { parseCodeLength } from './validation';
 import { useCooldown } from './useCooldown';
 import { useAuthFlow } from './useAuthFlow';
 
 export const OTP_RESEND_SECONDS = 60;
-const makeSchema = (length: number | undefined) => (t: Parameters<typeof otpCodeRule>[0]) => z.object({ code: otpCodeRule(t, length) });
+/** Boxes shown when the API did not announce a length (the server default). */
+const DEFAULT_LENGTH = 6;
 
 /**
- * AU-05: the SMS code (length from the API, 4–8; 4–8 digits if unknown) with a 60 s resend timer.
+ * AU-05: the SMS code in one box per digit (length from the API, 4–8) with a 60 s resend timer.
+ * The code is sent as soon as the last box is filled (CR-6: no Verify button; a wrong code clears the boxes).
  * A new number continues to the profile step. After 3 wrong tries the API answers `otp_attempts_exceeded`:
- * the field is cleared and locked until a new code is requested.
+ * the boxes are cleared and locked until a new code is requested.
  */
 export default function OtpVerifyPage() {
   const { t, i18n } = useTranslation();
@@ -36,15 +35,11 @@ export default function OtpVerifyPage() {
   const [formError, setFormError] = useState<ReactNode>(state?.locked ? t('errors.otp_attempts_exceeded') : null);
   const [locked, setLocked] = useState(state?.locked === true);
   const [resent, setResent] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const errorId = useId();
   const resendRef = useRef<HTMLButtonElement>(null);
   const { left, restart } = useCooldown(OTP_RESEND_SECONDS);
-  const schema = useMemo(() => makeSchema(codeLength)(t), [t, i18n.language, codeLength]); // eslint-disable-line react-hooks/exhaustive-deps
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<{ code: string }>({ resolver: zodResolver(schema), defaultValues: { code: '' } });
 
   // Resend always follows the 60 s gap (the API applies it after a lockout too). After a lockout the
   // button takes focus as soon as it is enabled.
@@ -55,22 +50,24 @@ export default function OtpVerifyPage() {
 
   if (!mobile) return <Navigate to="/auth/otp" replace />;
 
-  const onSubmit = handleSubmit(async ({ code }) => {
+  // Called once, when the last box is filled. The boxes stay locked while the call runs.
+  async function submit(full: string) {
     setFormError(null);
     setResent(false);
+    setBusy(true);
     try {
-      await finish(await verifyOtp(mobile, code.trim()));
+      await finish(await verifyOtp(mobile!, full));
     } catch (e) {
-      if (needsProfile(e)) await navigate('/auth/complete-profile', { replace: true, state: { kind: 'otp', mobile, code: code.trim(), codeLength } });
+      setCode('');
+      if (needsProfile(e)) await navigate('/auth/complete-profile', { replace: true, state: { kind: 'otp', mobile, code: full, codeLength } });
       else {
         setFormError(authError(e, t));
-        if (e instanceof ApiError && e.code === 'otp_attempts_exceeded') {
-          setLocked(true);
-          reset({ code: '' });
-        }
+        if (e instanceof ApiError && e.code === 'otp_attempts_exceeded') setLocked(true);
       }
+    } finally {
+      setBusy(false);
     }
-  });
+  }
 
   async function resend() {
     setFormError(null);
@@ -78,7 +75,7 @@ export default function OtpVerifyPage() {
       const { codeLength: length } = await requestOtp(mobile!, toLanguage(i18n.language));
       if (length) setCodeLength(length);
       setLocked(false);
-      reset({ code: '' });
+      setCode('');
       setResent(true);
       restart(OTP_RESEND_SECONDS);
     } catch (e) {
@@ -88,27 +85,22 @@ export default function OtpVerifyPage() {
 
   return (
     <AuthCard title={t('auth.otpVerifyTitle')} lead={t('auth.otpVerifyLead', { mobile })}>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        {formError && <Alert variant="error">{formError}</Alert>}
+      <div className="flex flex-col gap-4">
+        <div id={errorId}>{formError && <Alert variant="error">{formError}</Alert>}</div>
         {resent && <Alert variant="success">{t('auth.codeResent')}</Alert>}
-        <Field
+        <CodeInput
           label={t('auth.code')}
           helper={codeLength ? t('auth.codeHelp', { length: codeLength }) : undefined}
-          error={errors.code?.message}
-        >
-          <Input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={codeLength ?? 8}
-            ltr
-            disabled={isSubmitting || locked}
-            {...register('code')}
-          />
-        </Field>
-        <Button type="submit" size="lg" loading={isSubmitting} disabled={locked}>
-          {t('auth.verify')}
-        </Button>
-      </form>
+          length={codeLength ?? DEFAULT_LENGTH}
+          value={code}
+          onChange={setCode}
+          onComplete={(full) => void submit(full)}
+          errorId={formError ? errorId : undefined}
+          invalid={Boolean(formError)}
+          disabled={busy || locked}
+          autoFocus
+        />
+      </div>
       <Button ref={resendRef} variant="tertiary" disabled={!canResend} onClick={() => void resend()}>
         {!canResend ? t('auth.resendIn', { seconds: left }) : t('auth.resend')}
       </Button>

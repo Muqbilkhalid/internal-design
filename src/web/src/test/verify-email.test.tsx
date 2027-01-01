@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tokenStore } from '../api/tokens';
 import { setLanguage } from '../shared/lib/i18n';
-import { json, me, mockApi, problem, renderApp, tokens } from './helpers';
+import { json, me, mockApi, problem, renderApp, tokens, typeCode } from './helpers';
 
 beforeEach(async () => {
   await setLanguage('en');
@@ -23,8 +23,7 @@ describe('verify email after sign-up (P8 M7)', () => {
     });
     const router = renderApp(start(), null);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '123456');
     await waitFor(() => expect(router.state.location.pathname).toBe('/client'));
     expect(calls[0].body).toMatchObject({ email: 'sara@example.com', code: '123456', clientType: 'web' });
   });
@@ -33,8 +32,7 @@ describe('verify email after sign-up (P8 M7)', () => {
     mockApi({ 'POST /api/v1/auth/verify-email': () => problem(422, 'invalid_or_expired_code') });
     const router = renderApp(start(), null);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Code'), '000000');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await typeCode(user, '000000');
     expect(await screen.findByRole('alert')).toHaveTextContent('wrong or has expired');
     expect(router.state.location.pathname).toBe('/auth/verify-email');
   });

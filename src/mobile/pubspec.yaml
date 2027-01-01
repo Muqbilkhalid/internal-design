@@ -37,6 +37,9 @@ dependencies:
   # committed (README "Push notifications").
   firebase_core: ^3.13.0
   firebase_messaging: ^15.2.5
+  # p14 (CR-6): Android SMS User Consent (fills the code boxes from the SMS, no app hash). iOS uses the keyboard's
+  # one-time-code suggestion instead, so this plugin does nothing there. Behind SmsCodeSource.
+  smart_auth: ^3.2.0
 
 dev_dependencies:
   flutter_test:
